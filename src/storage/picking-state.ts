@@ -5,6 +5,15 @@ function withItems(p: Project, items: Record<string, PickingEntry>): Project {
   return { ...p, picking: { ...p.picking, items } };
 }
 
+function sameItems(a: Record<string, PickingEntry>, b: Record<string, PickingEntry>): boolean {
+  const ka = Object.keys(a);
+  if (ka.length !== Object.keys(b).length) return false;
+  return ka.every((k) => {
+    const x = a[k];
+    const y = b[k];
+    return !!y && !!x && x.status === y.status && x.missing === y.missing && x.changed === y.changed;
+  });
+}
 export function uncheckProject(p: Project): Project {
   return { ...p, picking: { ...p.picking, checkedBy: null, checkedAt: null } };
 }
@@ -55,7 +64,7 @@ export function revalidatePicking(p: Project, prevItems: PickingItem[], nextItem
   }
   const out = withItems(p, items);
   if (!p.picking.checkedBy) return out;
-  const unchanged = JSON.stringify(items) === JSON.stringify(p.picking.items);
+  const unchanged = sameItems(items, p.picking.items);
   const allDone = Object.values(items).every((e) => e.status === 'done');
   return unchanged && allDone && next.length > 0 ? out : uncheckProject(out);
 }

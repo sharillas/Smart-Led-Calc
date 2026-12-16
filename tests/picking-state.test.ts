@@ -104,3 +104,9 @@ test('checkProject recusa projeto sem linhas', () => {
   expect(() => checkProject(newProject(), 'Rui', [])).toThrow('Projeto incompleto');
   expect(() => checkProject(newProject(), 'Rui', [it('w', 0, true)])).toThrow('Projeto incompleto');
 });
+
+test('revalidatePicking num projeto pronto: ordem das chaves guardadas não importa', () => {
+  const items = [it('a', 2), it('b', 3)];
+  const pronto = checkProject(withItems({ b: { status: 'done' }, a: { status: 'done' } }), 'Rui', items);
+  expect(revalidatePicking(pronto, items, items).picking.checkedBy).toBe('Rui');
+});
