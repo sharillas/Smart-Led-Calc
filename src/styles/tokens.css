@@ -19,6 +19,11 @@
   --ok-bg: #223a2e;
   --ok-border: #2f6a4a;
   --ok-text: #8fe0a9;
+  /* Estado "Em curso" e "Por separar" (artboard Setup — projetos). */
+  --warn: #e8a94e;
+  --warn-bg: #3a2c14;
+  --warn-text: #f2c077;
+  --muted: #67727f;
   --font-display: 'Rajdhani';
   --font-body: 'Manrope';
   --m150: 150ms;

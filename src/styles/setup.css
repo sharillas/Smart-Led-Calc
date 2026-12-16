@@ -1,0 +1,354 @@
+/* Setup — lista de projetos (artboard "Setup — projetos"). */
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.setup-head__txt {
+  min-width: 0;
+}
+
+.setup-head__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.setup-head__count {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.setup-head__acts,
+.setup-empty__acts {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.setup-btn {
+  gap: 6px;
+  height: 44px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+
+.setup-btn--sec {
+  padding: 0 12px;
+  background: var(--panel2);
+  border-color: var(--border2);
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px;
+}
+
+.setup-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setup-tools[hidden] {
+  display: none;
+}
+
+.setup-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text2);
+}
+
+.setup-search:focus-within {
+  border-color: var(--accent);
+}
+
+.setup-search__inp {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-body), sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  outline: none;
+}
+
+.setup-search__inp::placeholder {
+  color: var(--text2);
+}
+
+.setup-filters {
+  background: var(--panel);
+}
+
+.setup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---- Cartão de projeto */
+.pcard {
+  --edge: var(--muted);
+  --bar: var(--accent);
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  color: inherit;
+  text-decoration: none;
+  animation: pcard-rise var(--m200) var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+  transition:
+    border-color var(--m150) var(--ease),
+    transform var(--m150) var(--ease);
+}
+
+.pcard:hover {
+  border-top-color: var(--border2);
+  border-right-color: var(--border2);
+  border-bottom-color: var(--border2);
+}
+
+.pcard:active {
+  transform: scale(0.98);
+}
+
+.pcard--em-curso {
+  --edge: var(--warn);
+}
+
+.pcard--pronto {
+  --edge: var(--ok);
+  --bar: var(--ok);
+}
+
+.pcard--falta {
+  --bar: var(--err-text);
+}
+
+@keyframes pcard-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pcard__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pcard__txt {
+  min-width: 0;
+}
+
+.pcard__name,
+.pcard__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pcard__name {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.15;
+}
+
+.pcard__meta {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.pcard .chip {
+  flex-shrink: 0;
+  border: 0;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chip--todo {
+  background: var(--panel2);
+  color: var(--text2);
+}
+
+.chip--wip {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.chip--ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.pcard__track {
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 3px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.pcard__bar {
+  height: 100%;
+  background: var(--bar);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left center;
+}
+
+.pcard__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.pcard__note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.pcard__note--err {
+  color: var(--err-text);
+  font-weight: 700;
+}
+
+/* ---- Vazio / sem resultados */
+.setup-empty,
+.setup-none {
+  padding: 18px 14px;
+  border: 1px dashed var(--border2);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text2);
+}
+
+.setup-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+}
+
+.setup-empty__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--text);
+}
+
+.setup-empty__acts {
+  margin-top: 8px;
+}
+
+/* ---- Folha Importar */
+.imp-panel[hidden] {
+  display: none;
+}
+
+.imp-link {
+  height: auto;
+  min-height: 96px;
+  padding: 10px 12px;
+  resize: vertical;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.imp-file {
+  min-height: 44px;
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.imp-file::file-selector-button {
+  height: 44px;
+  margin-right: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.imp-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+@media (min-width: 900px) {
+  .setup {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+
+  .setup-tools {
+    flex-direction: row;
+  }
+
+  .setup-search {
+    flex: 1;
+  }
+
+  .setup-filters {
+    flex: 0 0 340px;
+  }
+
+  .setup-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+
+  .setup-none,
+  .setup-empty {
+    grid-column: 1 / -1;
+  }
+}

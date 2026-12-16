@@ -9,10 +9,12 @@ import './styles/base.css';
 import './styles/nav.css';
 import './styles/calculator.css';
 import './styles/sheet.css';
+import './styles/setup.css';
 import { getCatalog } from './data/catalog';
 import { createCalcStore } from './ui/calculator/store';
 import { mountCalculator } from './ui/calculator/view';
 import { mountPlaceholder } from './ui/placeholder';
+import { mountSetupList } from './ui/setup/list';
 import { cls, el, svg } from './ui/shared/dom';
 import { checkForUpdates, isTauri } from './ui/shared/tauri';
 import { toast } from './ui/shared/toast';
@@ -62,26 +64,6 @@ function currentRoute(): (typeof ROUTES)[number] {
   return ROUTES.find((r) => h === r.hash || h.startsWith(r.hash + '/')) ?? ROUTES[0];
 }
 
-let creating = false;
-/** Entrada provisória do Setup: abre o formulário de projeto e grava (a lista de projetos substitui isto). */
-async function newProjectFromSetup(): Promise<void> {
-  // Duplo toque: a folha só abre depois dos imports; sem isto abriam-se duas.
-  if (creating) return;
-  creating = true;
-  try {
-    const [{ openProjectForm }, { saveProject }] = await Promise.all([import('./ui/setup/form'), import('./storage/projects')]);
-    const p = await openProjectForm();
-    if (!p) return;
-    const saved = await saveProject(p);
-    toast('Projeto guardado');
-    window.location.hash = '#setup/' + saved.id;
-  } catch {
-    toast('Não foi possível guardar o projeto');
-  } finally {
-    creating = false;
-  }
-}
-
 const root = document.getElementById('app');
 if (root) {
   const view = el('main', { id: 'view' });
@@ -103,9 +85,11 @@ if (root) {
     mounted?.destroy();
     mounted = null;
     if (route.hash === '#calculator') mounted = mountCalculator(view, { catalog, store: calcStore });
-    else if (route.hash === '#setup')
-      mountPlaceholder(view, route.label, { id: 'setup-new', label: 'Novo projeto', onClick: () => void newProjectFromSetup() });
-    else mountPlaceholder(view, route.label);
+    else if (route.hash === '#setup') {
+      // `#setup/<id>`: página do projeto (Task 5); por agora um marcador.
+      if (window.location.hash.startsWith('#setup/')) mountPlaceholder(view, 'Projeto');
+      else mounted = mountSetupList(view, { catalog });
+    } else mountPlaceholder(view, 'Draw');
   };
 
   const chip = el('div', { class: 'chip' }, 'P2.6 · 500 × 500 mm');

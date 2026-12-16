@@ -12,8 +12,9 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 export function toast(msg: string, ms = 2000, action?: ToastAction): void {
   if (!box) {
     box = el('div', { class: 'toast', role: 'status', 'aria-live': 'polite' });
-    document.body.append(box);
   }
+  // Volta a ligar-se se alguém limpou o <body> (ex.: entre testes).
+  if (!box.isConnected) document.body.append(box);
   const current = box;
   const children: (Node | string)[] = [el('span', { class: 'toast__msg' }, msg)];
   if (action) {

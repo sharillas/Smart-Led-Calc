@@ -124,6 +124,111 @@ test('formulário de projeto 1280×800 (diálogo centrado)', async ({ page }) =>
   await page.screenshot({ path: 'tmp/screens/form-1280.png' });
 });
 
+/** Grava 3 projetos (um por estado) pelos módulos da própria app (dev server serve /src). */
+async function seedProjects(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const imp = (p: string) => import(/* @vite-ignore */ p);
+    const { compute } = await imp('/src/core/compute.ts');
+    const { pickingItems } = await imp('/src/core/picking.ts');
+    const { getCatalog } = await imp('/src/data/catalog.ts');
+    const { newProject, saveProject } = await imp('/src/storage/projects.ts');
+    const cat = getCatalog();
+    const keysOf = (p: { screens: unknown }) =>
+      pickingItems(compute(p, cat), cat)
+        .filter((i: { warn?: boolean }) => !i.warn)
+        .map((i: { key: string }) => i.key);
+    const wait = () => new Promise((r) => setTimeout(r, 5));
+    const traulux = cat.brands[0].id;
+    const flex = (cat.brands.find((b: { name: string }) => /flex/i.test(b.name)) ?? cat.brands[1]).id;
+
+    const pronto = newProject({ name: 'Feira Nacional — Santarém', client: 'CNEMA', eventDate: '2027-01-09', brandId: flex, screens: [{ wM: 4, hM: 2 }, { wM: 3, hM: 2 }], source: { kind: 'file', at: '2026-12-10T10:00:00Z' } });
+    const all = Object.fromEntries(keysOf(pronto).map((k: string) => [k, { status: 'done' }]));
+    await saveProject({ ...pronto, picking: { items: all, checkedBy: 'Rui', checkedAt: '2026-12-11T10:00:00Z' } });
+    await wait();
+    await saveProject(newProject({ name: 'Gala Smartchoice — Porto', client: 'Smartchoice', eventDate: '2027-01-22', brandId: traulux, screens: [{ wM: 5, hM: 3 }], source: { kind: 'calculator', at: '2026-12-15T10:00:00Z' } }));
+    await wait();
+    const curso = newProject({ name: 'IAPMEI Batalha 2026', client: 'IAPMEI', eventDate: '2027-01-14', brandId: traulux, screens: [{ wM: 6, hM: 3.5 }, { wM: 3, hM: 2 }, { wM: 3, hM: 2 }], source: { kind: 'link', at: '2026-12-16T10:00:00Z' } });
+    const ks = keysOf(curso);
+    const items: Record<string, unknown> = {};
+    ks.slice(0, 8).forEach((k: string) => (items[k] = { status: 'done' }));
+    items[ks[8]] = { status: 'falta', missing: 1 };
+    await saveProject({ ...curso, picking: { items, checkedBy: null, checkedAt: null } });
+  });
+}
+
+test('lista de projetos 390×844: estado vazio, cartões, filtros e pesquisa', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#setup');
+  await expect(page.locator('.setup-empty')).toBeVisible();
+  await expect(page.locator('.setup-empty__title')).toHaveText('Ainda não há projetos');
+  await expect(page.locator('.setup-head__count')).toHaveText('0 projetos');
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-empty-390.png' });
+
+  await seedProjects(page);
+  await page.reload();
+  await expect(page.locator('.pcard')).toHaveCount(3);
+  await expect(page.locator('.setup-head__count')).toHaveText('3 projetos');
+  await expect(page.locator('.pcard .chip')).toHaveText(['Em curso', 'Por separar', 'Pronto']);
+  await expect(page.locator('.pcard').first().locator('.pcard__note')).toHaveText('1 em falta');
+  // Nada sai da largura do ecrã.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  for (const b of await page.locator('.setup-head button, [data-filter]').all()) {
+    const box = (await b.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(38);
+  }
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-list-390.png' });
+
+  await page.locator('[data-filter="prontos"]').click();
+  await expect(page.locator('.pcard')).toHaveCount(1);
+  await expect(page.locator('[data-filter="prontos"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-filter="todos"]').click();
+  await page.locator('#setup-q').fill('santarem');
+  await expect(page.locator('.pcard .pcard__name')).toHaveText(['Feira Nacional — Santarém']);
+  await page.locator('#setup-q').fill('');
+  await page.locator('.pcard').first().click();
+  await expect(page).toHaveURL(/#setup\/[0-9a-f-]{36}$/);
+  await expect(page.locator('.card__title')).toHaveText('Projeto');
+});
+
+test('lista de projetos 1280×800 e importar por link', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/#setup');
+  await expect(page.locator('.setup-empty')).toBeVisible();
+  await seedProjects(page);
+  await page.reload();
+  await expect(page.locator('.pcard')).toHaveCount(3);
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-list-1280.png' });
+
+  const url = await page.evaluate(async () => {
+    const imp = (p: string) => import(/* @vite-ignore */ p);
+    const { newProject } = await imp('/src/storage/projects.ts');
+    const { encodeShareLink } = await imp('/src/storage/share.ts');
+    const p = newProject({ name: 'Congresso Médico — Lisboa', client: 'Ordem dos Médicos', screens: [{ wM: 4, hM: 2.5 }] });
+    return (await encodeShareLink(p, location.origin + '/')).url as string;
+  });
+  await page.locator('#setup-import').click();
+  await expect(dialog(page)).toBeVisible();
+  await page.locator('[data-tab="link"]').click();
+  await expect(page.locator('#imp-go')).toBeDisabled();
+  await page.locator('#imp-link').fill('isto não é um link');
+  await page.locator('#imp-go').click();
+  await expect(page.getByText('Link inválido')).toBeVisible();
+  await expect(dialog(page)).toBeVisible();
+  await page.locator('#imp-link').fill(url);
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/import-1280.png' });
+  await page.locator('#imp-go').click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByText('Projeto importado')).toBeVisible();
+  await expect(page).toHaveURL(/#setup\/[0-9a-f-]{36}$/);
+  await page.goto('/#setup');
+  await expect(page.locator('.pcard')).toHaveCount(4);
+  await expect(page.locator('.pcard').first().locator('.pcard__note')).toHaveText(/^recebido por link em \d{2}\/\d{2}\/\d{4}$/);
+});
+
 test.describe('CSP (build de produção)', () => {
   test.use({ baseURL: 'http://localhost:4173', serviceWorkers: 'block' });
 
@@ -142,6 +247,13 @@ test.describe('CSP (build de produção)', () => {
     await page.locator('#ss-name').fill('Teste CSP');
     await page.locator('#ss-save').click();
     await expect(page.getByText('Projeto guardado')).toBeVisible();
+    // Lista com cartões (barra via custom property) e folha Importar.
+    await expect(page).toHaveURL(/#setup\/[0-9a-f-]{36}$/);
+    await page.goto('/#setup');
+    await expect(page.locator('.pcard').first()).toBeVisible();
+    await page.locator('#setup-import').click();
+    await expect(dialog(page)).toBeVisible();
+    await page.locator('[data-tab="link"]').click();
     const bad = messages.filter((m) => /Content Security Policy|Refused to/i.test(m));
     expect(bad).toEqual([]);
   });
