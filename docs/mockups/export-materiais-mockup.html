@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mockup — Export v7 (área de desenho delimitada)</title>
+<style>
+  :root { --ink:#1a1815; --muted:#6e675a; --faint:#9c9484; --paper:#ffffff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px; background: #e7e2d6; font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 22px; }
+  .caption { max-width: 960px; text-align: center; color: #5a5344; font-size: 14px; line-height: 1.5; }
+  .caption h1 { font-size: 18px; margin: 0 0 6px; color: var(--ink); }
+  .pages { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 26px; align-items: center; }
+  .page-label { font-size: 13px; font-weight: 700; color: #5a5344; align-self: flex-start; }
+  .sheet { background: var(--paper); box-shadow: 0 12px 40px rgba(0,0,0,.28); border-radius: 2px; }
+  .sheet svg { display: block; width: 100%; height: 100%; }
+  .portrait { width: 640px; aspect-ratio: 210/297; }
+  .landscape { width: 880px; aspect-ratio: 297/210; }
+</style>
+</head>
+<body>
+  <div class="caption">
+    <h1>Proposta — Export (v7): conteúdo dentro da área de desenho</h1>
+    <span>Área de desenho técnico delimitada (acima do carimbo). Tudo o resto é auto-escalado para caber nessa área.</span>
+  </div>
+
+  <div class="pages">
+
+    <!-- ============ PÁGINA 1 — PICKING LIST ============ -->
+    <div class="page-label">Página 1/3 — Lista de Material (Picking List) · A4 retrato</div>
+    <div class="sheet portrait">
+      <svg viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg" font-family="Inter, 'Segoe UI', system-ui, sans-serif">
+        <rect x="0" y="0" width="210" height="297" fill="#ffffff"/>
+        <rect x="8" y="8" width="194" height="281" fill="none" stroke="#1a1815" stroke-width="0.7"/>
+        <rect x="11" y="11" width="188" height="275" fill="none" stroke="#1a1815" stroke-width="0.2"/>
+        <image href="Logos Smart/Logo redondo_black-01.svg" x="13" y="12" width="16" height="16"/>
+        <text x="31" y="21" font-size="5" font-weight="700" fill="#1a1815">SmartChoice LED Calculator</text>
+        <text x="31" y="28" font-size="3.4" fill="#6e675a">Lista de Material — Picking List de Armazém</text>
+        <text x="195" y="20" font-size="3" fill="#6e675a" text-anchor="end">Folha 1 / 3</text>
+        <text x="195" y="25" font-size="2.5" fill="#9c9484" text-anchor="end">Data: 07/11/2026</text>
+        <rect x="15" y="36" width="180" height="42" fill="none" stroke="#1a1815" stroke-width="0.35"/>
+        <text x="18" y="43" font-size="3.2" font-weight="700" fill="#1a1815">RESUMO TÉCNICO</text>
+        <text x="18" y="50" font-size="2.9" fill="#4a443a">Controladora: 2× MCTRL 4K (2 main + 2 backup 1:1) · 40 tiles/un</text>
+        <text x="18" y="56" font-size="2.9" fill="#4a443a">Sinal: 20 portas main + 20 backup · Power: 20 circuitos CE · 7 socapex · 7 polvos</text>
+        <text x="18" y="62" font-size="2.9" fill="#4a443a">Quadro: 125A · L1 44 / L2 44 / L3 44 A · Prolight Omegapix 26B</text>
+        <text x="18" y="70" font-size="2.9" fill="#4a443a">Total: 352 tiles · 24,0 m largura · 5,0 m altura máx. · Peso 3168 kg (3,17 t)</text>
+        <text x="25" y="88" font-size="2.6" font-weight="700" fill="#6e675a">ITEM</text>
+        <text x="90" y="88" font-size="2.6" font-weight="700" fill="#6e675a">DESCRIÇÃO / REGRA</text>
+        <text x="195" y="88" font-size="2.6" font-weight="700" fill="#6e675a" text-anchor="end">QTD</text>
+        <line x1="15" y1="91" x2="195" y2="91" stroke="#9c9484" stroke-width="0.2"/>
+        <rect x="15" y="95" width="180" height="7.5" fill="#383429"/>
+        <text x="18" y="100.3" font-size="3" font-weight="700" fill="#e7e2d6">ESTRUTURA</text>
+        <g font-size="3.1">
+          <rect x="15" y="107.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="111.2" fill="#1a1815">Tiles 500×500 mm</text><text x="90" y="111.2" font-size="2.7" fill="#6e675a">12×8 + 16×10 + 12×8 (colunas × filas)</text><text x="195" y="111.2" fill="#1a1815" text-anchor="end">352 un</text><line x1="15" y1="114.2" x2="195" y2="114.2" stroke="#9c9484" stroke-width="0.15"/>
+          <rect x="15" y="117.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="121.2" fill="#1a1815">Caixas de tiles</text><text x="90" y="121.2" font-size="2.7" fill="#6e675a">1 caixa = 8 tiles · Prolight Omegapix 26B</text><text x="195" y="121.2" fill="#1a1815" text-anchor="end">44 cx</text><line x1="15" y1="124.2" x2="195" y2="124.2" stroke="#9c9484" stroke-width="0.15"/>
+          <rect x="15" y="127.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="131.2" fill="#1a1815">Frames de chão 50 cm</text><text x="90" y="131.2" font-size="2.7" fill="#6e675a">1 por coluna de tiles</text><text x="195" y="131.2" fill="#1a1815" text-anchor="end">40 un</text><line x1="15" y1="134.2" x2="195" y2="134.2" stroke="#9c9484" stroke-width="0.15"/>
+          <rect x="15" y="137.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="141.2" fill="#1a1815">Stacks (1 m)</text><text x="90" y="141.2" font-size="2.7" fill="#6e675a">1 por metro de altura, 1 por cada 3 colunas</text><text x="195" y="141.2" fill="#1a1815" text-anchor="end">62 un</text><line x1="15" y1="144.2" x2="195" y2="144.2" stroke="#9c9484" stroke-width="0.15"/>
+          <rect x="15" y="147.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="151.2" fill="#1a1815">Pesos 10 kg</text><text x="90" y="151.2" font-size="2.7" fill="#6e675a">2 por metro de altura por stack (mín. 2)</text><text x="195" y="151.2" fill="#1a1815" text-anchor="end">124 un</text><line x1="15" y1="154.2" x2="195" y2="154.2" stroke="#9c9484" stroke-width="0.15"/>
+          <rect x="15" y="157.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="161.2" fill="#1a1815">Garras</text><text x="90" y="161.2" font-size="2.7" fill="#6e675a">2 por stack</text><text x="195" y="161.2" fill="#1a1815" text-anchor="end">124 un</text>
+        </g>
+        <rect x="15" y="168" width="180" height="7.5" fill="#383429"/>
+        <text x="18" y="173.3" font-size="3" font-weight="700" fill="#e7e2d6">SINAL</text>
+        <g font-size="3.1">
+          <rect x="15" y="180.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="184.2" fill="#1a1815">Cabos rede 20 m</text><text x="90" y="184.2" font-size="2.7" fill="#6e675a">20 main + 20 backup (1 por porta)</text><text x="195" y="184.2" fill="#1a1815" text-anchor="end">40 un</text><line x1="15" y1="187.2" x2="195" y2="187.2" stroke="#9c9484" stroke-width="0.15"/>
+          <rect x="15" y="190.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="194.2" fill="#1a1815">Cabos rede link 70 cm</text><text x="90" y="194.2" font-size="2.7" fill="#6e675a">1 por tile</text><text x="195" y="194.2" fill="#1a1815" text-anchor="end">352 un</text><line x1="15" y1="197.2" x2="195" y2="197.2" stroke="#9c9484" stroke-width="0.15"/>
+          <rect x="15" y="200.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="204.2" fill="#1a1815">Controladoras MCTRL 4K</text><text x="90" y="204.2" font-size="2.7" fill="#6e675a">2 main + 2 backup (1:1) · 40 tiles/un</text><text x="195" y="204.2" fill="#1a1815" text-anchor="end">4 un</text>
+        </g>
+        <rect x="15" y="211" width="180" height="7.5" fill="#383429"/>
+        <text x="18" y="216.3" font-size="3" font-weight="700" fill="#e7e2d6">POWER</text>
+        <g font-size="3.1">
+          <rect x="15" y="223.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="227.2" fill="#1a1815">PowerCon CE 10 m</text><text x="90" y="227.2" font-size="2.7" fill="#6e675a">1 por circuito de power (máx. 16 A)</text><text x="195" y="227.2" fill="#1a1815" text-anchor="end">20 un</text><line x1="15" y1="230.2" x2="195" y2="230.2" stroke="#9c9484" stroke-width="0.15"/>
+          <rect x="15" y="233.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="237.2" fill="#1a1815">Cabos link power 70 cm</text><text x="90" y="237.2" font-size="2.7" fill="#6e675a">1 por tile</text><text x="195" y="237.2" fill="#1a1815" text-anchor="end">352 un</text>
+        </g>
+        <rect x="15" y="244" width="180" height="7.5" fill="#383429"/>
+        <text x="18" y="249.3" font-size="3" font-weight="700" fill="#e7e2d6">DISTRIBUIÇÃO</text>
+        <g font-size="3.1">
+          <rect x="15" y="256.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="260.2" fill="#1a1815">Socapex M/F</text><text x="90" y="260.2" font-size="2.7" fill="#6e675a">1 por cada 6 PowerCon CE</text><text x="195" y="260.2" fill="#1a1815" text-anchor="end">7 un</text><line x1="15" y1="263.2" x2="195" y2="263.2" stroke="#9c9484" stroke-width="0.15"/>
+          <rect x="15" y="266.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="270.2" fill="#1a1815">Polvos Socapex 6×CE</text><text x="90" y="270.2" font-size="2.7" fill="#6e675a">1 por cada 6 PowerCon CE</text><text x="195" y="270.2" fill="#1a1815" text-anchor="end">7 un</text><line x1="15" y1="273.2" x2="195" y2="273.2" stroke="#9c9484" stroke-width="0.15"/>
+          <rect x="15" y="276.5" width="4.5" height="4.5" fill="none" stroke="#9c9484" stroke-width="0.35"/><text x="25" y="280.2" fill="#1a1815">Quadro elétrico</text><text x="90" y="280.2" font-size="2.7" fill="#6e675a">L1 44 / L2 44 / L3 44 A/fase</text><text x="195" y="280.2" fill="#1a1815" text-anchor="end">125A</text>
+        </g>
+      </svg>
+    </div>
+
+    <!-- ============ PÁGINA 2 — SINAL (contido na área de desenho) ============ -->
+    <div class="page-label">Página 2/3 — Diagrama de Sinal · conteúdo dentro da área de desenho (y &lt; 157)</div>
+    <div class="sheet landscape">
+      <svg viewBox="0 0 297 210" xmlns="http://www.w3.org/2000/svg" font-family="Inter, 'Segoe UI', system-ui, sans-serif">
+        <rect x="0" y="0" width="297" height="210" fill="#ffffff"/>
+        <rect x="8" y="8" width="281" height="194" fill="none" stroke="#1a1815" stroke-width="0.7"/>
+        <rect x="11" y="11" width="275" height="188" fill="none" stroke="#1a1815" stroke-width="0.2"/>
+        <image href="Logos Smart/Logo redondo_black-01.svg" x="13" y="12" width="16" height="16"/>
+        <text x="31" y="21" font-size="4.4" font-weight="700" fill="#1a1815">SmartChoice LED Calculator</text>
+        <text x="31" y="27" font-size="3.1" fill="#6e675a">Ligações: 20 Main · 20 Backup</text>
+        <text x="282" y="20" font-size="3" fill="#6e675a" text-anchor="end">Folha 2 / 3</text>
+        <text x="282" y="25" font-size="2.5" fill="#9c9484" text-anchor="end">Data: 07/11/2026</text>
+        <circle cx="16.5" cy="38" r="1.7" fill="#7dd3fc" stroke="#1a1815" stroke-width="0.3"/><text x="20" y="39.5" font-size="2.7" fill="#4a443a">input main (porta)</text>
+        <path d="M46 40 L44 36.5 L48 36.5 Z" fill="#fca5a5" stroke="#1a1815" stroke-width="0.3"/><text x="50" y="39.5" font-size="2.7" fill="#4a443a">out → backup</text>
+        <text x="118" y="39.5" font-size="2.7" fill="#6e675a">· cada tile = nº do circuito</text>
+
+        <line x1="70" y1="84" x2="195" y2="84" stroke="#3c3730" stroke-width="0.6"/>
+        <text x="98" y="62" font-size="2.8" font-weight="700" fill="#1a1815" text-anchor="middle">ECRAN 1</text>
+        <text x="168" y="62" font-size="2.8" font-weight="700" fill="#1a1815" text-anchor="middle">ECRAN 2</text>
+
+        <!-- tiles E1 -->
+        <g font-size="2.2" text-anchor="middle">
+          <rect x="80" y="66" width="6" height="6" fill="#7dd3fc"/><text x="83" y="70.6" fill="#1a1815">1</text>
+          <rect x="80" y="72" width="6" height="6" fill="#7dd3fc"/><text x="83" y="76.6" fill="#1a1815">1</text>
+          <rect x="80" y="78" width="6" height="6" fill="#7dd3fc"/><text x="83" y="82.6" fill="#1a1815">1</text>
+          <rect x="86" y="66" width="6" height="6" fill="#7dd3fc"/><text x="89" y="70.6" fill="#1a1815">1</text>
+          <rect x="86" y="72" width="6" height="6" fill="#7dd3fc"/><text x="89" y="76.6" fill="#1a1815">1</text>
+          <rect x="86" y="78" width="6" height="6" fill="#7dd3fc"/><text x="89" y="82.6" fill="#1a1815">1</text>
+          <rect x="92" y="66" width="6" height="6" fill="#fca5a5"/><text x="95" y="70.6" fill="#1a1815">2</text>
+          <rect x="92" y="72" width="6" height="6" fill="#fca5a5"/><text x="95" y="76.6" fill="#1a1815">2</text>
+          <rect x="92" y="78" width="6" height="6" fill="#fca5a5"/><text x="95" y="82.6" fill="#1a1815">2</text>
+          <rect x="98" y="66" width="6" height="6" fill="#fca5a5"/><text x="101" y="70.6" fill="#1a1815">2</text>
+          <rect x="98" y="72" width="6" height="6" fill="#fca5a5"/><text x="101" y="76.6" fill="#1a1815">2</text>
+          <rect x="98" y="78" width="6" height="6" fill="#fca5a5"/><text x="101" y="82.6" fill="#1a1815">2</text>
+          <rect x="104" y="66" width="6" height="6" fill="#86efac"/><text x="107" y="70.6" fill="#1a1815">3</text>
+          <rect x="104" y="72" width="6" height="6" fill="#86efac"/><text x="107" y="76.6" fill="#1a1815">3</text>
+          <rect x="104" y="78" width="6" height="6" fill="#86efac"/><text x="107" y="82.6" fill="#1a1815">3</text>
+          <rect x="110" y="66" width="6" height="6" fill="#86efac"/><text x="113" y="70.6" fill="#1a1815">3</text>
+          <rect x="110" y="72" width="6" height="6" fill="#86efac"/><text x="113" y="76.6" fill="#1a1815">3</text>
+          <rect x="110" y="78" width="6" height="6" fill="#86efac"/><text x="113" y="82.6" fill="#1a1815">3</text>
+        </g>
+
+        <!-- tiles E2 -->
+        <g font-size="2.2" text-anchor="middle">
+          <rect x="150" y="66" width="6" height="6" fill="#fcd34d"/><text x="153" y="70.6" fill="#1a1815">4</text>
+          <rect x="150" y="72" width="6" height="6" fill="#fcd34d"/><text x="153" y="76.6" fill="#1a1815">4</text>
+          <rect x="150" y="78" width="6" height="6" fill="#fcd34d"/><text x="153" y="82.6" fill="#1a1815">4</text>
+          <rect x="156" y="66" width="6" height="6" fill="#fcd34d"/><text x="159" y="70.6" fill="#1a1815">4</text>
+          <rect x="156" y="72" width="6" height="6" fill="#fcd34d"/><text x="159" y="76.6" fill="#1a1815">4</text>
+          <rect x="156" y="78" width="6" height="6" fill="#fcd34d"/><text x="159" y="82.6" fill="#1a1815">4</text>
+          <rect x="162" y="66" width="6" height="6" fill="#c4b5fd"/><text x="165" y="70.6" fill="#1a1815">5</text>
+          <rect x="162" y="72" width="6" height="6" fill="#c4b5fd"/><text x="165" y="76.6" fill="#1a1815">5</text>
+          <rect x="162" y="78" width="6" height="6" fill="#c4b5fd"/><text x="165" y="82.6" fill="#1a1815">5</text>
+          <rect x="168" y="66" width="6" height="6" fill="#c4b5fd"/><text x="171" y="70.6" fill="#1a1815">5</text>
+          <rect x="168" y="72" width="6" height="6" fill="#c4b5fd"/><text x="171" y="76.6" fill="#1a1815">5</text>
+          <rect x="168" y="78" width="6" height="6" fill="#c4b5fd"/><text x="171" y="82.6" fill="#1a1815">5</text>
+          <rect x="174" y="66" width="6" height="6" fill="#67e8f9"/><text x="177" y="70.6" fill="#1a1815">6</text>
+          <rect x="174" y="72" width="6" height="6" fill="#67e8f9"/><text x="177" y="76.6" fill="#1a1815">6</text>
+          <rect x="174" y="78" width="6" height="6" fill="#67e8f9"/><text x="177" y="82.6" fill="#1a1815">6</text>
+          <rect x="180" y="66" width="6" height="6" fill="#67e8f9"/><text x="183" y="70.6" fill="#1a1815">6</text>
+          <rect x="180" y="72" width="6" height="6" fill="#67e8f9"/><text x="183" y="76.6" fill="#1a1815">6</text>
+          <rect x="180" y="78" width="6" height="6" fill="#67e8f9"/><text x="183" y="82.6" fill="#1a1815">6</text>
+        </g>
+
+        <!-- percurso série -->
+        <g stroke="#4a443a" stroke-width="0.4" fill="none">
+          <path d="M83 81 L83 69 L89 69 L89 81"/><path d="M95 81 L95 69 L101 69 L101 81"/><path d="M107 81 L107 69 L113 69 L113 81"/>
+          <path d="M153 81 L153 69 L159 69 L159 81"/><path d="M165 81 L165 69 L171 69 L171 81"/><path d="M177 81 L177 69 L183 69 L183 81"/>
+        </g>
+        <g stroke="#1a1815" stroke-width="0.3">
+          <circle cx="83" cy="81" r="2" fill="#7dd3fc"/>
+          <circle cx="95" cy="81" r="2" fill="#fca5a5"/>
+          <circle cx="107" cy="81" r="2" fill="#86efac"/>
+          <circle cx="153" cy="81" r="2" fill="#fcd34d"/>
+          <circle cx="165" cy="81" r="2" fill="#c4b5fd"/>
+          <circle cx="177" cy="81" r="2" fill="#67e8f9"/>
+        </g>
+        <g stroke="#1a1815" stroke-width="0.3">
+          <path d="M89 83.5 L87 79.5 L91 79.5 Z" fill="#7dd3fc"/>
+          <path d="M101 83.5 L99 79.5 L103 79.5 Z" fill="#fca5a5"/>
+          <path d="M113 83.5 L111 79.5 L115 79.5 Z" fill="#86efac"/>
+          <path d="M159 83.5 L157 79.5 L161 79.5 Z" fill="#fcd34d"/>
+          <path d="M171 83.5 L169 79.5 L173 79.5 Z" fill="#c4b5fd"/>
+          <path d="M183 83.5 L181 79.5 L185 79.5 Z" fill="#67e8f9"/>
+        </g>
+
+        <!-- MAIN (caixa compacta, cabeçalho colorido) -->
+        <rect x="18" y="90" width="42" height="60" fill="#fbfaf7" stroke="#38342D" stroke-width="0.6"/>
+        <rect x="18" y="90" width="42" height="10" fill="#38342D"/>
+        <text x="21" y="96.8" font-size="2.4" font-weight="700" fill="#E7E2D6">MCTRL 4K 01</text>
+        <g font-size="1.7" fill="#4a443a" text-anchor="end">
+          <text x="52" y="113.5">port1</text><text x="52" y="120.5">port2</text><text x="52" y="127.5">port3</text>
+          <text x="52" y="134.5">port4</text><text x="52" y="141.5">port5</text><text x="52" y="148.5">port6</text>
+        </g>
+        <g stroke="#1a1815" stroke-width="0.3">
+          <rect x="54" y="109" width="6" height="6" fill="#7dd3fc"/><text x="57" y="113.6" font-size="1.6" text-anchor="middle" fill="#1a1815">1</text>
+          <rect x="54" y="116" width="6" height="6" fill="#fca5a5"/><text x="57" y="120.6" font-size="1.6" text-anchor="middle" fill="#1a1815">2</text>
+          <rect x="54" y="123" width="6" height="6" fill="#86efac"/><text x="57" y="127.6" font-size="1.6" text-anchor="middle" fill="#1a1815">3</text>
+          <rect x="54" y="130" width="6" height="6" fill="#fcd34d"/><text x="57" y="134.6" font-size="1.6" text-anchor="middle" fill="#1a1815">4</text>
+          <rect x="54" y="137" width="6" height="6" fill="#c4b5fd"/><text x="57" y="141.6" font-size="1.6" text-anchor="middle" fill="#1a1815">5</text>
+          <rect x="54" y="144" width="6" height="6" fill="#67e8f9"/><text x="57" y="148.6" font-size="1.6" text-anchor="middle" fill="#1a1815">6</text>
+        </g>
+
+        <!-- BACKUP (caixa compacta, cabeçalho colorido) -->
+        <rect x="235" y="90" width="42" height="60" fill="#fbfaf7" stroke="#C96A5A" stroke-width="0.6"/>
+        <rect x="235" y="90" width="42" height="10" fill="#C96A5A"/>
+        <text x="238" y="96.8" font-size="2.2" font-weight="700" fill="#FFFFFF">MCTRL 4K Backup 01</text>
+        <g font-size="1.7" fill="#4a443a" text-anchor="start">
+          <text x="242" y="113.5">port1</text><text x="242" y="120.5">port2</text><text x="242" y="127.5">port3</text>
+          <text x="242" y="134.5">port4</text><text x="242" y="141.5">port5</text><text x="242" y="148.5">port6</text>
+        </g>
+        <g stroke="#1a1815" stroke-width="0.3">
+          <rect x="235" y="109" width="6" height="6" fill="#7dd3fc"/><text x="238" y="113.6" font-size="1.6" text-anchor="middle" fill="#1a1815">1</text>
+          <rect x="235" y="116" width="6" height="6" fill="#fca5a5"/><text x="238" y="120.6" font-size="1.6" text-anchor="middle" fill="#1a1815">2</text>
+          <rect x="235" y="123" width="6" height="6" fill="#86efac"/><text x="238" y="127.6" font-size="1.6" text-anchor="middle" fill="#1a1815">3</text>
+          <rect x="235" y="130" width="6" height="6" fill="#fcd34d"/><text x="238" y="134.6" font-size="1.6" text-anchor="middle" fill="#1a1815">4</text>
+          <rect x="235" y="137" width="6" height="6" fill="#c4b5fd"/><text x="238" y="141.6" font-size="1.6" text-anchor="middle" fill="#1a1815">5</text>
+          <rect x="235" y="144" width="6" height="6" fill="#67e8f9"/><text x="238" y="148.6" font-size="1.6" text-anchor="middle" fill="#1a1815">6</text>
+        </g>
+
+        <!-- cabos main (ortogonal) -->
+        <g stroke-width="0.8" fill="none">
+          <path d="M60 112 L83 112 L83 81" stroke="#7dd3fc"/>
+          <path d="M60 119 L95 119 L95 81" stroke="#fca5a5"/>
+          <path d="M60 126 L107 126 L107 81" stroke="#86efac"/>
+          <path d="M60 133 L153 133 L153 81" stroke="#fcd34d"/>
+          <path d="M60 140 L165 140 L165 81" stroke="#c4b5fd"/>
+          <path d="M60 147 L177 147 L177 81" stroke="#67e8f9"/>
+        </g>
+        <!-- cabos backup (ortogonal tracejado) -->
+        <g stroke-width="0.8" stroke-dasharray="3 2" fill="none">
+          <path d="M89 81 L89 112 L235 112" stroke="#7dd3fc"/>
+          <path d="M101 81 L101 119 L235 119" stroke="#fca5a5"/>
+          <path d="M113 81 L113 126 L235 126" stroke="#86efac"/>
+          <path d="M159 81 L159 133 L235 133" stroke="#fcd34d"/>
+          <path d="M171 81 L171 140 L235 140" stroke="#c4b5fd"/>
+          <path d="M183 81 L183 147 L235 147" stroke="#67e8f9"/>
+        </g>
+
+        <!-- setas -->
+        <g fill="#1a1815">
+          <path d="M83 84 L81.5 87 L84.5 87 Z"/><path d="M95 84 L93.5 87 L96.5 87 Z"/><path d="M107 84 L105.5 87 L108.5 87 Z"/>
+          <path d="M153 84 L151.5 87 L154.5 87 Z"/><path d="M165 84 L163.5 87 L166.5 87 Z"/><path d="M177 84 L175.5 87 L178.5 87 Z"/>
+          <path d="M235 112 L232 110.5 L232 113.5 Z"/><path d="M235 119 L232 117.5 L232 120.5 Z"/><path d="M235 126 L232 124.5 L232 127.5 Z"/>
+          <path d="M235 133 L232 131.5 L232 134.5 Z"/><path d="M235 140 L232 138.5 L232 141.5 Z"/><path d="M235 147 L232 145.5 L232 148.5 Z"/>
+        </g>
+
+        <!-- carimbo -->
+        <g stroke="#1a1815" stroke-width="0.35" fill="none">
+          <rect x="176" y="157" width="110" height="42"/>
+          <line x1="176" y1="181" x2="286" y2="181"/>
+          <line x1="176" y1="190" x2="286" y2="190"/>
+          <line x1="231" y1="181" x2="231" y2="199"/>
+          <line x1="256" y1="181" x2="256" y2="199"/>
+        </g>
+        <image href="Logos Smart/Logo Banner_Black-01.svg" x="176" y="157" width="110" height="24" preserveAspectRatio="xMidYMid slice"/>
+        <text x="179" y="186" font-size="1.7" fill="#9c9484">PROJETO</text><text x="179" y="189" font-size="2.4" fill="#1a1815">IAPMEI Batalha 2026</text>
+        <text x="234" y="186" font-size="1.7" fill="#9c9484">DATA</text><text x="234" y="189" font-size="2.4" fill="#1a1815">07/11/2026</text>
+        <text x="259" y="186" font-size="1.7" fill="#9c9484">ESCALA</text><text x="259" y="189" font-size="2.4" fill="#1a1815">—</text>
+        <text x="179" y="195" font-size="1.7" fill="#9c9484">DESENHADO</text><text x="179" y="198" font-size="2.3" fill="#1a1815">Nelson Teixeira</text>
+        <text x="234" y="195" font-size="1.7" fill="#9c9484">FOLHA</text><text x="234" y="198" font-size="2.3" fill="#1a1815">2 / 3</text>
+        <text x="259" y="195" font-size="1.7" fill="#9c9484">APROVADO</text><text x="259" y="198" font-size="2.3" fill="#1a1815">______</text>
+      </svg>
+    </div>
+
+    <!-- ============ PÁGINA 3 — POWER ============ -->
+    <div class="page-label">Página 3/3 — Diagrama de Power · Socapex como cabo · dentro da área de desenho</div>
+    <div class="sheet landscape">
+      <svg viewBox="0 0 297 210" xmlns="http://www.w3.org/2000/svg" font-family="Inter, 'Segoe UI', system-ui, sans-serif">
+        <rect x="0" y="0" width="297" height="210" fill="#ffffff"/>
+        <rect x="8" y="8" width="281" height="194" fill="none" stroke="#1a1815" stroke-width="0.7"/>
+        <rect x="11" y="11" width="275" height="188" fill="none" stroke="#1a1815" stroke-width="0.2"/>
+        <image href="Logos Smart/Logo redondo_black-01.svg" x="13" y="12" width="16" height="16"/>
+        <text x="31" y="21" font-size="4.4" font-weight="700" fill="#1a1815">SmartChoice LED Calculator</text>
+        <text x="31" y="27" font-size="3.1" fill="#6e675a">L1 = 13.6 Amp. | L2 = 13.6 Amp. | L3 = 15.2 Amp.</text>
+        <text x="282" y="20" font-size="3" fill="#6e675a" text-anchor="end">Folha 3 / 3</text>
+        <text x="282" y="25" font-size="2.5" fill="#9c9484" text-anchor="end">Data: 07/11/2026</text>
+
+        <g font-size="2.7">
+          <rect x="15" y="33" width="4" height="4" fill="#d97706"/><text x="22" y="37" fill="#4a443a" font-weight="700">L1</text>
+          <rect x="42" y="33" width="4" height="4" fill="#2563eb"/><text x="49" y="37" fill="#4a443a" font-weight="700">L2</text>
+          <rect x="68" y="33" width="4" height="4" fill="#16a34a"/><text x="75" y="37" fill="#4a443a" font-weight="700">L3</text>
+          <text x="95" y="37" fill="#6e675a">tiles e derivações coloridas pela fase</text>
+        </g>
+
+        <line x1="70" y1="84" x2="195" y2="84" stroke="#3c3730" stroke-width="0.6"/>
+        <text x="98" y="62" font-size="2.8" font-weight="700" fill="#1a1815" text-anchor="middle">ECRAN 1</text>
+        <text x="168" y="62" font-size="2.8" font-weight="700" fill="#1a1815" text-anchor="middle">ECRAN 2</text>
+
+        <!-- tiles power (por fase) -->
+        <g font-size="2.2" text-anchor="middle">
+          <rect x="80" y="66" width="6" height="6" fill="#fde7c8"/><text x="83" y="70.6" fill="#92400e">1</text>
+          <rect x="80" y="72" width="6" height="6" fill="#fde7c8"/><text x="83" y="76.6" fill="#92400e">1</text>
+          <rect x="80" y="78" width="6" height="6" fill="#fde7c8"/><text x="83" y="82.6" fill="#92400e">1</text>
+          <rect x="86" y="66" width="6" height="6" fill="#fde7c8"/><text x="89" y="70.6" fill="#92400e">1</text>
+          <rect x="86" y="72" width="6" height="6" fill="#fde7c8"/><text x="89" y="76.6" fill="#92400e">1</text>
+          <rect x="86" y="78" width="6" height="6" fill="#fde7c8"/><text x="89" y="82.6" fill="#92400e">1</text>
+          <rect x="92" y="66" width="6" height="6" fill="#fde7c8"/><text x="95" y="70.6" fill="#92400e">2</text>
+          <rect x="92" y="72" width="6" height="6" fill="#fde7c8"/><text x="95" y="76.6" fill="#92400e">2</text>
+          <rect x="92" y="78" width="6" height="6" fill="#fde7c8"/><text x="95" y="82.6" fill="#92400e">2</text>
+          <rect x="98" y="66" width="6" height="6" fill="#fde7c8"/><text x="101" y="70.6" fill="#92400e">2</text>
+          <rect x="98" y="72" width="6" height="6" fill="#fde7c8"/><text x="101" y="76.6" fill="#92400e">2</text>
+          <rect x="98" y="78" width="6" height="6" fill="#fde7c8"/><text x="101" y="82.6" fill="#92400e">2</text>
+          <rect x="104" y="66" width="6" height="6" fill="#dbeafe"/><text x="107" y="70.6" fill="#1e40af">3</text>
+          <rect x="104" y="72" width="6" height="6" fill="#dbeafe"/><text x="107" y="76.6" fill="#1e40af">3</text>
+          <rect x="104" y="78" width="6" height="6" fill="#dbeafe"/><text x="107" y="82.6" fill="#1e40af">3</text>
+          <rect x="110" y="66" width="6" height="6" fill="#dbeafe"/><text x="113" y="70.6" fill="#1e40af">3</text>
+          <rect x="110" y="72" width="6" height="6" fill="#dbeafe"/><text x="113" y="76.6" fill="#1e40af">3</text>
+          <rect x="110" y="78" width="6" height="6" fill="#dbeafe"/><text x="113" y="82.6" fill="#1e40af">3</text>
+          <rect x="150" y="66" width="6" height="6" fill="#dbeafe"/><text x="153" y="70.6" fill="#1e40af">4</text>
+          <rect x="150" y="72" width="6" height="6" fill="#dbeafe"/><text x="153" y="76.6" fill="#1e40af">4</text>
+          <rect x="150" y="78" width="6" height="6" fill="#dbeafe"/><text x="153" y="82.6" fill="#1e40af">4</text>
+          <rect x="156" y="66" width="6" height="6" fill="#dbeafe"/><text x="159" y="70.6" fill="#1e40af">4</text>
+          <rect x="156" y="72" width="6" height="6" fill="#dbeafe"/><text x="159" y="76.6" fill="#1e40af">4</text>
+          <rect x="156" y="78" width="6" height="6" fill="#dbeafe"/><text x="159" y="82.6" fill="#1e40af">4</text>
+          <rect x="162" y="66" width="6" height="6" fill="#dcfce7"/><text x="165" y="70.6" fill="#166534">5</text>
+          <rect x="162" y="72" width="6" height="6" fill="#dcfce7"/><text x="165" y="76.6" fill="#166534">5</text>
+          <rect x="162" y="78" width="6" height="6" fill="#dcfce7"/><text x="165" y="82.6" fill="#166534">5</text>
+          <rect x="168" y="66" width="6" height="6" fill="#dcfce7"/><text x="171" y="70.6" fill="#166534">5</text>
+          <rect x="168" y="72" width="6" height="6" fill="#dcfce7"/><text x="171" y="76.6" fill="#166534">5</text>
+          <rect x="168" y="78" width="6" height="6" fill="#dcfce7"/><text x="171" y="82.6" fill="#166534">5</text>
+          <rect x="174" y="66" width="6" height="6" fill="#dcfce7"/><text x="177" y="70.6" fill="#166534">6</text>
+          <rect x="174" y="72" width="6" height="6" fill="#dcfce7"/><text x="177" y="76.6" fill="#166534">6</text>
+          <rect x="174" y="78" width="6" height="6" fill="#dcfce7"/><text x="177" y="82.6" fill="#166534">6</text>
+          <rect x="180" y="66" width="6" height="6" fill="#dcfce7"/><text x="183" y="70.6" fill="#166534">6</text>
+          <rect x="180" y="72" width="6" height="6" fill="#dcfce7"/><text x="183" y="76.6" fill="#166534">6</text>
+          <rect x="180" y="78" width="6" height="6" fill="#dcfce7"/><text x="183" y="82.6" fill="#166534">6</text>
+        </g>
+
+        <!-- QUADRO (caixa compacta) -->
+        <rect x="18" y="100" width="28" height="34" fill="#fbfaf7" stroke="#1a1815" stroke-width="0.5"/>
+        <text x="22" y="108" font-size="2.6" font-weight="700" fill="#1a1815">QUADRO</text>
+        <text x="22" y="114" font-size="2.6" font-weight="700" fill="#d97706">125A</text>
+        <text x="22" y="122" font-size="1.7" fill="#4a443a">L1 L2 L3</text>
+        <text x="22" y="129" font-size="1.6" fill="#6e675a">44A/fase</text>
+
+        <!-- cabo Socapex (linha única) -->
+        <line x1="46" y1="125" x2="183" y2="125" stroke="#4a443a" stroke-width="0.7"/>
+        <text x="48" y="121" font-size="2.2" font-weight="700" fill="#1a1815">SOCA 1</text>
+
+        <g>
+          <circle cx="83" cy="125" r="1.6" fill="#d97706"/><circle cx="95" cy="125" r="1.6" fill="#d97706"/>
+          <circle cx="107" cy="125" r="1.6" fill="#2563eb"/><circle cx="153" cy="125" r="1.6" fill="#2563eb"/>
+          <circle cx="165" cy="125" r="1.6" fill="#16a34a"/><circle cx="177" cy="125" r="1.6" fill="#16a34a"/>
+        </g>
+        <g font-size="1.8" fill="#4a443a" text-anchor="middle">
+          <text x="83" y="121">CE1</text><text x="95" y="121">CE2</text><text x="107" y="121">CE3</text>
+          <text x="153" y="121">CE4</text><text x="165" y="121">CE5</text><text x="177" y="121">CE6</text>
+        </g>
+
+        <g stroke-width="0.8" fill="none">
+          <path d="M83 125 L83 81" stroke="#d97706"/>
+          <path d="M95 125 L95 81" stroke="#d97706"/>
+          <path d="M107 125 L107 81" stroke="#2563eb"/>
+          <path d="M153 125 L153 81" stroke="#2563eb"/>
+          <path d="M165 125 L165 81" stroke="#16a34a"/>
+          <path d="177 125 L177 81" stroke="#16a34a"/>
+        </g>
+        <g fill="#1a1815">
+          <path d="M83 84 L81.5 87 L84.5 87 Z"/><path d="M95 84 L93.5 87 L96.5 87 Z"/><path d="M107 84 L105.5 87 L108.5 87 Z"/>
+          <path d="M153 84 L151.5 87 L154.5 87 Z"/><path d="M165 84 L163.5 87 L166.5 87 Z"/><path d="M177 84 L175.5 87 L178.5 87 Z"/>
+        </g>
+
+        <!-- carimbo -->
+        <g stroke="#1a1815" stroke-width="0.35" fill="none">
+          <rect x="176" y="157" width="110" height="42"/>
+          <line x1="176" y1="181" x2="286" y2="181"/>
+          <line x1="176" y1="190" x2="286" y2="190"/>
+          <line x1="231" y1="181" x2="231" y2="199"/>
+          <line x1="256" y1="181" x2="256" y2="199"/>
+        </g>
+        <image href="Logos Smart/Logo Banner_Black-01.svg" x="176" y="157" width="110" height="24" preserveAspectRatio="xMidYMid slice"/>
+        <text x="179" y="186" font-size="1.7" fill="#9c9484">PROJETO</text><text x="179" y="189" font-size="2.4" fill="#1a1815">IAPMEI Batalha 2026</text>
+        <text x="234" y="186" font-size="1.7" fill="#9c9484">DATA</text><text x="234" y="189" font-size="2.4" fill="#1a1815">07/11/2026</text>
+        <text x="259" y="186" font-size="1.7" fill="#9c9484">ESCALA</text><text x="259" y="189" font-size="2.4" fill="#1a1815">—</text>
+        <text x="179" y="195" font-size="1.7" fill="#9c9484">DESENHADO</text><text x="179" y="198" font-size="2.3" fill="#1a1815">Nelson Teixeira</text>
+        <text x="234" y="195" font-size="1.7" fill="#9c9484">FOLHA</text><text x="234" y="198" font-size="2.3" fill="#1a1815">3 / 3</text>
+        <text x="259" y="195" font-size="1.7" fill="#9c9484">APROVADO</text><text x="259" y="198" font-size="2.3" fill="#1a1815">______</text>
+      </svg>
+    </div>
+
+  </div>
+</body>
+</html>

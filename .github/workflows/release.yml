@@ -37,15 +37,20 @@ jobs:
       - name: install frontend dependencies
         run: npm ci
 
+      # Gera os bundles, assina os artefactos do updater (.sig) e publica a release
+      # com o latest.json que a app usa para procurar atualizacoes.
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
           releaseName: 'Smart LED Calc v__VERSION__'
-          releaseBody: 'See the assets to download this version and install.'
-          releaseDraft: true
+          releaseBody: 'Ver os assets para descarregar e instalar esta versao. Windows: o instalador .exe (NSIS) suporta atualizacao automatica a partir da app.'
+          releaseDraft: false
           prerelease: false
+          includeUpdaterJson: true
           args: ${{ matrix.args }}
           uploadWorkflowArtifacts: true
 

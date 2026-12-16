@@ -7,7 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="logo.svg">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
-    <meta name="theme-color" content="#121110">
+    <meta name="theme-color" content="#D3D7DD">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -199,6 +199,7 @@
                 <button class="btn featured" id="navDiagram" onclick="showView('diagram')"><i class="fas fa-th-large"></i> Múltiplos Ecran's</button>
             </div>
             <button class="btn" id="btnPdfCalc" onclick="generatePDF()"><i class="fas fa-file-pdf"></i> Exportar PDF</button>
+            <button class="btn" id="btnUpdates" onclick="checkForUpdates()" title="Procurar nova versão"><i class="fas fa-sync-alt"></i> Atualizações</button>
             <img src="logos/logo-redondo.svg" alt="SmartChoice" style="height:50px; margin-left:auto; flex-shrink:0;">
         </div>
 
@@ -356,7 +357,7 @@
             </div>
         </div>
 
-        <div class="footer-app">SmartChoice LED Calculator v1.5.0 — Copyright©2026 — All Rights Reserved — Nelson Teixeira</div>
+        <div class="footer-app">SmartChoice LED Calculator v1.6.0 — Copyright©2026 — All Rights Reserved — Nelson Teixeira</div>
     </div>
 
     <script>
@@ -1516,14 +1517,15 @@
 
             const cbX = M + 1, itemX = M + 10, descX = M + 76, qtdRight = W - M;
             const novaPagina = () => {
-                pdf.addPage();
-                y = M;
-                pdf.setFillColor(18, 17, 16);
-                pdf.rect(0, 0, W, 10, 'F');
-                pdf.setTextColor(231, 226, 214);
-                pdf.setFontSize(9);
-                pdf.text('SmartChoice LED Calculator — Picking List (continuação)', M, 6.5);
-                y = 18;
+                pdf.addPage('a4', 'portrait');
+                pdf.setDrawColor(26, 24, 21);
+                pdf.setLineWidth(0.7);
+                pdf.rect(8, 8, W - 16, H - 16, 'S');
+                pdf.setLineWidth(0.2);
+                pdf.rect(11, 11, W - 22, H - 22, 'S');
+                pdfHeader(pdf, 'SmartChoice LED Calculator', 'Lista de Material — Picking List (continuação)', W);
+                y = 36;
+                colHeader();
             };
             const colHeader = () => {
                 pdf.setFontSize(8);
@@ -1566,35 +1568,40 @@
                 y += 7;
             };
 
+            // mesma organização/siglas da picking list da app (SCR / EST / CAB / PWR / CTRL)
             colHeader();
-            catRow('Estrutura');
-            itemRow('Tiles 500×500mm', d.secs.map(s => 'S: ' + s.tw + '×' + s.th).join('  '), d.tt + ' un');
+            catRow('SCR — Ecrãs');
+            itemRow('Tiles 500×500mm', d.secs.map(s => s.tw + '×' + s.th).join(' + ') + ' (colunas × filas por ecrã)', d.tt + ' un');
             itemRow('Caixas de tiles', '1 caixa = ' + d.brand.perBox + ' tiles · ' + d.brand.name, d.totals.caixas + ' cx');
+
+            catRow('EST — Estrutura');
             itemRow('Frames de chão 50cm', '1 por coluna de tiles', d.totals.frames + ' un');
             if (d.suspended) {
                 itemRow('Spens de truss 2m', '1 spen de 2m por cada 2 frames de chão', d.totals.spens + ' un');
                 itemRow('Manilhas', '1 manilha por spen', d.totals.manilhas + ' un');
             } else {
-                itemRow('Stacks (1m)', '1 por metro de altura × 1 por cada 3 colunas (mín. 1)', d.totals.stacks + ' un');
+                itemRow('Stacks (1m)', '1 por metro de altura × 1 por cada ' + DIAG_CFG.stackEveryCols + ' colunas (mín. 1)', d.totals.stacks + ' un');
                 itemRow('Pesos 10kg', '2 por metro de altura por stack (mín. 2)', d.totals.pesosCount + ' un (' + (d.totals.pesosCount * 10) + ' kg)');
-                itemRow('Garras', '2 por stack', d.totals.garras + ' un');
+                itemRow('Garras', DIAG_CFG.garrasPerStack + ' por stack', d.totals.garras + ' un');
             }
 
-            catRow('Sinal');
+            catRow('CAB — Cabos');
             itemRow('Cabos rede 20m', d.portsMain + ' main + ' + d.portsBackup + ' backup (1 por porta)', d.portsTotal + ' un');
             itemRow('Cabos rede link 70cm', '1 por tile', d.tt + ' un');
+            itemRow('PowerCon CE 10m', '1 por circuito de power (igual ao sinal · ' + d.maxCircuitAmps.toFixed(1) + 'A máx)', d.chainsPwr + ' un');
+            itemRow('Cabos link power 70cm', '1 por tile', d.tt + ' un');
+            itemRow('Socapex M/F', '1 por cada ' + DIAG_CFG.circuitsPerSocapex + ' PowerCon CE', d.socapex + ' un');
+            itemRow('Polvos Socapex 6×CE', '1 por cada ' + DIAG_CFG.circuitsPerSocapex + ' PowerCon CE', d.polvos + ' un');
+
+            catRow('PWR — Quadro');
+            itemRow('Quadro elétrico', 'L1 ' + d.phaseLoads[0].toFixed(1) + ' / L2 ' + d.phaseLoads[1].toFixed(1) + ' / L3 ' + d.phaseLoads[2].toFixed(1) + ' A/fase', d.quadro ? d.quadro + 'A' : '>125A (dividir)');
+
+            catRow('CTRL — Controladoras');
             itemRow('Controladoras ' + d.ctrl.name, d.redunUnit
                 ? d.unitsMain + ' main + ' + d.unitsMain + ' backup (1:1) · ' + d.tilesPerUnit.join('/') + ' tiles por unidade'
-                : d.ctrl.ports + ' portas cada · distribuição ' + d.tilesPerUnit.join('/') + ' tiles', d.units + ' un');
-
-            catRow('Power');
-            itemRow('PowerCon CE 10m', '1 por circuito de power (máx. 16A)', d.chainsPwr + ' un');
-            itemRow('Cabos link power 70cm', '1 por tile', d.tt + ' un');
-
-            catRow('Distribuição');
-            itemRow('Socapex M/F', '1 por cada 6 PowerCon CE', d.socapex + ' un');
-            itemRow('Polvos Socapex 6×CE', '1 por cada 6 PowerCon CE', d.polvos + ' un');
-            itemRow('Quadro elétrico', 'L1 ' + d.phaseLoads[0].toFixed(1) + ' / L2 ' + d.phaseLoads[1].toFixed(1) + ' / L3 ' + d.phaseLoads[2].toFixed(1) + ' A', d.quadro ? d.quadro + 'A' : '>125A');
+                : (d.redunPorts
+                    ? d.unitsMain + ' main + ' + d.unitsBackup + ' backup · ' + d.ctrl.ports + ' portas cada · ' + d.tilesPerUnit.join('/') + ' tiles'
+                    : d.ctrl.ports + ' portas cada · distribuição ' + d.tilesPerUnit.join('/') + ' tiles'), d.units + ' un');
 
             if (d.capacityWarn) {
                 y += 2;
@@ -1628,7 +1635,7 @@
             y += 8;
             pdf.setFontSize(8);
             pdf.setTextColor(156, 148, 132);
-            pdf.text('SmartChoice LED Calculator v1.5.0 — Copyright©2026 — All Rights Reserved — Nelson Teixeira', M, y);
+            pdf.text('SmartChoice LED Calculator v1.6.0 — Copyright©2026 — All Rights Reserved — Nelson Teixeira', M, y);
 
         }
 
@@ -1874,14 +1881,15 @@
             // ---- copyright ----
             pdf.setFontSize(6.2);
             pdf.setTextColor(156, 148, 132);
-            pdf.text('SmartChoice LED Calculator v1.5.0 — Copyright©2026 — All Rights Reserved — Nelson Teixeira', W / 2, 201, { align: 'center' });
+            pdf.text('SmartChoice LED Calculator v1.6.0 — Copyright©2026 — All Rights Reserved — Nelson Teixeira', W / 2, 201, { align: 'center' });
 
             return scaleTxt;
         }
 
-        function exportProject() {
+        async function exportProject() {
             const d = diagCompute();
             if (!window.jspdf) { alert('jsPDF não carregado'); return; }
+            if (!LOGO_REDONDO || !LOGO_BANNER) await loadLogos();
             const { jsPDF } = window.jspdf;
             const projName = (document.getElementById('projectName').value || '').trim() || '(sem nome)';
             const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -1918,7 +1926,49 @@
             pdf.save('Smart-Led-Calc_Project_' + projName.replace(/[^\w\d\-]+/g, '_') + '.pdf');
         }
 
+        // ================= ATUALIZAÇÕES (Tauri updater) =================
+        function tauriInvoke(cmd) {
+            const t = window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke
+                ? window.__TAURI__.core.invoke
+                : (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke);
+            if (!t) return Promise.reject(new Error('fora do Tauri'));
+            return t(cmd);
+        }
+        async function checkForUpdates() {
+            const RELEASES = 'https://github.com/sharillas/Smart-Led-Calc/releases';
+            const inTauri = !!(window.__TAURI__ || window.__TAURI_INTERNALS__);
+            if (!inTauri) { window.open(RELEASES, '_blank'); return; }
+            const btn = document.getElementById('btnUpdates');
+            try {
+                const platform = await tauriInvoke('get_platform');
+                if (platform !== 'windows') { await tauriInvoke('open_releases'); return; }
+                if (btn) btn.disabled = true;
+                const upd = await tauriInvoke('check_update');
+                if (upd) {
+                    const ok = confirm('Nova versão disponível: ' + upd.version + '\n\n' + (upd.body || '') + '\n\nInstalar agora? A app fecha e reinicia automaticamente.');
+                    if (ok) {
+                        alert('A descarregar e instalar... A app reinicia quando terminar.');
+                        await tauriInvoke('install_update');
+                    }
+                } else {
+                    alert('Está na versão mais recente.');
+                }
+            } catch (e) {
+                console.warn('updater:', e);
+                try { await tauriInvoke('open_releases'); }
+                catch (e2) { window.open(RELEASES, '_blank'); }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
         // ================= INIT =================
+        // nome do projeto partilhado entre as duas páginas
+        (function syncProjectName() {
+            const a = document.getElementById('projectNameCalc'), b = document.getElementById('projectName');
+            a.addEventListener('input', () => { b.value = a.value; });
+            b.addEventListener('input', () => { a.value = b.value; });
+        })();
         document.getElementById('brandD').addEventListener('change', diagDraw);
         document.getElementById('ctrlD').addEventListener('change', diagDraw);
         document.getElementById('mountD').addEventListener('change', diagDraw);

@@ -1,8 +1,10 @@
-const CACHE_NAME = 'led-calc-v1.5.0-r3';
+const CACHE_NAME = 'led-calc-v1.6.0';
 const ASSETS = [
   './',
   './index.html',
   './logo.svg',
+  './logos/logo-redondo.svg',
+  './logos/logo-banner.svg',
   './manifest.webmanifest',
   './vendor/inter.css',
   './vendor/fontawesome.min.css',

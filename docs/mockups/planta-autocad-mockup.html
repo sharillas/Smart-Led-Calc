@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mockup — Planta AutoCAD (v3)</title>
+<style>
+  :root { --ink:#1a1815; --muted:#6e675a; --faint:#9c9484; --paper:#ffffff; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px; background: #e7e2d6;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; gap: 18px;
+  }
+  .caption { max-width: 960px; text-align: center; color: #5a5344; font-size: 14px; line-height: 1.5; }
+  .caption h1 { font-size: 18px; margin: 0 0 6px; color: var(--ink); }
+  .sheet-wrap { width: 100%; max-width: 960px; }
+  .sheet {
+    width: 100%; aspect-ratio: 297 / 210;
+    background: var(--paper);
+    box-shadow: 0 12px 40px rgba(0,0,0,.28);
+    border-radius: 2px;
+  }
+  .sheet svg { display: block; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+  <div class="caption">
+    <h1>Proposta — folha A4 paisagem estilo AutoCAD (v3)</h1>
+    <span>Ecrãs maiores (1:100) · nome no centro · espaçamento cotado · cota de altura+comprimento em todos · cor soft por ecrã.</span>
+  </div>
+
+  <div class="sheet-wrap">
+    <div class="sheet">
+      <svg viewBox="0 0 297 210" xmlns="http://www.w3.org/2000/svg" font-family="Inter, 'Segoe UI', system-ui, sans-serif">
+        <defs>
+          <pattern id="dotgrid" width="10" height="10" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.28" fill="#e3ded2"/>
+          </pattern>
+          <pattern id="tilegrid" width="5" height="5" patternUnits="userSpaceOnUse">
+            <path d="M5 0 L0 0 0 5" fill="none" stroke="#c9c4b8" stroke-width="0.12"/>
+          </pattern>
+        </defs>
+
+        <!-- ===== papel ===== -->
+        <rect x="0" y="0" width="297" height="210" fill="#ffffff"/>
+
+        <!-- ===== grelha de fundo (área de desenho) ===== -->
+        <rect x="11" y="14" width="275" height="108" fill="url(#dotgrid)"/>
+
+        <!-- ===== margem / moldura ===== -->
+        <rect x="8" y="8" width="281" height="194" fill="none" stroke="#1a1815" stroke-width="0.7"/>
+        <rect x="11" y="11" width="275" height="188" fill="none" stroke="#1a1815" stroke-width="0.2"/>
+
+        <!-- ===== título da folha ===== -->
+        <text x="15" y="21" font-size="4.2" font-weight="700" fill="#1a1815">SmartChoice LED Calculator</text>
+        <text x="15" y="26.5" font-size="3.1" fill="#6e675a">Plano de Ecrãs — LED Wall (vista frontal, espaçamento entre ecrãs: 2,0 m)</text>
+        <text x="282" y="19.5" font-size="3" fill="#6e675a" text-anchor="end">Folha 1 / 1</text>
+        <text x="282" y="24" font-size="2.5" fill="#9c9484" text-anchor="end">Data: 07/11/2026</text>
+
+        <!-- ===== linha de chão ===== -->
+        <line x1="20" y1="125" x2="276" y2="125" stroke="#3c3730" stroke-width="0.7"/>
+
+        <!-- ===== ECRÃS (escala 10mm = 1m => 1:100) ===== -->
+        <!-- E1: 6m x 4m (60 x 40mm) -->
+        <rect x="28.5" y="85" width="60" height="40" fill="#e1edfb"/>
+        <rect x="28.5" y="85" width="60" height="40" fill="url(#tilegrid)"/>
+        <rect x="28.5" y="85" width="60" height="40" fill="none" stroke="#7d776b" stroke-width="0.4"/>
+        <text x="58.5" y="104" font-size="3.4" font-weight="700" fill="#1a1815" text-anchor="middle">ECRAN 1</text>
+        <text x="58.5" y="110" font-size="2.6" fill="#4a443a" text-anchor="middle">2304 × 1536 px</text>
+        <text x="58.5" y="115" font-size="2.4" fill="#6e675a" text-anchor="middle">96 tiles (12×8)</text>
+
+        <!-- E2: 8m x 5m (80 x 50mm) -->
+        <rect x="108.5" y="75" width="80" height="50" fill="#fbe3e5"/>
+        <rect x="108.5" y="75" width="80" height="50" fill="url(#tilegrid)"/>
+        <rect x="108.5" y="75" width="80" height="50" fill="none" stroke="#7d776b" stroke-width="0.4"/>
+        <text x="148.5" y="99" font-size="3.4" font-weight="700" fill="#1a1815" text-anchor="middle">ECRAN 2</text>
+        <text x="148.5" y="105" font-size="2.6" fill="#4a443a" text-anchor="middle">3072 × 1920 px</text>
+        <text x="148.5" y="110" font-size="2.4" fill="#6e675a" text-anchor="middle">160 tiles (16×10)</text>
+
+        <!-- E3: 6m x 4m (60 x 40mm) -->
+        <rect x="208.5" y="85" width="60" height="40" fill="#e2f4e4"/>
+        <rect x="208.5" y="85" width="60" height="40" fill="url(#tilegrid)"/>
+        <rect x="208.5" y="85" width="60" height="40" fill="none" stroke="#7d776b" stroke-width="0.4"/>
+        <text x="238.5" y="104" font-size="3.4" font-weight="700" fill="#1a1815" text-anchor="middle">ECRAN 3</text>
+        <text x="238.5" y="110" font-size="2.6" fill="#4a443a" text-anchor="middle">2304 × 1536 px</text>
+        <text x="238.5" y="115" font-size="2.4" fill="#6e675a" text-anchor="middle">96 tiles (12×8)</text>
+
+        <!-- ===== COTAS HORIZONTAIS (cadeia: largura + espaçamento) ===== -->
+        <g stroke="#3c3730" stroke-width="0.18" fill="none">
+          <!-- E1 -->
+          <line x1="28.5" y1="125" x2="28.5" y2="133"/><line x1="88.5" y1="125" x2="88.5" y2="133"/>
+          <line x1="28.5" y1="133" x2="88.5" y2="133"/>
+          <path d="M28.5 133 l1.6 -0.8 M28.5 133 l1.6 0.8"/><path d="M88.5 133 l-1.6 -0.8 M88.5 133 l-1.6 0.8"/>
+          <!-- espaçamento 1 -->
+          <line x1="88.5" y1="125" x2="88.5" y2="133"/><line x1="108.5" y1="125" x2="108.5" y2="133"/>
+          <line x1="88.5" y1="133" x2="108.5" y2="133"/>
+          <path d="M88.5 133 l1.6 -0.8 M88.5 133 l1.6 0.8"/><path d="M108.5 133 l-1.6 -0.8 M108.5 133 l-1.6 0.8"/>
+          <!-- E2 -->
+          <line x1="108.5" y1="125" x2="108.5" y2="133"/><line x1="188.5" y1="125" x2="188.5" y2="133"/>
+          <line x1="108.5" y1="133" x2="188.5" y2="133"/>
+          <path d="M108.5 133 l1.6 -0.8 M108.5 133 l1.6 0.8"/><path d="M188.5 133 l-1.6 -0.8 M188.5 133 l-1.6 0.8"/>
+          <!-- espaçamento 2 -->
+          <line x1="188.5" y1="125" x2="188.5" y2="133"/><line x1="208.5" y1="125" x2="208.5" y2="133"/>
+          <line x1="188.5" y1="133" x2="208.5" y2="133"/>
+          <path d="M188.5 133 l1.6 -0.8 M188.5 133 l1.6 0.8"/><path d="M208.5 133 l-1.6 -0.8 M208.5 133 l-1.6 0.8"/>
+          <!-- E3 -->
+          <line x1="208.5" y1="125" x2="208.5" y2="133"/><line x1="268.5" y1="125" x2="268.5" y2="133"/>
+          <line x1="208.5" y1="133" x2="268.5" y2="133"/>
+          <path d="M208.5 133 l1.6 -0.8 M208.5 133 l1.6 0.8"/><path d="M268.5 133 l-1.6 -0.8 M268.5 133 l-1.6 0.8"/>
+          <!-- total -->
+          <line x1="28.5" y1="125" x2="28.5" y2="142"/><line x1="268.5" y1="125" x2="268.5" y2="142"/>
+          <line x1="28.5" y1="142" x2="268.5" y2="142"/>
+          <path d="M28.5 142 l1.6 -0.8 M28.5 142 l1.6 0.8"/><path d="M268.5 142 l-1.6 -0.8 M268.5 142 l-1.6 0.8"/>
+        </g>
+
+        <g fill="#3c3730" font-size="2.6" text-anchor="middle">
+          <text x="58.5" y="131.8">6,0 m</text>
+          <text x="98.5" y="131.8">2,0 m</text>
+          <text x="148.5" y="131.8">8,0 m</text>
+          <text x="198.5" y="131.8">2,0 m</text>
+          <text x="238.5" y="131.8">6,0 m</text>
+          <text x="148.5" y="140.8" font-weight="700">24,0 m (largura total)</text>
+        </g>
+
+        <!-- ===== COTAS VERTICAIS (altura por ecrã) ===== -->
+        <!-- E1 (no vão 1) -->
+        <g stroke="#3c3730" stroke-width="0.18" fill="none">
+          <line x1="88.5" y1="85" x2="98.5" y2="85"/>
+          <line x1="88.5" y1="125" x2="98.5" y2="125"/>
+          <line x1="98.5" y1="85" x2="98.5" y2="125"/>
+          <path d="M98.5 85 l-0.8 1.6 M98.5 85 l0.8 1.6"/>
+          <path d="M98.5 125 l-0.8 -1.6 M98.5 125 l0.8 -1.6"/>
+        </g>
+        <text x="96" y="105" font-size="2.6" fill="#3c3730" text-anchor="middle" transform="rotate(90 96 105)">4,0 m</text>
+        <!-- E2 (no vão 2) -->
+        <g stroke="#3c3730" stroke-width="0.18" fill="none">
+          <line x1="188.5" y1="75" x2="198.5" y2="75"/>
+          <line x1="188.5" y1="125" x2="198.5" y2="125"/>
+          <line x1="198.5" y1="75" x2="198.5" y2="125"/>
+          <path d="M198.5 75 l-0.8 1.6 M198.5 75 l0.8 1.6"/>
+          <path d="M198.5 125 l-0.8 -1.6 M198.5 125 l0.8 -1.6"/>
+        </g>
+        <text x="196" y="100" font-size="2.6" fill="#3c3730" text-anchor="middle" transform="rotate(90 196 100)">5,0 m</text>
+        <!-- E3 (margem direita) -->
+        <g stroke="#3c3730" stroke-width="0.18" fill="none">
+          <line x1="268.5" y1="85" x2="278" y2="85"/>
+          <line x1="268.5" y1="125" x2="278" y2="125"/>
+          <line x1="278" y1="85" x2="278" y2="125"/>
+          <path d="M278 85 l-0.8 1.6 M278 85 l0.8 1.6"/>
+          <path d="M278 125 l-0.8 -1.6 M278 125 l0.8 -1.6"/>
+        </g>
+        <text x="276" y="105" font-size="2.6" fill="#3c3730" text-anchor="middle" transform="rotate(90 276 105)">4,0 m</text>
+
+        <!-- ===== NOTAS / LEGENDA ===== -->
+        <rect x="11" y="157" width="160" height="42" fill="#ffffff" stroke="#1a1815" stroke-width="0.35"/>
+        <text x="14" y="163" font-size="3" font-weight="700" fill="#1a1815">NOTAS</text>
+        <text x="14" y="168.5" font-size="2.5" fill="#6e675a">1. Ecrãs alinhados pela base (linha de chão).</text>
+        <text x="14" y="173" font-size="2.5" fill="#6e675a">2. Cotas em metros; 192 px por tile de 500 mm.</text>
+        <text x="14" y="177.5" font-size="2.5" fill="#6e675a">3. Espaçamento entre ecrãs: 2,0 m.</text>
+        <text x="14" y="182" font-size="2.5" fill="#6e675a">4. Total: 352 tiles · 24,0 m largura · 5,0 m alt.</text>
+
+        <!-- escala gráfica -->
+        <g stroke="#1a1815" stroke-width="0.35" fill="none">
+          <line x1="14" y1="188" x2="54" y2="188"/>
+          <line x1="14" y1="188" x2="14" y2="191"/>
+          <line x1="34" y1="188" x2="34" y2="191"/>
+          <line x1="54" y1="188" x2="54" y2="191"/>
+        </g>
+        <rect x="14" y="188" width="20" height="3" fill="#1a1815"/>
+        <rect x="34" y="188" width="20" height="3" fill="#ffffff" stroke="#1a1815" stroke-width="0.1"/>
+        <text x="14" y="195" font-size="2.3" fill="#6e675a" text-anchor="middle">0</text>
+        <text x="34" y="195" font-size="2.3" fill="#6e675a" text-anchor="middle">2 m</text>
+        <text x="54" y="195" font-size="2.3" fill="#6e675a" text-anchor="middle">4 m</text>
+        <text x="59" y="189.5" font-size="2.4" fill="#9c9484">escala 1:100</text>
+
+        <!-- ===== CARIMBO ===== -->
+        <g stroke="#1a1815" stroke-width="0.35" fill="none">
+          <rect x="176" y="157" width="110" height="42"/>
+          <line x1="176" y1="168" x2="286" y2="168"/>
+          <line x1="176" y1="180" x2="286" y2="180"/>
+          <line x1="176" y1="190" x2="286" y2="190"/>
+          <line x1="231" y1="168" x2="231" y2="199"/>
+          <line x1="256" y1="168" x2="256" y2="199"/>
+        </g>
+        <text x="179" y="164" font-size="3.2" font-weight="700" fill="#1a1815">Smartchoice Audiovisuais Lda.</text>
+        <text x="179" y="167.5" font-size="2.3" fill="#6e675a">Plano de Ecrãs — LED Wall</text>
+        <text x="179" y="172" font-size="1.7" fill="#9c9484">PROJETO</text>
+        <text x="179" y="175.5" font-size="2.5" fill="#1a1815">IAPMEI Batalha 2026</text>
+        <text x="234" y="172" font-size="1.7" fill="#9c9484">DATA</text>
+        <text x="234" y="175.5" font-size="2.5" fill="#1a1815">07/11/2026</text>
+        <text x="259" y="172" font-size="1.7" fill="#9c9484">ESCALA</text>
+        <text x="259" y="175.5" font-size="2.5" fill="#1a1815">1:100</text>
+        <text x="179" y="184" font-size="1.7" fill="#9c9484">DESENHADO</text>
+        <text x="179" y="187.5" font-size="2.5" fill="#1a1815">Nelson Teixeira</text>
+        <text x="234" y="184" font-size="1.7" fill="#9c9484">Nº DES.</text>
+        <text x="234" y="187.5" font-size="2.5" fill="#1a1815">SC-001</text>
+        <text x="259" y="184" font-size="1.7" fill="#9c9484">REV</text>
+        <text x="259" y="187.5" font-size="2.5" fill="#1a1815">A</text>
+        <text x="179" y="194" font-size="1.7" fill="#9c9484">CONFERIDO</text>
+        <text x="179" y="197.5" font-size="2.5" fill="#1a1815">____________</text>
+        <text x="234" y="194" font-size="1.7" fill="#9c9484">FOLHA</text>
+        <text x="234" y="197.5" font-size="2.5" fill="#1a1815">1 / 1</text>
+        <text x="259" y="194" font-size="1.7" fill="#9c9484">APROVADO</text>
+        <text x="259" y="197.5" font-size="2.5" fill="#1a1815">______</text>
+
+        <text x="148.5" y="201" font-size="2.2" fill="#9c9484" text-anchor="middle">Copyright©2026 — All Rights Reserved — Nelson Teixeira</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

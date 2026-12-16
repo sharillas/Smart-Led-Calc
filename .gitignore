@@ -1,3 +1,22 @@
+# dependencias / build
 node_modules/
 src-tauri/target/
 src-tauri/gen/
+
+# chaves e segredos (ficam fora do repo em H:\Smart-Led-Calc-Keys)
+*-Keys/
+*.keystore
+*.key
+*.ppk
+
+# logs e sessoes de agentes
+*.log
+.openhands/
+.claude/
+
+# documentos pesados (ficam locais)
+docs/pdf/
+
+# sistema
+.DS_Store
+Thumbs.db
