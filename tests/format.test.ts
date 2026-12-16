@@ -8,10 +8,10 @@ describe('ui/shared/format', () => {
   });
 
   it('fmtInt separa milhares com espaco normal', () => {
-    expect(fmtInt(1920)).toBe('1 920');
+    expect(fmtInt(1920)).toBe('1' + String.fromCharCode(32) + '920');
+    expect(fmtInt(1920)).not.toContain(String.fromCharCode(160));
     expect(fmtInt(500)).toBe('500');
     expect(fmtInt(1234567)).toBe('1 234 567');
-    expect(fmtInt(1920)).not.toContain(' ');
   });
 
   it('plural concorda em numero', () => {

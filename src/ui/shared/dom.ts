@@ -22,6 +22,16 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** Cria um elemento SVG (so atributos, nunca style). */
+export function svg(tag: string, attrs: Record<string, string> = {}, ...children: Element[]): SVGElement {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  for (const child of children) node.append(child);
+  return node;
+}
+
 export function text(s: string): Text {
   return document.createTextNode(s);
 }

@@ -8,13 +8,45 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/nav.css';
 import { mountPlaceholder } from './ui/placeholder';
-import { cls, el } from './ui/shared/dom';
+import { cls, el, svg } from './ui/shared/dom';
+
+type Shape = [tag: string, attrs: Record<string, string>];
 
 const ROUTES = [
-  { hash: '#calculator', label: 'Calculator' },
-  { hash: '#setup', label: 'Setup' },
-  { hash: '#draw', label: 'Draw' },
+  {
+    hash: '#calculator',
+    label: 'Calculator',
+    icon: [
+      ['rect', { x: '4', y: '3', width: '16', height: '18', rx: '2' }],
+      ['path', { d: 'M8 7h8M8 12h3M13 12h3M8 16h3M13 16h3' }],
+    ] as Shape[],
+  },
+  {
+    hash: '#setup',
+    label: 'Setup',
+    icon: [
+      ['path', { d: 'M9 11l2 2 4-4' }],
+      ['rect', { x: '3', y: '4', width: '18', height: '16', rx: '2' }],
+    ] as Shape[],
+  },
+  {
+    hash: '#draw',
+    label: 'Draw',
+    icon: [
+      ['rect', { x: '3', y: '3', width: '8', height: '8' }],
+      ['rect', { x: '13', y: '3', width: '8', height: '8' }],
+      ['rect', { x: '3', y: '13', width: '8', height: '8' }],
+    ] as Shape[],
+  },
 ] as const;
+
+function tabIcon(shapes: Shape[]): SVGElement {
+  return svg(
+    'svg',
+    { 'aria-hidden': 'true', class: 'tabs__icon', width: '20', height: '20', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2' },
+    ...shapes.map(([tag, attrs]) => svg(tag, attrs)),
+  );
+}
 
 function currentRoute(): (typeof ROUTES)[number] {
   return ROUTES.find((r) => r.hash === window.location.hash) ?? ROUTES[0];
@@ -23,7 +55,7 @@ function currentRoute(): (typeof ROUTES)[number] {
 const root = document.getElementById('app');
 if (root) {
   const view = el('main', { id: 'view' });
-  const tabs = ROUTES.map((r) => el('a', { class: 'tabs__item', href: r.hash }, r.label));
+  const tabs = ROUTES.map((r) => el('a', { class: 'tabs__item', href: r.hash }, tabIcon(r.icon), r.label));
 
   const render = (): void => {
     const route = currentRoute();
@@ -45,7 +77,7 @@ if (root) {
       el(
         'div',
         { class: 'hdr__lead' },
-        el('img', { class: 'hdr__icon', src: '/icons/icon.svg', alt: '', width: '28', height: '28' }),
+        el('img', { class: 'hdr__icon', src: `${import.meta.env.BASE_URL}icons/icon.svg`, alt: '', width: '28', height: '28' }),
         el('h1', { class: 'brand' }, 'Smart Led ', el('span', { class: 'brand__accent' }, 'Calc')),
       ),
       el('div', { class: 'chip' }, 'P2.6 · 500 × 500 mm'),
