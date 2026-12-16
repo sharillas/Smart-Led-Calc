@@ -38,3 +38,73 @@ export interface Catalog {
   rules: Rules;
   cables: { id: string; name: string }[];
 }
+
+// ---- Entrada/saída do motor de cálculo (compute.ts) ----
+
+import type { assignPhases, Plug } from './electrical';
+import type { ratioInfo } from './ratio';
+
+export type { Plug };
+
+export type Mount = 'chao' | 'suspenso';
+export type Redundancy = 'none' | 'ports' | 'unit';
+
+export type ScreenInput = { wM: number; hM: number };
+
+export type ProjectInput = {
+  brandId: string;
+  controllerId: string;
+  mount: Mount;
+  redundancy: Redundancy;
+  gapM: number;
+  screens: ScreenInput[];
+};
+
+export type ScreenResult = {
+  wM: number;
+  hM: number;
+  tw: number;
+  th: number;
+  tt: number;
+  pxW: number;
+  pxH: number;
+  areaM2: number;
+  weightKg: number;
+  perCircuit: number;
+  circuitSizes: number[];
+  circuits: number;
+  stacks: number;
+  frames: number;
+  garras: number;
+  caixas: number;
+  pesosCount: number;
+};
+
+export type ControllerUnits = {
+  portsMain: number;
+  portsBackup: number;
+  portsTotal: number;
+  unitsMain: number;
+  unitsBackup: number;
+  units: number;
+  chainsPerUnit: number[];
+  tilesPerUnit: number[];
+  capacityWarn: boolean;
+};
+
+export type Electrical = ReturnType<typeof assignPhases>;
+
+export type ProjectResult = {
+  screens: ScreenResult[];
+  tt: number;
+  weightKg: number;
+  circuits: number[];
+  electrical: Electrical;
+  plug: Plug;
+  controller: ControllerUnits & { ctrl: Controller };
+  socapex: number;
+  polvos: number;
+  stock: { brand: Brand; ok: boolean; missing: number };
+};
+
+export type RatioInfo = ReturnType<typeof ratioInfo>;
