@@ -1,0 +1,192 @@
+// @vitest-environment node
+import 'fake-indexeddb/auto';
+import { clear } from 'idb-keyval';
+import { beforeEach, describe, expect, test } from 'vitest';
+import { compute } from '../src/core/compute';
+import { pickingItems } from '../src/core/picking';
+import { getCatalog } from '../src/data/catalog';
+import { projectStore } from '../src/storage/db';
+import { getProject, newProject, saveProject, type Project } from '../src/storage/projects';
+import {
+  decodeShareLink,
+  encodeShareLink,
+  fromLedcalc,
+  ledcalcFileName,
+  toLedcalc,
+  upsertImported,
+} from '../src/storage/share';
+
+const BASE = 'https://led.smartvideo.tech/beta/';
+
+beforeEach(async () => {
+  await clear(projectStore);
+});
+
+function composite(): Project {
+  return newProject({
+    name: 'Gala Traulux',
+    client: 'Cliente',
+    eventDate: '2026-12-20',
+    redundancy: 'ports',
+    screens: [
+      { wM: 1, hM: 3 },
+      { wM: 2, hM: 4 },
+      { wM: 8, hM: 4.5 },
+      { wM: 2, hM: 4 },
+      { wM: 1, hM: 3 },
+    ],
+  });
+}
+
+function itemsOf(p: Project) {
+  const { screens, brandId, controllerId, redundancy, mount, gapM } = p;
+  return pickingItems(compute({ screens, brandId, controllerId, redundancy, mount, gapM }, getCatalog()), getCatalog());
+}
+
+describe('link #p=', () => {
+  test('round-trip do projeto composto com link curto', async () => {
+    const p = composite();
+    const enc = await encodeShareLink(p, BASE);
+    expect(enc.ok).toBe(true);
+    expect(enc.length).toBeLessThan(600);
+    expect(enc.url.startsWith(BASE + '#p=')).toBe(true);
+    for (const input of [enc.url, '#p=' + enc.url.split('#p=')[1], enc.url.split('#p=')[1]!]) {
+      const back = await decodeShareLink(input);
+      expect(back.id).toBe(p.id);
+      expect(back.createdAt).toBe(p.createdAt);
+      expect(back.name).toBe(p.name);
+      expect(back.screens).toEqual(p.screens);
+      expect(back.picking).toEqual({ items: {}, checkedBy: null, checkedAt: null });
+      expect(back.source?.kind).toBe('link');
+    }
+  });
+
+  test('o link não inclui o picking', async () => {
+    const p = { ...composite(), picking: { items: { 'scr:tiles': { status: 'done' as const } }, checkedBy: null, checkedAt: null } };
+    const back = await decodeShareLink((await encodeShareLink(p, BASE)).url);
+    expect(back.picking.items).toEqual({});
+  });
+
+  test('acima de 2 000 caracteres: ok false e o URL não é truncado', async () => {
+    let seed = 7;
+    const rnd = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed;
+    };
+    const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const noise = (n: number) => Array.from({ length: n }, () => chars[rnd() % chars.length]).join('');
+    const p = newProject({
+      name: noise(900),
+      client: noise(900),
+      screens: Array.from({ length: 12 }, (_, i) => ({ wM: 1 + (rnd() % 16) / 2 + i * 0.5, hM: 1 + (rnd() % 12) / 2 })),
+    });
+    const enc = await encodeShareLink(p, BASE);
+    expect(enc.ok).toBe(false);
+    expect(enc.length).toBe(enc.url.length);
+    expect(enc.length).toBeGreaterThan(2000);
+    const back = await decodeShareLink(enc.url);
+    expect(back.name).toBe(p.name);
+    expect(back.screens).toEqual(p.screens);
+  });
+
+  test('12 ecrãs com nome de 120 caracteres cabem no limite (a compressão deflate-raw chega)', async () => {
+    const p = newProject({ name: 'N'.repeat(120), client: 'C'.repeat(120), screens: Array.from({ length: 12 }, (_, i) => ({ wM: 2 + i * 0.5, hM: 3 + (i % 3) * 0.5 })) });
+    const enc = await encodeShareLink(p, BASE);
+    expect(enc.ok).toBe(true);
+    expect(enc.length).toBeLessThanOrEqual(2000);
+  });
+
+  test('rejeita schema 2', async () => {
+    const enc = await encodeShareLink({ ...composite(), schema: 2 as unknown as 1 }, BASE);
+    await expect(decodeShareLink(enc.url)).rejects.toThrow('Versão de projeto não suportada');
+  });
+
+  test('rejeita medidas inválidas com RangeError', async () => {
+    const enc = await encodeShareLink({ ...composite(), screens: [{ wM: -1, hM: 3 }] }, BASE);
+    await expect(decodeShareLink(enc.url)).rejects.toBeInstanceOf(RangeError);
+  });
+
+  test('normaliza medidas ao múltiplo de 0,5', async () => {
+    const enc = await encodeShareLink({ ...composite(), screens: [{ wM: 2.3, hM: 4.1 }] }, BASE);
+    expect((await decodeShareLink(enc.url)).screens).toEqual([{ wM: 2.5, hM: 4 }]);
+  });
+});
+
+describe('.ledcalc', () => {
+  test('round-trip preserva o picking', async () => {
+    const p = { ...composite(), picking: { items: { 'scr:tiles': { status: 'falta' as const, missing: 2 } }, checkedBy: null, checkedAt: null } };
+    const blob = toLedcalc(p);
+    expect(blob.type).toBe('application/json');
+    const back = fromLedcalc(await blob.text());
+    expect(back.picking).toEqual(p.picking);
+    expect(back.source?.kind).toBe('file');
+    expect(back.id).toBe(p.id);
+  });
+
+  test('sem picking fica vazio; schema 2 rejeitado', () => {
+    const { picking: _x, ...rest } = composite();
+    expect(fromLedcalc(JSON.stringify(rest)).picking.items).toEqual({});
+    expect(() => fromLedcalc(JSON.stringify({ ...rest, schema: 2 }))).toThrow('Versão de projeto não suportada');
+    expect(() => fromLedcalc(JSON.stringify({ ...rest, screens: [{ wM: 0, hM: 1 }] }))).toThrow(RangeError);
+  });
+
+  test('nome do ficheiro', () => {
+    expect(ledcalcFileName(newProject({ name: 'Gala Açoreana — 2026!' }))).toBe('gala-acoreana-2026.ledcalc');
+    expect(ledcalcFileName(newProject({ name: '  ' }))).toBe('projeto.ledcalc');
+  });
+});
+
+describe('upsertImported', () => {
+  test('id novo cria', async () => {
+    const r = await upsertImported(await decodeShareLink((await encodeShareLink(composite(), BASE)).url));
+    expect(r.action).toBe('created');
+    expect(await getProject(r.project.id)).toBeDefined();
+  });
+
+  test('mesmo id atualiza, mantém ✓ dos itens iguais e marca changed nos alterados', async () => {
+    const orig = newProject({ name: 'Palco', screens: [{ wM: 2, hM: 4 }] });
+    const all = itemsOf(orig).filter((i) => !i.warn);
+    const stored = await saveProject({
+      ...orig,
+      picking: { items: Object.fromEntries(all.map((i) => [i.key, { status: 'done' as const }])), checkedBy: null, checkedAt: null },
+    });
+    const incoming = await decodeShareLink((await encodeShareLink({ ...orig, screens: [{ wM: 2, hM: 4.5 }] }, BASE)).url);
+    const r = await upsertImported(incoming);
+    expect(r.action).toBe('updated');
+    const next = new Map(itemsOf(incoming).filter((i) => !i.warn).map((i) => [i.key, i.qty]));
+    let same = 0;
+    let diff = 0;
+    for (const i of all) {
+      const e = r.project.picking.items[i.key];
+      if (!next.has(i.key)) continue;
+      if (next.get(i.key) === i.qty) {
+        same++;
+        expect(e).toEqual({ status: 'done' });
+      } else {
+        diff++;
+        expect(e).toEqual({ status: 'todo', changed: true });
+      }
+    }
+    expect(same).toBeGreaterThan(0);
+    expect(diff).toBeGreaterThan(0);
+    expect(r.project.picking.items['scr:tiles']).toEqual({ status: 'todo', changed: true });
+    expect(r.project.screens).toEqual([{ wM: 2, hM: 4.5 }]);
+    expect(r.project.createdAt).toBe(stored.createdAt);
+    expect((await listCount())).toBe(1);
+  });
+
+  test('missing nunca excede a nova quantidade', async () => {
+    const orig = newProject({ screens: [{ wM: 2, hM: 4 }] });
+    const tiles = itemsOf(orig).find((i) => i.key === 'scr:tiles')!;
+    await saveProject({ ...orig, picking: { items: { 'scr:tiles': { status: 'falta', missing: tiles.qty } }, checkedBy: null, checkedAt: null } });
+    const incoming = await decodeShareLink((await encodeShareLink({ ...orig, screens: [{ wM: 1, hM: 1 }] }, BASE)).url);
+    const r = await upsertImported(incoming);
+    const nt = itemsOf(incoming).find((i) => i.key === 'scr:tiles')!;
+    expect(r.project.picking.items['scr:tiles']?.missing ?? 0).toBeLessThanOrEqual(nt.qty);
+  });
+});
+
+async function listCount(): Promise<number> {
+  const { listProjects } = await import('../src/storage/projects');
+  return (await listProjects()).length;
+}

@@ -71,7 +71,7 @@ Entrada por metros; a conversão para tiles é `ceil(m × 2)` (tile = 0,5 m). (T
 ### 4.3 Setup — projetos (artboard "Setup — projetos")
 - Pesquisa por nome/cliente; filtros Todos / Abertos / Prontos.
 - Cartões: nome, data do evento, nº ecrãs, tiles, marca; chip de estado (Por separar / Em curso / Pronto); barra de separação; "N em falta" a vermelho; nota de origem (recebido por link, criado pelo comercial, conferido por quem).
-- Importar projeto (ficheiro `.ledcalc` ou link); novo projeto; leitor de QR (o PDF do projeto traz um QR com o link). Também importa o JSON do "Export Project" da v1.6.0 (mapeado para o esquema 6.2), para não se perderem projetos já exportados.
+- Importar projeto (ficheiro `.ledcalc` ou link); novo projeto; leitor de QR (o PDF do projeto traz um QR com o link).
 - Importar um projeto cujo `id` já existe no dispositivo (chamada minha): **atualiza** o projeto (ecrãs, metadados, marca) e **mantém o `picking`**; as chaves dos itens são estáveis (sigla+slug do item), as quantidades são revalidadas (`missing` nunca acima da nova quantidade; um item cuja quantidade mudou perde o ✓ e fica marcado "quantidade alterada"). Nunca cria duplicados; o cartão mostra "atualizado por link em <data>".
 - Estado vazio com instrução.
 
@@ -210,7 +210,7 @@ src-tauri/         inalterado na estrutura; `frontendDist` passa a apontar para 
 3. **Fase 2** — Draw: mesa, deteção de ecrãs, routing com N por porta, pixel map h/v, envio para Setup.
 4. **Fase 3 (opcional)** — API no VPS para sincronizar picking entre dispositivos; leitura de stock do STOCKROOM.
 
-**Lançamento (decisão do dono)**: a 2.0.0 só substitui a 1.6.0 em led.smartvideo.tech e no updater quando **1a + 1b estiverem ambas prontas**. Até lá a 1.6.0 fica em produção intocada; o trabalho da 2.0 vive no ramo `v2` e, para testes, numa publicação interna em `led.smartvideo.tech/beta/` (nginx: `location /beta/` com o mesmo cabeçalho de segurança, `sw.js` com `scope: /beta/` para não pisar o da 1.6.0) e em pré-releases GitHub `2.0.0-beta.N` marcadas *pre-release*, que o updater da 1.6.0 ignora (o `latest.json` só é gerado na release final). Não há dados a migrar: a 1.6.0 não guarda nada no dispositivo; os JSON do Export Project importam-se (4.3).
+**Lançamento (decisão do dono)**: a 2.0.0 só substitui a 1.6.0 em led.smartvideo.tech e no updater quando **1a + 1b estiverem ambas prontas**. Até lá a 1.6.0 fica em produção intocada; o trabalho da 2.0 vive no ramo `v2` e, para testes, numa publicação interna em `led.smartvideo.tech/beta/` (nginx: `location /beta/` com o mesmo cabeçalho de segurança, `sw.js` com `scope: /beta/` para não pisar o da 1.6.0) e em pré-releases GitHub `2.0.0-beta.N` marcadas *pre-release*, que o updater da 1.6.0 ignora (o `latest.json` só é gerado na release final). Não há dados a migrar: a 1.6.0 não guarda nada no dispositivo.
 
 **Android (decisão do dono)**: a PWA no Chrome é a app principal do armazém (links e QR dos PDFs abrem lá; instalar no ecrã inicial). O APK Tauri continua a ser construído e publicado como opcional, **sem App Links** nesta fase — nele importa-se por "colar link" ou ficheiro `.ledcalc`. App Links verificados (`assetlinks.json` no VPS) ficam para depois, se o APK vier a ser o principal.
 

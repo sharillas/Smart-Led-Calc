@@ -1,0 +1,111 @@
+import { compute } from '../core/compute';
+import { pickingItems } from '../core/picking';
+import type { ProjectInput } from '../core/types';
+import { normalizeProjectInput } from '../core/validate';
+import { getCatalog } from '../data/catalog';
+import { getProject, newProject, saveProject, type Project } from './projects';
+import { revalidatePicking } from './picking-state';
+
+/** Limite prático do link (caracteres). */
+export const LINK_LIMIT = 2000;
+
+const emptyPicking = (): Project['picking'] => ({ items: {}, checkedBy: null, checkedAt: null });
+
+function inputOf(p: Project): ProjectInput {
+  return { screens: p.screens, brandId: p.brandId, controllerId: p.controllerId, redundancy: p.redundancy, mount: p.mount, gapM: p.gapM };
+}
+
+function itemsOf(p: Project) {
+  return pickingItems(compute(inputOf(p), getCatalog()), getCatalog());
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(s: string): Uint8Array {
+  const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+async function pipe(bytes: Uint8Array, t: CompressionStream | DecompressionStream): Promise<Uint8Array> {
+  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(t as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** Link `baseUrl + '#p=' + payload`; `ok` é falso acima de 2 000 caracteres (o URL nunca é truncado). */
+export async function encodeShareLink(p: Project, baseUrl: string): Promise<{ url: string; ok: boolean; length: number }> {
+  const { picking: _picking, ...rest } = p;
+  const json = new TextEncoder().encode(JSON.stringify(rest));
+  const url = `${baseUrl}#p=${toBase64Url(await pipe(json, new CompressionStream('deflate-raw')))}`;
+  return { url, ok: url.length <= LINK_LIMIT, length: url.length };
+}
+
+/** Aceita URL completo, `#p=…` ou o payload nu. */
+export async function decodeShareLink(hashOrUrl: string): Promise<Project> {
+  let s = hashOrUrl.trim();
+  const hash = s.indexOf('#');
+  if (hash >= 0) s = s.slice(hash + 1);
+  if (s.startsWith('p=')) s = s.slice(2);
+  let parsed: Partial<Project>;
+  try {
+    const json = new TextDecoder().decode(await pipe(fromBase64Url(s), new DecompressionStream('deflate-raw')));
+    parsed = JSON.parse(json) as Partial<Project>;
+  } catch {
+    throw new Error('Link inválido');
+  }
+  return buildImported(parsed, 'link');
+}
+
+function buildImported(parsed: Partial<Project>, kind: 'link' | 'file'): Project {
+  if (!parsed || typeof parsed !== 'object' || parsed.schema !== 1) throw new Error('Versão de projeto não suportada');
+  if (!Array.isArray(parsed.screens)) throw new RangeError('medida inválida');
+  const base = newProject();
+  const { screens } = normalizeProjectInput({ ...inputOf({ ...base, ...parsed } as Project), screens: parsed.screens });
+  const picking = kind === 'file' && parsed.picking ? { ...emptyPicking(), ...parsed.picking } : emptyPicking();
+  return { ...base, ...parsed, schema: 1, screens, picking, source: { kind, at: new Date().toISOString() } };
+}
+
+/** Slug do nome para o ficheiro: minúsculas, sem acentos, não alfanuméricos → `-`. */
+export function ledcalcFileName(p: Project): string {
+  const slug = p.name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return `${slug || 'projeto'}.ledcalc`;
+}
+
+export function toLedcalc(p: Project): Blob {
+  return new Blob([JSON.stringify(p)], { type: 'application/json' });
+}
+
+export function fromLedcalc(text: string): Project {
+  let parsed: Partial<Project>;
+  try {
+    parsed = JSON.parse(text) as Partial<Project>;
+  } catch {
+    throw new Error('Ficheiro inválido');
+  }
+  return buildImported(parsed, 'file');
+}
+
+/** Mesmo `id` atualiza e mantém o `picking` revalidado; id novo cria. */
+export async function upsertImported(incoming: Project): Promise<{ project: Project; action: 'created' | 'updated' }> {
+  const at = new Date().toISOString();
+  const existing = await getProject(incoming.id);
+  if (!existing) {
+    const project = await saveProject({ ...incoming, source: { kind: incoming.source?.kind ?? 'link', at } });
+    return { project, action: 'created' };
+  }
+  const merged = revalidatePicking(
+    { ...incoming, createdAt: existing.createdAt, picking: existing.picking, source: { kind: incoming.source?.kind ?? 'link', at } },
+    itemsOf(existing),
+    itemsOf(incoming),
+  );
+  return { project: await saveProject(merged), action: 'updated' };
+}
