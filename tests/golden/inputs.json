@@ -1,0 +1,12 @@
+[
+  { "name": "calc-5x3", "brandD": "reto", "ctrlD": "mctrl4k", "redunD": "none", "mountD": "chao", "gapD": 0.5, "sections": [{ "w": 5, "h": 3 }] },
+  { "name": "calc-7x1", "brandD": "reto", "ctrlD": "mctrl4k", "redunD": "none", "mountD": "chao", "gapD": 0.5, "sections": [{ "w": 7, "h": 1 }] },
+  { "name": "tall-8x4.5", "brandD": "reto", "ctrlD": "mctrl4k", "redunD": "none", "mountD": "chao", "gapD": 0.5, "sections": [{ "w": 8, "h": 4.5 }] },
+  { "name": "composite-ports", "brandD": "reto", "ctrlD": "mctrl4k", "redunD": "ports", "mountD": "chao", "gapD": 0.5, "sections": [{ "w": 1, "h": 3 }, { "w": 2, "h": 4 }, { "w": 8, "h": 4.5 }, { "w": 2, "h": 4 }, { "w": 1, "h": 3 }] },
+  { "name": "composite-unit", "brandD": "reto", "ctrlD": "mctrl4k", "redunD": "unit", "mountD": "chao", "gapD": 0.5, "sections": [{ "w": 1, "h": 3 }, { "w": 2, "h": 4 }, { "w": 8, "h": 4.5 }, { "w": 2, "h": 4 }, { "w": 1, "h": 3 }] },
+  { "name": "composite-suspenso", "brandD": "reto", "ctrlD": "mctrl4k", "redunD": "ports", "mountD": "suspenso", "gapD": 0.5, "sections": [{ "w": 1, "h": 3 }, { "w": 2, "h": 4 }, { "w": 8, "h": 4.5 }, { "w": 2, "h": 4 }, { "w": 1, "h": 3 }] },
+  { "name": "uni-6x3-r5", "brandD": "unillumin", "ctrlD": "r5", "redunD": "none", "mountD": "chao", "gapD": 0.5, "sections": [{ "w": 6, "h": 3 }] },
+  { "name": "omega-10x5-mx40", "brandD": "omegapix", "ctrlD": "mx40pro", "redunD": "ports", "mountD": "chao", "gapD": 1, "sections": [{ "w": 10, "h": 5 }] },
+  { "name": "flex-440", "brandD": "flex", "ctrlD": "mctrl4k", "redunD": "none", "mountD": "chao", "gapD": 0.5, "sections": [{ "w": 22, "h": 5 }] },
+  { "name": "calc-0.5x0.5", "brandD": "reto", "ctrlD": "mctrl4k", "redunD": "none", "mountD": "chao", "gapD": 0.5, "sections": [{ "w": 0.5, "h": 0.5 }] }
+]
