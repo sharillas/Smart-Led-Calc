@@ -7,7 +7,29 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Gate: os testes e o build têm de passar antes de gerar qualquer instalador.
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: npm
+
+      - name: install frontend dependencies
+        run: npm ci
+
+      - name: unit tests
+        run: npm test
+
+      - name: build
+        run: npm run build
+
   desktop:
+    needs: check
     permissions:
       contents: write
     strategy:
@@ -46,15 +68,17 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
-          releaseName: 'Smart LED Calc v__VERSION__'
+          releaseName: 'Smart Led Calc v__VERSION__'
           releaseBody: 'Ver os assets para descarregar e instalar esta versao. Windows: o instalador .exe (NSIS) suporta atualizacao automatica a partir da app.'
           releaseDraft: false
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
           includeUpdaterJson: true
           args: ${{ matrix.args }}
           uploadWorkflowArtifacts: true
 
   android:
+    needs: check
+    continue-on-error: true
     permissions:
       contents: write
     runs-on: ubuntu-latest
