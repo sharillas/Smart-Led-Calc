@@ -15,6 +15,7 @@ import { createCalcStore } from './ui/calculator/store';
 import { mountCalculator } from './ui/calculator/view';
 import { mountPlaceholder } from './ui/placeholder';
 import { mountSetupList } from './ui/setup/list';
+import { mountSetupProject } from './ui/setup/project';
 import { cls, el, svg } from './ui/shared/dom';
 import { checkForUpdates, isTauri } from './ui/shared/tauri';
 import { toast } from './ui/shared/toast';
@@ -60,7 +61,7 @@ function tabIcon(shapes: Shape[]): SVGElement {
 
 function currentRoute(): (typeof ROUTES)[number] {
   const h = window.location.hash;
-  // `#setup/<id>` também é Setup (a página do projeto chega na Task 5).
+  // `#setup/<id>` também é Setup (página do projeto).
   return ROUTES.find((r) => h === r.hash || h.startsWith(r.hash + '/')) ?? ROUTES[0];
 }
 
@@ -86,8 +87,9 @@ if (root) {
     mounted = null;
     if (route.hash === '#calculator') mounted = mountCalculator(view, { catalog, store: calcStore });
     else if (route.hash === '#setup') {
-      // `#setup/<id>`: página do projeto (Task 5); por agora um marcador.
-      if (window.location.hash.startsWith('#setup/')) mountPlaceholder(view, 'Projeto');
+      // `#setup/<id>`: página do projeto (picking list e separadores).
+      const h = window.location.hash;
+      if (h.startsWith('#setup/')) mounted = mountSetupProject(view, decodeURIComponent(h.slice('#setup/'.length)), { catalog });
       else mounted = mountSetupList(view, { catalog });
     } else mountPlaceholder(view, 'Draw');
   };

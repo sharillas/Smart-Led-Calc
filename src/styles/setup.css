@@ -361,3 +361,579 @@
     grid-column: 1 / -1;
   }
 }
+
+/* ============================================================
+   Setup — projeto (artboard "Setup — picking list")
+   ============================================================ */
+
+.pl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---- Cabeçalho: voltar · nome e meta · editar */
+.pl-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.pl-back,
+.pl-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+.pl-back:active,
+.pl-edit:active {
+  transform: scale(0.95);
+}
+
+.pl-head__spacer {
+  width: 1px;
+}
+
+.pl-head__txt {
+  min-width: 0;
+  text-align: center;
+}
+
+.pl-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+/* A meta quebra em duas linhas em vez de cortar a montagem (Chão/Suspenso) a 390 px. */
+.pl-meta {
+  margin-top: 2px;
+  line-height: 1.35;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+/* ---- Separadores */
+.pl-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.pl-tab {
+  height: 44px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text2);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    background-color var(--m150) var(--ease),
+    color var(--m150) var(--ease),
+    transform var(--m150) var(--ease);
+}
+
+.pl-tab:active {
+  transform: scale(0.95);
+}
+
+.pl-tab--on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pl-panel[hidden] {
+  display: none;
+}
+
+.pl-panel:focus-visible {
+  outline-offset: 4px;
+}
+
+.pl-panel--lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pl-empty {
+  padding: 48px 14px;
+  border: 1px dashed var(--border2);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: center;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--text2);
+}
+
+/* ---- Progresso */
+.pl-prog {
+  --bar: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pl-prog--falta {
+  --bar: var(--err-text);
+}
+
+.pl-prog--ok {
+  --bar: var(--ok);
+}
+
+.pl-prog__track {
+  flex: 1;
+  height: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.pl-prog__bar {
+  height: 100%;
+  background: var(--bar);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left center;
+  transition: transform var(--m300) var(--ease);
+}
+
+.pl-prog__txt {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pl-prog__falta {
+  color: var(--err-text);
+}
+
+/* ---- Grupos e itens */
+.pl-groups,
+.pl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pl-group__label {
+  padding: 8px 2px 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text2);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  transition:
+    opacity var(--m150) var(--ease),
+    background-color var(--m150) var(--ease),
+    border-color var(--m150) var(--ease);
+}
+
+.item--done {
+  opacity: 0.6;
+}
+
+.item--falta {
+  border-color: var(--err-border);
+  background: var(--err-bg);
+}
+
+.item__main {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+
+.item__check,
+.item__warn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+.item__check:active,
+.item__warn:active,
+.item__step:active {
+  transform: scale(0.95);
+}
+
+.item__box,
+.item__wbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  transition:
+    background-color var(--m150) var(--ease),
+    border-color var(--m150) var(--ease);
+}
+
+.item__box {
+  border: 2px solid var(--muted);
+  color: var(--on-accent);
+}
+
+.item__box .icon {
+  visibility: hidden;
+}
+
+.item--done .item__box {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+
+.item--done .item__box .icon {
+  visibility: visible;
+}
+
+.item--falta .item__box {
+  border-color: var(--err-border);
+}
+
+.item__wbox {
+  border: 1px solid var(--border);
+  color: var(--text3);
+}
+
+.item--falta .item__wbox {
+  border-color: var(--err-text);
+  background: var(--err-text);
+  color: var(--err-bg);
+}
+
+.item__warn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.item__txt {
+  flex: 1;
+  min-width: 0;
+  padding-left: 2px;
+}
+
+.item__name,
+.item__rule {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item__name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.item--done .item__name {
+  text-decoration: line-through;
+}
+
+.item__rule {
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.item__changed {
+  color: var(--warn-text);
+  font-weight: 700;
+}
+
+.item__qty {
+  flex-shrink: 0;
+  min-width: 34px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.item--falta .item__name,
+.item--falta .item__qty {
+  color: var(--err-strong);
+}
+
+.item--falta .item__rule {
+  color: var(--err-text);
+}
+
+/* Linha "Em falta − N +" */
+.item__falta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 5px 5px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.18);
+}
+
+.item__flabel,
+.item__fsep {
+  font-size: 12px;
+  color: var(--err-text);
+}
+
+.item__flabel {
+  font-weight: 700;
+}
+
+.item__fsep {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.item__stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.item__step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--err-strong);
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+/* Quadrado visível de 32 px (artboard) dentro do alvo de 44 px. */
+.item__step {
+  position: relative;
+}
+
+.item__step::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid var(--err-border);
+  border-radius: 6px;
+}
+
+.item__step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.item__miss {
+  min-width: 28px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  text-align: center;
+  color: var(--err-strong);
+}
+
+/* Aviso (capacidade, PowerCon > 16 A): sem botões. */
+.item--warn {
+  padding: 8px 12px;
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+
+.item--warn .item__name,
+.item--warn .item__qty {
+  color: var(--warn-text);
+}
+
+.item--warn .item__qty {
+  font-size: 15px;
+}
+
+/* ---- Rodapé: fica por cima da navegação no telemóvel */
+.pl-foot {
+  position: sticky;
+  z-index: 5;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px -18px -14px;
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.pl-foot__btn {
+  width: 100%;
+  height: 48px;
+  padding: 0 6px;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    transform var(--m150) var(--ease),
+    background-color var(--m150) var(--ease),
+    color var(--m150) var(--ease);
+}
+
+.pl-foot__btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.pl-foot__btn:disabled {
+  cursor: not-allowed;
+}
+
+#pl-faltas {
+  background: transparent;
+  color: var(--text3);
+}
+
+#pl-faltas.pl-foot__btn--falta {
+  border-color: var(--err-text);
+  color: var(--err-text);
+}
+
+.pl-foot__btn--pdf:disabled {
+  background: transparent;
+  color: var(--text3);
+}
+
+.pl-foot__btn--confer {
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pl-foot__btn--confer:disabled {
+  background: var(--panel2);
+  color: var(--text2);
+}
+
+.pl-confirmed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--ok);
+  color: var(--on-accent);
+  line-height: 1.1;
+  text-align: center;
+}
+
+.pl-confirmed__main {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.pl-confirmed__by {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ---- Projeto inválido / não encontrado */
+.pl-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border: 1px solid var(--err-border);
+  border-radius: 10px;
+  background: var(--err-bg);
+  text-align: center;
+}
+
+.pl-notice__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--err-strong);
+}
+
+.pl-notice__text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--err-text);
+}
+
+@media (min-width: 900px) {
+  .pl {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  .pl-foot {
+    bottom: 0;
+    margin: 4px 0 -28px;
+    padding: 12px 0 18px;
+  }
+}

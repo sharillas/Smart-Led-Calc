@@ -189,7 +189,88 @@ test('lista de projetos 390×844: estado vazio, cartões, filtros e pesquisa', a
   await page.locator('#setup-q').fill('');
   await page.locator('.pcard').first().click();
   await expect(page).toHaveURL(/#setup\/[0-9a-f-]{36}$/);
-  await expect(page.locator('.card__title')).toHaveText('Projeto');
+  await expect(page.locator('.pl-title')).toHaveText('IAPMEI Batalha 2026');
+});
+
+test('picking list 390×844: lista, falta com 2, persistência e rodapé acima da navegação', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#setup');
+  await expect(page.locator('.setup-empty')).toBeVisible();
+  await seedProjects(page);
+  await page.reload();
+  await page.locator('.pcard', { hasText: 'IAPMEI Batalha 2026' }).click();
+  await expect(page.locator('.pl-title')).toHaveText('IAPMEI Batalha 2026');
+  await expect(page.locator('.pl-meta')).toHaveText(/^14\/01\/2027 · 3 ecrãs · \d+ tiles · .+ · Chão$/);
+  await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveText('Lista');
+  await expect(page.locator('.item:not(.item--warn)')).toHaveCount(14);
+  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 8 de 14 · 1 em falta');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  // Alvos de toque ≥ 44 px.
+  for (const b of await page.locator('.item__check, .item__warn, .pl-tab, .pl-back, .pl-edit, .pl-foot__btn').all()) {
+    const box = (await b.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  // Rodapé colado por cima da navegação.
+  const foot = (await page.locator('.pl-foot').boundingBox())!;
+  const nav = (await page.locator('nav.tabs').boundingBox())!;
+  expect(Math.abs(foot.y + foot.height - nav.y)).toBeLessThanOrEqual(1);
+  await expect(page.locator('#pl-faltas')).toBeEnabled();
+  await expect(page.locator('#pl-pdf')).toBeDisabled();
+  await expect(page.locator('#pl-conferir')).toBeDisabled();
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-list-tab-390.png' });
+
+  // Caixas de tiles (já separadas) passam a "em falta" com 2.
+  const caixas = page.locator('.item[data-key="scr:caixas"]');
+  await caixas.locator('[data-act="falta"]').click();
+  await caixas.locator('[data-act="more"]').click();
+  await expect(caixas).toHaveClass(/item--falta/);
+  await expect(caixas.locator('.item__miss')).toHaveText('2');
+  await expect(caixas.locator('.item__fsep')).toHaveText(/^separados \d+ de \d+$/);
+  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 7 de 14 · 2 em falta');
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-falta-390.png' });
+
+  // Persistência: recarregar mantém o estado.
+  await page.reload();
+  await expect(page.locator('.item[data-key="scr:caixas"] .item__miss')).toHaveText('2');
+  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 7 de 14 · 2 em falta');
+
+  // Separadores com teclado.
+  await page.locator('#pl-tab-lista').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#pl-tab-plano')).toBeFocused();
+  await expect(page.locator('#pl-panel-plano')).toBeVisible();
+  await expect(page.locator('#pl-panel-lista')).toBeHidden();
+});
+
+test('picking list 1280×800 e conferir', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/#setup');
+  await expect(page.locator('.setup-empty')).toBeVisible();
+  await seedProjects(page);
+  await page.reload();
+  await page.locator('.pcard', { hasText: 'IAPMEI Batalha 2026' }).click();
+  await expect(page.locator('.item:not(.item--warn)')).toHaveCount(14);
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-list-tab-1280.png' });
+
+  // Tudo separado → Conferir → nome → "Conferido ✓ por …".
+  const pending = page.locator('.item:not(.item--warn):not(.item--done) [data-act="done"]');
+  while ((await pending.count()) > 0) await pending.first().click();
+  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 14 de 14');
+  await page.locator('#pl-conferir').click();
+  await expect(dialog(page)).toBeVisible();
+  await page.locator('#pc-name').fill('Rui');
+  await page.locator('#pc-go').click();
+  await expect(page.locator('.pl-confirmed')).toHaveText('Conferido ✓ por Rui');
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-conferido-1280.png' });
+  // Desmarcar um item retira o Pronto.
+  await page.locator('.item[data-key="scr:tiles"] [data-act="done"]').click();
+  await expect(page.locator('.pl-confirmed')).toHaveCount(0);
+  await expect(page.locator('#pl-conferir')).toBeDisabled();
 });
 
 test('lista de projetos 1280×800 e importar por link', async ({ page }) => {
@@ -247,8 +328,13 @@ test.describe('CSP (build de produção)', () => {
     await page.locator('#ss-name').fill('Teste CSP');
     await page.locator('#ss-save').click();
     await expect(page.getByText('Projeto guardado')).toBeVisible();
-    // Lista com cartões (barra via custom property) e folha Importar.
+    // Página do projeto: ✓, ⚠ e + (barra de progresso via custom property).
     await expect(page).toHaveURL(/#setup\/[0-9a-f-]{36}$/);
+    await page.locator('.item[data-key="scr:tiles"] [data-act="done"]').click();
+    await page.locator('.item[data-key="scr:caixas"] [data-act="falta"]').click();
+    await page.locator('.item[data-key="scr:caixas"] [data-act="more"]').click();
+    await expect(page.locator('.pl-prog__txt')).toHaveText(/separados 1 de \d+ · 1 em falta/);
+    // Lista com cartões (barra via custom property) e folha Importar.
     await page.goto('/#setup');
     await expect(page.locator('.pcard').first()).toBeVisible();
     await page.locator('#setup-import').click();

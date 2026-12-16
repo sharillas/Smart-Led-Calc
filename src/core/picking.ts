@@ -5,8 +5,8 @@ function item(key: string, group: PickingGroup, name: string, rule: string, qty:
   return { key, group, name, rule, qty, unit, qtyText: `${fmtInt(qty)} ${unit}` };
 }
 
-function warning(key: string, group: PickingGroup, name: string, rule: string): PickingItem {
-  return { key, group, name, rule, qty: 0, unit: '', qtyText: '', warn: true };
+function warning(key: string, group: PickingGroup, name: string, rule: string, qtyText = ''): PickingItem {
+  return { key, group, name, rule, qty: 0, unit: '', qtyText, warn: true };
 }
 
 /** Picking list do projeto — mesmas linhas, nomes, regras e quantidades de `diagBuildBom`/`drawListPDF` da v1.6.0. */
@@ -72,7 +72,8 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
     items.push(warning('ctrl:capacidade', 'ctrl', 'Capacidade excedida', `${r.tt} tiles > ${k.unitsMain} × ${ctrl.maxTiles} tiles (rever!)`));
   }
   if (e.over16) {
-    items.push(warning('pwr:over16', 'pwr', '⚠ PowerCon acima de 16A', `${fmt(e.maxCircuitA, 1)} A/circuito — verificar cabos CE`));
+    // Linha da v1.6.0 (diagBuildBom): quantidade "X A/circuito", regra "circuito igual ao sinal — verificar cabos CE".
+    items.push(warning('pwr:over16', 'pwr', '⚠ PowerCon acima de 16A', 'circuito igual ao sinal — verificar cabos CE', `${fmt(e.maxCircuitA, 1)} A/circuito`));
   }
   return items;
 }

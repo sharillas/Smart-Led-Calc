@@ -74,6 +74,13 @@ test('calc-5x3: lista completa com nomes, regras e quantidades da v1.6.0', () =>
   expect(byKey(items, 'cab:powercon10')!.rule).toBe('1 por circuito de power (igual ao sinal · 11,0A máx)');
 });
 
+test('est:pesos usa o peso do catálogo (pesoKg), não 10 kg fixo', () => {
+  const c2 = { ...catalog, rules: { ...catalog.rules, pesoKg: 12 } };
+  const pesos = byKey(pickingItems(computeScreen(5, 3, 'reto', c2), c2), 'est:pesos')!;
+  expect(pesos.name).toBe('Pesos 12kg');
+  expect(pesos.qtyText).toBe('24 un (288 kg)');
+});
+
 test('composite-ports (chão): 14 itens na ordem, stacks sim, spens não; avisos do golden', () => {
   const g = golden('composite-ports').output;
   const { r, items } = run('composite-ports');
@@ -102,7 +109,8 @@ test('composite-ports (chão): 14 itens na ordem, stacks sim, spens não; avisos
   });
   expect(byKey(items, 'pwr:over16')).toEqual({
     key: 'pwr:over16', group: 'pwr', name: '⚠ PowerCon acima de 16A',
-    rule: `${fmt(g.maxCircuitAmps, 1)} A/circuito — verificar cabos CE`, qty: 0, unit: '', qtyText: '', warn: true,
+    // Texto verbatim da v1.6.0: ['pwr', '⚠ PowerCon acima de 16A', X + ' A/circuito', 'circuito igual ao sinal — verificar cabos CE'].
+    rule: 'circuito igual ao sinal — verificar cabos CE', qty: 0, unit: '', qtyText: `${fmt(g.maxCircuitAmps, 1)} A/circuito`, warn: true,
   });
 });
 

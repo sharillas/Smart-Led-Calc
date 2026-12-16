@@ -15,6 +15,10 @@
   --err-bg: #4a2328;
   --err-border: #8a3a45;
   --err-text: #ff9fb0;
+  /* Texto forte num cartão "em falta" (artboard Setup — picking list). */
+  --err-strong: #ffc2cc;
+  /* Ícones e rótulos desativados. */
+  --text3: #8b94a3;
   --ok: #3dbe78;
   --ok-bg: #223a2e;
   --ok-border: #2f6a4a;
