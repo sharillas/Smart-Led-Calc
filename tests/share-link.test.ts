@@ -190,3 +190,32 @@ async function listCount(): Promise<number> {
   const { listProjects } = await import('../src/storage/projects');
   return (await listProjects()).length;
 }
+
+describe('.ledcalc com picking danificado', () => {
+  test('picking com forma errada → Ficheiro inválido', () => {
+    const p = composite();
+    for (const picking of [{ items: null }, { items: [] }, { items: { k: { status: 'x' } } }, { items: { k: { status: 'done', changed: 'sim' } } }, { items: {}, checkedBy: 3 }]) {
+      expect(() => fromLedcalc(JSON.stringify({ ...p, picking }))).toThrow('Ficheiro inválido');
+    }
+    // `picking: null` conta como sem picking.
+    expect(fromLedcalc(JSON.stringify({ ...p, picking: null })).picking).toEqual({ items: {}, checkedBy: null, checkedAt: null });
+  });
+
+  test('criado: picking revalidado antes da única gravação', async () => {
+    const p = composite();
+    const [first] = itemsOf(p).filter((i) => !i.warn);
+    const file = { ...p, picking: { items: { 'zzz:velho': { status: 'done' }, [first!.key]: { status: 'falta', missing: 1e6 } }, checkedBy: null, checkedAt: null } };
+    const r = await upsertImported(fromLedcalc(JSON.stringify(file)));
+    expect(r.action).toBe('created');
+    const stored = (await getProject(p.id))!;
+    expect(stored.picking.items['zzz:velho']).toBeUndefined();
+    expect(stored.picking.items[first!.key]).toEqual({ status: 'falta', missing: first!.qty });
+    expect(stored).toEqual(r.project);
+  });
+
+  test('marca desconhecida: lança e não grava', async () => {
+    const p = { ...composite(), brandId: 'nao-existe' };
+    await expect(upsertImported(fromLedcalc(JSON.stringify(p)))).rejects.toThrow();
+    expect(await getProject(p.id)).toBeUndefined();
+  });
+});

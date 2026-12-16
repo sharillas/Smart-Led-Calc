@@ -213,6 +213,15 @@
   color: var(--ok-text);
 }
 
+.chip--err {
+  background: var(--err-bg);
+  color: var(--err-text);
+}
+
+.pcard--invalid {
+  --edge: var(--err);
+}
+
 .pcard__track {
   height: 6px;
   margin-top: 10px;

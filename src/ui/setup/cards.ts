@@ -13,6 +13,7 @@ export type ProjectSummary = {
   faltas: number;
   tiles: number;
   brand: string;
+  invalid?: boolean;
 };
 
 /** Lista de picking de um projeto (vazia se as medidas forem inválidas, ex. projeto sem ecrãs). */
@@ -25,11 +26,17 @@ export function projectItems(p: Project, catalog: Catalog): { items: PickingItem
   }
 }
 
+/** Resumo para o cartão. Um registo danificado não rebenta a lista: fica `invalid` (chip "Projeto inválido"). */
 export function summarize(p: Project, catalog: Catalog): ProjectSummary {
-  const { items, tiles } = projectItems(p, catalog);
   // Nome curto (como no artboard e na folha Guardar): cabe na linha de meta a 390 px.
-  const brand = catalog.brands.find((b) => b.id === p.brandId)?.short ?? '';
-  return { project: p, state: projectState(p, items), ...projectProgress(p, items), tiles, brand };
+  const brand = catalog.brands.find((b) => b.id === p?.brandId)?.short ?? '';
+  try {
+    const { items, tiles } = projectItems(p, catalog);
+    return { project: p, state: projectState(p, items), ...projectProgress(p, items), tiles, brand };
+  } catch (e) {
+    console.warn('Projeto inválido', p?.id, e);
+    return { project: p, state: 'por-separar', done: 0, total: 0, faltas: 0, tiles: 0, brand, invalid: true };
+  }
 }
 
 /** Minúsculas e sem acentos, para a pesquisa. */
@@ -69,6 +76,7 @@ export function originText(p: Project): string {
 
 /** Nota à direita da barra: faltas mandam; depois "conferido por"; senão a origem. */
 function note(s: ProjectSummary): { text: string; err: boolean } {
+  if (s.invalid) return { text: 'dados danificados', err: true };
   if (s.faltas > 0) return { text: `${s.faltas} em falta`, err: true };
   if (s.state === 'pronto' && s.project.picking.checkedBy) return { text: `conferido por ${s.project.picking.checkedBy}`, err: false };
   return { text: originText(s.project), err: false };
@@ -76,20 +84,24 @@ function note(s: ProjectSummary): { text: string; err: boolean } {
 
 export function projectCard(s: ProjectSummary): HTMLAnchorElement {
   const p = s.project;
-  const chip = CHIP[s.state];
+  const chip = s.invalid ? { label: 'Projeto inválido', cls: 'chip--err' } : CHIP[s.state];
   const n = note(s);
-  const meta = [p.eventDate ? fmtDate(p.eventDate) : 'Sem data', plural(p.screens.length, 'ecrã', 'ecrãs'), `${fmtInt(s.tiles)} tiles`, s.brand]
-    .filter(Boolean)
-    .join(' · ');
+  // Defensivo: um registo danificado em IndexedDB pode ter campos com o tipo errado.
+  const screens = Array.isArray(p.screens) ? p.screens.length : 0;
+  const date = typeof p.eventDate === 'string' && p.eventDate ? fmtDate(p.eventDate) : '';
+  const meta = [date || 'Sem data', plural(screens, 'ecrã', 'ecrãs'), `${fmtInt(s.tiles)} tiles`, s.brand].filter(Boolean).join(' · ');
+  const name = typeof p.name === 'string' && p.name ? p.name : 'Sem nome';
+  const id = String(p.id);
   const bar = el('div', { class: 'pcard__bar' });
   bar.style.setProperty('--p', String(s.total ? s.done / s.total : 0));
+  const mods = `${s.faltas ? ' pcard--falta' : ''}${s.invalid ? ' pcard--invalid' : ''}`;
   return el(
     'a',
-    { class: `pcard pcard--${s.state}${s.faltas ? ' pcard--falta' : ''}`, href: `#setup/${p.id}`, 'data-id': p.id, 'data-state': s.state },
+    { class: `pcard pcard--${s.state}${mods}`, href: `#setup/${id}`, 'data-id': id, 'data-state': s.invalid ? 'invalido' : s.state },
     el(
       'div',
       { class: 'pcard__top' },
-      el('div', { class: 'pcard__txt' }, el('h3', { class: 'pcard__name' }, p.name || 'Sem nome'), el('p', { class: 'pcard__meta' }, meta)),
+      el('div', { class: 'pcard__txt' }, el('h3', { class: 'pcard__name' }, name), el('p', { class: 'pcard__meta' }, meta)),
       el('span', { class: `chip ${chip.cls}` }, chip.label),
     ),
     el('div', { class: 'pcard__track', 'aria-hidden': 'true' }, bar),

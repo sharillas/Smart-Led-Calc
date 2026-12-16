@@ -63,6 +63,8 @@ export function mountSetupList(root: HTMLElement, deps: SetupListDeps = {}): Set
     try {
       const { openImport } = await import('./import-sheet');
       await openImport();
+    } catch {
+      toast('Não foi possível abrir a importação');
     } finally {
       importing = false;
     }
@@ -79,11 +81,14 @@ export function mountSetupList(root: HTMLElement, deps: SetupListDeps = {}): Set
     );
 
   const count = el('p', { class: 'setup-head__count' }, '');
+  // Os botões do cabeçalho só existem com projetos; no estado vazio são os do próprio estado vazio
+  // (com os mesmos ids `setup-new` / `setup-import`), para não haver quatro botões no ecrã.
+  const acts = el('div', { class: 'setup-head__acts' });
   const head = el(
     'div',
     { class: 'setup-head' },
     el('div', { class: 'setup-head__txt' }, el('h2', { class: 'setup-head__title' }, 'Setup'), count),
-    el('div', { class: 'setup-head__acts' }, importBtn('setup-import'), newBtn('setup-new')),
+    acts,
   );
 
   const q = el('input', { id: 'setup-q', class: 'setup-search__inp', type: 'search', placeholder: 'Pesquisar projeto ou cliente', autocomplete: 'off', enterkeyhint: 'search' });
@@ -136,18 +141,20 @@ export function mountSetupList(root: HTMLElement, deps: SetupListDeps = {}): Set
     count.textContent = plural(all.length, 'projeto', 'projetos');
     if (all.length === 0) {
       tools.hidden = true;
+      acts.replaceChildren();
       list.replaceChildren(
         el(
           'div',
           { class: 'setup-empty' },
           el('h3', { class: 'setup-empty__title' }, 'Ainda não há projetos'),
           el('p', { class: 'setup-empty__text' }, 'Cria um projeto ou importa um link recebido de um comercial.'),
-          el('div', { class: 'setup-empty__acts' }, newBtn(), importBtn()),
+          el('div', { class: 'setup-empty__acts' }, newBtn('setup-new'), importBtn('setup-import')),
         ),
       );
       return;
     }
     tools.hidden = false;
+    if (!acts.firstChild) acts.append(importBtn('setup-import'), newBtn('setup-new'));
     const shown = visible();
     list.replaceChildren(
       ...(shown.length

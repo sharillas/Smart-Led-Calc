@@ -1,25 +1,17 @@
-import { getCatalog } from '../../data/catalog';
-import { revalidatePicking } from '../../storage/picking-state';
-import { saveProject, type Project } from '../../storage/projects';
+import type { Project } from '../../storage/projects';
 import { decodeShareLink, fromLedcalc, upsertImported } from '../../storage/share';
 import { el } from '../shared/dom';
 import { openSheet } from '../shared/sheet';
 import { toast } from '../shared/toast';
-import { projectItems } from './cards';
 
 const UNSUPPORTED = 'Versão de projeto não suportada';
 
 /** Grava o projeto importado, avisa e abre-o. */
 async function finish(incoming: Project): Promise<void> {
+  // `upsertImported` valida e revalida o picking antes de gravar (uma só escrita).
   const { project, action } = await upsertImported(incoming);
-  let saved = project;
-  // Um projeto novo vindo de .ledcalc traz o picking tal como estava: tira chaves que já não existem e prende `missing`.
-  if (action === 'created' && Object.keys(project.picking.items).length > 0) {
-    const { items } = projectItems(project, getCatalog());
-    saved = await saveProject(revalidatePicking(project, items, items));
-  }
   toast(action === 'created' ? 'Projeto importado' : 'Projeto atualizado');
-  window.location.hash = '#setup/' + saved.id;
+  window.location.hash = '#setup/' + project.id;
 }
 
 async function importWith(parse: () => Project | Promise<Project>, invalid: string): Promise<boolean> {

@@ -3,7 +3,7 @@ import { pickingItems } from '../core/picking';
 import type { ProjectInput } from '../core/types';
 import { normalizeProjectInput } from '../core/validate';
 import { getCatalog } from '../data/catalog';
-import { getProject, newProject, saveProject, type Project } from './projects';
+import { getProject, newProject, saveProject, type PickingEntry, type Project } from './projects';
 import { revalidatePicking } from './picking-state';
 
 /** Limite prático do link (caracteres). */
@@ -60,12 +60,37 @@ export async function decodeShareLink(hashOrUrl: string): Promise<Project> {
   return buildImported(parsed, 'link');
 }
 
+const STATUSES = new Set(['todo', 'done', 'falta']);
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function validEntry(v: unknown): v is PickingEntry {
+  if (!isPlainObject(v) || typeof v.status !== 'string' || !STATUSES.has(v.status)) return false;
+  if (v.missing !== undefined && !(typeof v.missing === 'number' && Number.isFinite(v.missing) && v.missing >= 0)) return false;
+  return v.changed === undefined || typeof v.changed === 'boolean';
+}
+
+const strOrNull = (v: unknown): v is string | null => v === null || v === undefined || typeof v === 'string';
+
+/** Picking de um `.ledcalc`: tem de ter a forma certa; um ficheiro com picking danificado é inválido. */
+function validPicking(raw: unknown): Project['picking'] {
+  if (!isPlainObject(raw) || !isPlainObject(raw.items) || !strOrNull(raw.checkedBy) || !strOrNull(raw.checkedAt)) throw new Error('Ficheiro inválido');
+  const items: Record<string, PickingEntry> = {};
+  for (const [k, v] of Object.entries(raw.items)) {
+    if (!validEntry(v)) throw new Error('Ficheiro inválido');
+    items[k] = { status: v.status, ...(v.missing !== undefined ? { missing: v.missing } : {}), ...(v.changed !== undefined ? { changed: v.changed } : {}) };
+  }
+  return { items, checkedBy: (raw.checkedBy as string | null) ?? null, checkedAt: (raw.checkedAt as string | null) ?? null };
+}
+
 function buildImported(parsed: Partial<Project>, kind: 'link' | 'file'): Project {
   if (!parsed || typeof parsed !== 'object' || parsed.schema !== 1) throw new Error('Versão de projeto não suportada');
   if (!Array.isArray(parsed.screens)) throw new RangeError('medida inválida');
   const base = newProject();
   const { screens } = normalizeProjectInput({ ...inputOf({ ...base, ...parsed } as Project), screens: parsed.screens });
-  const picking = kind === 'file' && parsed.picking ? { ...emptyPicking(), ...parsed.picking } : emptyPicking();
+  const picking = kind === 'file' && parsed.picking != null ? validPicking(parsed.picking) : emptyPicking();
   return { ...base, ...parsed, schema: 1, screens, picking, source: { kind, at: new Date().toISOString() } };
 }
 
@@ -99,7 +124,11 @@ export async function upsertImported(incoming: Project): Promise<{ project: Proj
   const at = new Date().toISOString();
   const existing = await getProject(incoming.id);
   if (!existing) {
-    const project = await saveProject({ ...incoming, source: { kind: incoming.source?.kind ?? 'link', at } });
+    // Picking vindo de .ledcalc: revalida contra a lista calculada ANTES de gravar (tira chaves velhas, prende `missing`).
+    // Se o cálculo falhar (ex. marca desconhecida), lança e nada fica gravado.
+    const items = itemsOf(incoming);
+    const ready = Object.keys(incoming.picking.items).length > 0 ? revalidatePicking(incoming, items, items) : incoming;
+    const project = await saveProject({ ...ready, source: { kind: incoming.source?.kind ?? 'link', at } });
     return { project, action: 'created' };
   }
   const merged = revalidatePicking(

@@ -157,8 +157,47 @@ test('estado vazio com instrução e os dois botões', async () => {
   expect(empty.querySelector('.setup-empty__text')!.textContent).toBe('Cria um projeto ou importa um link recebido de um comercial.');
   expect([...empty.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['+ Novo', 'Importar']);
   expect($('.setup-head__count').textContent).toBe('0 projetos');
-  expect($('#setup-new').textContent).toBe('+ Novo');
-  expect($('#setup-import').textContent).toContain('Importar');
+  // Só os dois botões do estado vazio (o cabeçalho fica sem ações); os ids ficam nesses.
+  expect($$('.setup-head button').length).toBe(0);
+  expect($$('button#setup-new').length).toBe(1);
+  expect($('#setup-new').closest('.setup-empty')).not.toBeNull();
+  expect($('#setup-import').closest('.setup-empty')).not.toBeNull();
+});
+
+test('Importar: duplo toque abre uma só folha', async () => {
+  await mountSetupList(root).ready;
+  const btn = $<HTMLButtonElement>('#setup-import');
+  btn.click();
+  btn.click();
+  await until(() => !!$('[role="dialog"]'));
+  await new Promise((r) => setTimeout(r, 30));
+  expect($$('[role="dialog"]').length).toBe(1);
+});
+
+test('.ledcalc com picking danificado: toast e nada gravado', async () => {
+  const p = newProject({ name: 'Partido', screens: [{ wM: 5, hM: 3 }] });
+  for (const picking of [{ items: null }, { items: { 'scr:tiles': { status: 'feito' } } }, { items: { 'scr:tiles': { status: 'falta', missing: 'x' } } }, 'x']) {
+    expect(await importLedcalcText(JSON.stringify({ ...p, picking }))).toBe(false);
+    expect($('.toast__msg').textContent).toBe('Ficheiro inválido');
+  }
+  // Marca desconhecida: o cálculo falha antes de gravar.
+  expect(await importLedcalcText(JSON.stringify({ ...p, brandId: 'nao-existe' }))).toBe(false);
+  expect(await listProjects()).toEqual([]);
+  expect(location.hash).toBe('#setup');
+});
+
+test('um registo danificado em IndexedDB não apaga a lista', async () => {
+  await seed();
+  const { set } = await import('idb-keyval');
+  const broken = { ...newProject({ name: 'Danificado', screens: [{ wM: 2, hM: 1 }] }), picking: { items: null }, updatedAt: '2099-01-01T00:00:00.000Z' };
+  await set(broken.id, broken, projectStore);
+  await mountSetupList(root).ready;
+  const cards = $$('.pcard');
+  expect(cards.length).toBe(4);
+  const bad = cards.find((c) => c.dataset.id === broken.id)!;
+  expect(bad.querySelector('.chip')!.textContent).toBe('Projeto inválido');
+  expect(bad.querySelector('.pcard__note')!.textContent).toBe('dados danificados');
+  expect($$('.pcard .chip').filter((c) => c.textContent === 'Pronto').length).toBe(1);
 });
 
 test('importar por link colado: cria, avisa e abre o projeto', async () => {
