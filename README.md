@@ -1,51 +1,111 @@
-# Smart-Led-Calc — SmartChoice LED Calculator
+# Smart Led Calc — SmartChoice LED Calculator
 
-Calculadora de painéis LED para eventos: tiles 500×500 mm (P2.6), controladoras NovaStar,
-circuitos de sinal e power, quadro elétrico por fases, estrutura e picking list de armazém.
-Gera PDFs técnicos (plano de ecrãs estilo CAD, diagramas de sinal/power e lista de material).
+Ferramenta da Smartchoice para preparar ecrãs LED de eventos: tiles 500×500 mm (P2.6), controladoras
+NovaStar, circuitos, quadro elétrico por fases, estrutura e material de armazém.
 
-- **Web (PWA):** https://led.smartvideo.tech
-- **Desktop / Android:** [Releases](https://github.com/sharillas/Smart-Led-Calc/releases) (Tauri 2)
+A 2.0 está organizada em três modos:
 
-## Estrutura
+- **Calculator** (fase 1a, este ramo) — um ecrã: medidas, tiles, resolução, proporção, peso, potência,
+  ficha, controladora, stock por marca; partilhar resumo e PDF do plano.
+- **Setup** (fase 1b) — projeto completo com vários ecrãs, guardar e exportar.
+- **Draw** (fase 2) — desenho/planta.
+
+Canais:
+
+- **Web (PWA) beta 2.0:** https://led.smartvideo.tech/beta/
+- **Web produção:** https://led.smartvideo.tech — continua na **1.6.0** até sair a 2.0.0 final.
+- **Desktop / Android:** [Releases](https://github.com/sharillas/Smart-Led-Calc/releases) (Tauri 2).
+
+## Stack
+
+- Vite + TypeScript (sem framework); CSS próprio com tokens.
+- `src/core/` é puro (sem DOM): todo o cálculo vive aí e é testado em Node.
+- Tauri 2 para desktop/Android (updater assinado); PWA (vite-plugin-pwa) na web, funciona offline.
+- jsPDF e as fontes (Rajdhani, Manrope) vão empacotados: nenhum pedido a CDN em runtime.
+
+## Pastas
 
 ```
-src/                 frontend (index.html único, sw.js, manifest, vendor offline, logos)
-src-tauri/           wrapper Tauri 2 (Rust): janela, updater, opener
-.github/workflows/   release.yml — build Windows/macOS/Android + release no GitHub
-docs/mockups/        mockups HTML aprovados (plano AutoCAD, picking list, protótipo canvas)
-docs/logos/          logos originais (PNG/SVG) da Smartchoice
-docs/pdf/            exemplos de PDFs gerados (não versionado)
+index.html                 raiz do Vite (sem JS/CSS inline)
+public/                    icons/*, logos/*.svg
+src/app.ts                 arranque, router por hash, navegação, registo do SW
+src/core/                  tiles, ratio, circuits, electrical, controllers, compute, types
+src/data/                  catalog.json (+ schema) e catalog.ts
+src/ui/calculator/         store, view, stage3d (palco), share
+src/ui/shared/             dom (el/svg/cls), format, toast, tauri
+src/ui/placeholder.ts      "em breve" para Setup e Draw
+src/pdf/                   logos, header (cabeçalho e carimbo), plan (PDF do plano)
+src/styles/                tokens, base, nav, calculator, stage
+scripts/                   golden-v16, sync-version, make-icons, deploy-beta.ps1
+tests/                     Vitest (*.test.ts), golden/ da v1.6.0, e2e/ (Playwright)
+src-tauri/                 app Tauri (tauri.conf.json, Cargo.toml, ícones)
+.github/workflows/         release.yml
+docs/                      spec, planos, mockups e logos originais da Smartchoice
 ```
 
-## Desenvolvimento
+## Scripts
 
 ```bash
 npm ci
-npm run tauri dev        # app desktop em modo dev
-npm run tauri build      # bundles em src-tauri/target/release/bundle/
+npm run dev            # servidor Vite em http://localhost:5173
+npm run build          # tsc + vite build → dist/
+npm run preview        # serve o dist/ (com service worker)
+npm test               # Vitest (uma vez)
+npm run test:watch     # Vitest em modo watch
+npm run typecheck      # tsc --noEmit
+npm run golden         # regenera tests/golden/v16-cases.json
+npm run icons          # public/icons/icon.svg → PNG da PWA
+npx tauri icon public/icons/icon.svg   # ícones do Tauri (src-tauri/icons)
+npm run sync-version   # copia a versão do package.json para tauri.conf.json e Cargo.toml
+npm run tauri dev      # app desktop em modo dev (usa o servidor Vite)
+npm run tauri build    # instaladores em src-tauri/target/release/bundle/
 ```
 
-O frontend não tem build step: `src/` é servido tal como está (web) ou embutido no executável (Tauri).
+**Versão:** `package.json` é a fonte. `npm version <x>` corre o hook `version`, que faz o
+`sync-version` e junta `tauri.conf.json`, `Cargo.toml` e `Cargo.lock` ao commit da versão.
+O CI falha se as três versões não coincidirem.
 
-## Versão
+## Testes
 
-A versão vive em quatro sítios e tem de ser igual em todos:
-`package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (+ `Cargo.lock`) e `src/sw.js`
-(`CACHE_NAME`). O rodapé da app e dos PDFs em `src/index.html` também mostra a versão.
+- **Vitest** (`npm test`): core, catálogo, golden, UI da Calculator (happy-dom), PDF (Node).
+- **Playwright** (manual, não corre no CI): `npx playwright install chromium` uma vez e depois
+  `npx playwright test`. Arranca sozinho o `dev` (5173) e um `build + preview` (4173) para a CSP e o
+  offline. Os screenshots ficam em `tmp/screens/`.
 
-## Release
+### Golden da v1.6.0
 
-1. Atualizar a versão nos ficheiros acima e fazer commit.
-2. `git tag vX.Y.Z && git push --tags`
-3. O workflow `release` compila para Windows (NSIS + MSI), macOS (ARM + Intel) e Android (APK),
-   assina os artefactos do updater e publica a release com `latest.json`.
-   Requer os secrets `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` no repositório.
-4. A app Windows procura atualizações no botão **Atualizações** (endpoint `releases/latest/download/latest.json`).
+`tests/golden/v16-cases.json` tem os resultados do cálculo original da 1.6.0 para os casos de
+`tests/golden/inputs.json`; o `compute-golden.test.ts` garante que a 2.0 dá o mesmo. Para regenerar
+(depois de mudar `inputs.json`): `npm run golden` — recorta o `diagCompute()` de
+`git show v1.6.0:src/index.html` (a tag `v1.6.0` tem de existir localmente).
+
+## CSP
+
+Sem JS/CSS inline em lado nenhum. A política é
+`default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' …; object-src 'none'; base-uri 'none'`:
+
+- **Tauri:** `app.security.csp` em `tauri.conf.json` (com `ipc:` e `http://ipc.localhost`);
+  `devCsp` só para `tauri dev` (permite o HMR do Vite em `localhost:5173`).
+- **Web:** o build injeta a mesma política num `<meta>` do `dist/index.html` (não no build do Tauri).
+- **nginx (VPS):** `location /beta/` inclui `snippets/led-calculator-csp.conf` como cabeçalho.
+  A `location /` (produção 1.6.0) não tem CSP.
+
+## Releases
+
+1. `npm version <x.y.z>` (ou `x.y.z-beta.N`) e `git push`.
+2. `git tag vX.Y.Z` e `git push origin vX.Y.Z` — a tag tem de ser igual à versão do `package.json`.
+3. O workflow `release` corre primeiro testes + build (job `check`) e só depois gera os instaladores
+   (Windows NSIS, macOS ARM/Intel, Android APK opcional), assina os artefactos do updater e publica a release.
+   Requer os secrets `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+4. Tags com `-` (ex.: `v2.0.0-beta.1`) saem como **pré-release**: o updater de produção lê
+   `releases/latest/download/latest.json`, que aponta só para a última release final, por isso não as vê.
+   O `latest.json` que conta é o da release final.
 
 As chaves (keystore Android e chave privada do updater) **não** estão no repositório.
 
 ## Deploy web
 
-Copiar `src/` (sem alterações) para `/var/www/led-calculator` no VPS (nginx, site `led-calculator`).
-O service worker é network-first; mudar `CACHE_NAME` em `sw.js` a cada versão.
+- **Beta:** `powershell -ExecutionPolicy Bypass -File scripts/deploy-beta.ps1` — build com
+  `VITE_BASE=/beta/`, envia para `/var/www/led-calculator-beta.new` e troca de pasta no fim
+  (o site nunca fica vazio; a versão anterior fica em `led-calculator-beta.old`).
+- **Produção** (`/`, `/var/www/led-calculator`): continua a **1.6.0** e não é tocada até à 2.0.0 final.
