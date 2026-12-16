@@ -51,5 +51,8 @@ export function controllerUnits(
     tilesPerUnit.push(t);
   }
 
-  return { portsMain, portsBackup, portsTotal, unitsMain, unitsBackup, units, chainsPerUnit, tilesPerUnit, capacityWarn };
+  // Unidades necessárias para caber nas portas E na capacidade de tiles (spec 6.3; a Calculator da v1.6.0 usava ceil(tt / maxTiles)).
+  const unitsNeeded = Math.max(unitsMain, Math.ceil(tt / ctrl.maxTiles));
+
+  return { portsMain, portsBackup, portsTotal, unitsMain, unitsBackup, units, unitsNeeded, chainsPerUnit, tilesPerUnit, capacityWarn };
 }

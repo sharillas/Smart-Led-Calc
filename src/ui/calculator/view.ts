@@ -208,7 +208,7 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
     sKg.v.textContent = `${fmtInt(r.weightKg)} kg`;
     sKw.v.textContent = `${fmt(r.electrical.watts / 1000, 1)} kW`;
     sA.v.textContent = `${fmt(r.electrical.maxPhaseA, 1)} A`;
-    sCtrl.v.textContent = `${r.controller.units}×`;
+    sCtrl.v.textContent = `${r.controller.unitsNeeded}×`;
     sCtrl.l.textContent = r.controller.ctrl.name.replace(/^NovaStar /, '');
 
     plugMain.textContent = r.plug.label;

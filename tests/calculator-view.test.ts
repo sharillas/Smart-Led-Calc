@@ -38,3 +38,20 @@ test('botões', () => {
   for (const n of root.querySelectorAll('[style]')) expect(n.getAttribute('style')).toMatch(/^(\s*--[\w-]+:\s*[^;]+;?)*\s*$/);
   expect(root.querySelectorAll('#calc-stage .tile').length).toBe(66);
 });
+test('controladora: unidades por portas E por tiles (10×5 → 2×)', () => {
+  const store = createCalcStore({ wM: 10, hM: 5, brandId: 'reto' }); const root = document.createElement('div'); mountCalculator(root, { catalog, store });
+  expect(root.querySelector('.stat[data-k="ctrl"] .stat__v')!.textContent).toBe('2×');
+  store.set({ wM: 5, hM: 3 }); expect(root.querySelector('.stat[data-k="ctrl"] .stat__v')!.textContent).toBe('1×');
+});
+test('stock exatamente igual (22×5 reto, 440): caixa verde', () => {
+  const store = createCalcStore({ wM: 22, hM: 5, brandId: 'reto' }); const root = document.createElement('div'); mountCalculator(root, { catalog, store });
+  expect(root.querySelector('#calc-plug')!.classList.contains('box--ok')).toBe(true);
+  expect(root.querySelector('#calc-plug')!.classList.contains('box--err')).toBe(false);
+  expect(root.querySelector('#calc-stock')!.textContent).toBe('stock 440 ✓');
+});
+test('441 tiles (24,5×4,5 reto): "faltam 1 tile" no singular', () => {
+  const store = createCalcStore({ wM: 24.5, hM: 4.5, brandId: 'reto' }); const root = document.createElement('div'); mountCalculator(root, { catalog, store });
+  expect(root.querySelector('#calc-tiles')!.textContent).toBe('441');
+  expect(root.querySelector('#calc-stock')!.textContent).toBe('faltam 1 tile');
+  expect(root.querySelector('#calc-plug')!.classList.contains('box--err')).toBe(true);
+});

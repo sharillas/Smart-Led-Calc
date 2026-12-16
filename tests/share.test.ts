@@ -27,3 +27,30 @@ test('share → shared; sem share → copied; ambos falham → failed', async ()
   expect(await shareSummary('x', { share: undefined as any, clipboard: { writeText: async () => {} } as any })).toBe('copied');
   expect(await shareSummary('x', { share: async () => { throw new Error('AbortError'); }, clipboard: { writeText: async () => { throw new Error(); } } as any })).toBe('failed');
 });
+
+test('controladora no resumo usa portas E tiles: 10×5 → 2×', () => {
+  expect(summaryText(computeScreen(10, 5, 'reto', catalog)).split('\n')[6]).toBe('Controladora: 2× NovaStar MCTRL 4K');
+});
+
+test('441 tiles: "faltam 1 tile" no singular', () => {
+  expect(summaryText(computeScreen(24.5, 4.5, 'reto', catalog))).toContain('Traulux T-Rent Reto · faltam 1 tile\n');
+});
+
+test('partilha cancelada (AbortError) → cancelled, sem cair para a área de transferência', async () => {
+  let copied = false;
+  const abort = Object.assign(new Error('Share canceled'), { name: 'AbortError' });
+  const res = await shareSummary('x', {
+    share: async () => { throw abort; },
+    clipboard: { writeText: async () => { copied = true; } } as any,
+  });
+  expect(res).toBe('cancelled');
+  expect(copied).toBe(false);
+});
+
+test('falha genérica do share (não AbortError) → cai para a área de transferência', async () => {
+  const res = await shareSummary('x', {
+    share: async () => { throw new TypeError('not allowed'); },
+    clipboard: { writeText: async () => {} } as any,
+  });
+  expect(res).toBe('copied');
+});

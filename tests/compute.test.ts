@@ -38,3 +38,14 @@ test('441 tiles: falta 1', () => {
 test('1×1 Unillumin: ficha monofásica', () => {
   expect(computeScreen(1, 1, 'uni', c).plug.kind).toBe('mono');
 });
+
+test.each([
+  [10, 5, 'reto', 200, 2],
+  [22, 5, 'reto', 440, 4],
+  [30, 15, 'uni', 1800, 15],
+  [5, 3, 'reto', 60, 1],
+])('%p×%p %p: %p tiles → unitsNeeded %p (portas E tiles por unidade)', (w, h, b, tt, n) => {
+  const r = computeScreen(w, h, b, c);
+  expect(r.tt).toBe(tt);
+  expect(r.controller.unitsNeeded).toBe(n);
+});

@@ -24,20 +24,22 @@ export function summaryText(r: Result): string {
     `Marca: ${r.stock.brand.name} · ${stock}`,
     `Peso: ${fmtInt(r.weightKg)} kg · Potência: ${fmt(r.electrical.watts / 1000, 1)} kW · ${fmt(r.electrical.totalA, 1)} A total · ${fmt(r.electrical.maxPhaseA, 1)} A por fase`,
     `Energia: ${r.plug.label} · ${n} ${n === 1 ? 'circuito' : 'circuitos'} · ${getCatalog().rules.voltage} V`,
-    `Controladora: ${r.controller.unitsMain}× ${r.controller.ctrl.name}`,
+    `Controladora: ${r.controller.unitsNeeded}× ${r.controller.ctrl.name}`,
   ].join('\n');
 }
 
 export async function shareSummary(
   text: string,
   nav: Pick<Navigator, 'share' | 'clipboard'> = navigator,
-): Promise<'shared' | 'copied' | 'failed'> {
+): Promise<'shared' | 'copied' | 'cancelled' | 'failed'> {
   if (typeof nav.share === 'function') {
     try {
       await nav.share({ text });
       return 'shared';
-    } catch {
-      /* cancelado ou indisponível: tenta a área de transferência */
+    } catch (e) {
+      // O utilizador fechou a folha de partilha: não copiar nada nem mostrar aviso.
+      if ((e as { name?: unknown } | null)?.name === 'AbortError') return 'cancelled';
+      /* indisponível ou recusado: tenta a área de transferência */
     }
   }
   if (nav.clipboard?.writeText) {

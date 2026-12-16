@@ -87,6 +87,8 @@ export type ControllerUnits = {
   unitsMain: number;
   unitsBackup: number;
   units: number;
+  /** Unidades main que cabem nas portas E nos tiles: max(unitsMain, ceil(tt / maxTiles)). Usado na Calculator. */
+  unitsNeeded: number;
   chainsPerUnit: number[];
   tilesPerUnit: number[];
   capacityWarn: boolean;
