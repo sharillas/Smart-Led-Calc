@@ -4,6 +4,8 @@ import { controllerUnits } from './controllers';
 import { assignPhases, plugFor } from './electrical';
 import { ratioInfo } from './ratio';
 import { tilesFor } from './tiles';
+import { totalsFor } from './totals';
+import { assertScreens } from './validate';
 import type { Brand, Catalog, ProjectInput, ProjectResult, RatioInfo, ScreenResult } from './types';
 
 function screenResult(wM: number, hM: number, brand: Brand, c: Catalog): ScreenResult {
@@ -30,8 +32,9 @@ function screenResult(wM: number, hM: number, brand: Brand, c: Catalog): ScreenR
   };
 }
 
-/** Motor de cálculo do projeto (ecrãs + marca + controladora). `mount`/`gapM` ainda não alteram nenhum valor aqui. */
+/** Motor de cálculo do projeto (ecrãs + marca + controladora). Medidas já arredondadas a 0,5 m (ver `normalizeProjectInput`). */
 export function compute(p: ProjectInput, c: Catalog): ProjectResult {
+  assertScreens(p.screens);
   const rules = c.rules;
   const brand = brandById(c, p.brandId);
   const ctrl = controllerById(c, p.controllerId);
@@ -45,6 +48,9 @@ export function compute(p: ProjectInput, c: Catalog): ProjectResult {
   const socapex = Math.ceil(circuits.length / rules.circuitsPerSocapex);
 
   return {
+    mount: p.mount,
+    gapM: p.gapM,
+    totals: totalsFor({ screens }, p.mount, rules),
     screens,
     tt,
     weightKg: tt * c.tile.weightKg,

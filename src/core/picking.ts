@@ -1,0 +1,78 @@
+import { fmt, fmtInt } from './format';
+import type { Catalog, PickingGroup, PickingItem, ProjectResult } from './types';
+
+function item(key: string, group: PickingGroup, name: string, rule: string, qty: number, unit: 'un' | 'cx'): PickingItem {
+  return { key, group, name, rule, qty, unit, qtyText: `${fmtInt(qty)} ${unit}` };
+}
+
+function warning(key: string, group: PickingGroup, name: string, rule: string): PickingItem {
+  return { key, group, name, rule, qty: 0, unit: '', qtyText: '', warn: true };
+}
+
+/** Picking list do projeto — mesmas linhas, nomes, regras e quantidades de `diagBuildBom`/`drawListPDF` da v1.6.0. */
+export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
+  const rules = c.rules;
+  const t = r.totals;
+  const k = r.controller;
+  const ctrl = k.ctrl;
+  const e = r.electrical;
+  const brand = r.stock.brand;
+  const perSocapex = `1 por cada ${rules.circuitsPerSocapex} PowerCon CE`;
+
+  const items: PickingItem[] = [
+    item('scr:tiles', 'scr', 'Tiles 500×500mm', r.screens.map((s) => `${s.tw}×${s.th}`).join(' + ') + ' (colunas × filas por ecrã)', r.tt, 'un'),
+    item('scr:caixas', 'scr', 'Caixas de tiles', `1 caixa = ${brand.perBox} tiles · ${brand.name}`, t.caixas, 'cx'),
+    item('est:frames', 'est', 'Frames de chão 50cm', '1 por coluna de tiles', t.frames, 'un'),
+  ];
+
+  if (r.mount === 'suspenso') {
+    items.push(
+      item('est:spens', 'est', 'Spens de truss 2m', `1 spen de 2m por cada ${rules.spensPerFrames} frames de chão`, t.spens, 'un'),
+      item('est:manilhas', 'est', 'Manilhas', '1 manilha por spen', t.manilhas, 'un'),
+    );
+  } else {
+    items.push(
+      item('est:stacks', 'est', 'Stacks (1m)', `1 por metro de altura × 1 por cada ${rules.stackEveryCols} colunas (mín. 1)`, t.stacks, 'un'),
+      {
+        ...item('est:pesos', 'est', `Pesos ${rules.pesoKg}kg`, '2 por metro de altura por stack (mín. 2)', t.pesosCount, 'un'),
+        qtyText: `${fmtInt(t.pesosCount)} un (${fmtInt(t.pesosCount * rules.pesoKg)} kg)`,
+      },
+      item('est:garras', 'est', 'Garras', `${rules.garrasPerStack} por stack`, t.garras, 'un'),
+    );
+  }
+
+  // Redundância deduzida das unidades: 'unit' → units = 2×main sem unitsBackup; 'ports' → unitsBackup > 0.
+  const ctrlRule =
+    k.unitsMain !== k.units && k.unitsBackup === 0
+      ? `${k.unitsMain} main + ${k.unitsMain} backup (1:1) · ${k.tilesPerUnit.join('/')} tiles por unidade`
+      : k.unitsBackup > 0
+        ? `${k.unitsMain} main + ${k.unitsBackup} backup · ${ctrl.ports} portas cada · ${k.tilesPerUnit.join('/')} tiles`
+        : `${ctrl.ports} portas cada · distribuição ${k.tilesPerUnit.join('/')} tiles`;
+
+  items.push(
+    item('cab:rede20', 'cab', 'Cabos rede 20m', `${k.portsMain} main + ${k.portsBackup} backup (1 por porta)`, k.portsTotal, 'un'),
+    item('cab:link70', 'cab', 'Cabos rede link 70cm', '1 por tile', r.tt, 'un'),
+    item('cab:powercon10', 'cab', 'PowerCon CE 10m', `1 por circuito de power (igual ao sinal · ${fmt(e.maxCircuitA, 1)}A máx)`, r.circuits.length, 'un'),
+    item('cab:linkp70', 'cab', 'Cabos link power 70cm', '1 por tile', r.tt, 'un'),
+    item('cab:socapex', 'cab', 'Socapex M/F', perSocapex, r.socapex, 'un'),
+    item('cab:polvos', 'cab', 'Polvos Socapex 6×CE', perSocapex, r.polvos, 'un'),
+    {
+      key: 'pwr:ficha',
+      group: 'pwr',
+      name: 'Ficha de energia',
+      rule: `L1 ${fmt(e.loads[0], 1)} · L2 ${fmt(e.loads[1], 1)} · L3 ${fmt(e.loads[2], 1)} A/fase`,
+      qty: 1,
+      unit: '',
+      qtyText: r.plug.label.replace(/^1× /, ''),
+    },
+    item('ctrl:unidades', 'ctrl', `Controladoras ${ctrl.name}`, ctrlRule, k.unitsNeeded, 'un'),
+  );
+
+  if (k.capacityWarn) {
+    items.push(warning('ctrl:capacidade', 'ctrl', 'Capacidade excedida', `${r.tt} tiles > ${k.unitsMain} × ${ctrl.maxTiles} tiles (rever!)`));
+  }
+  if (e.over16) {
+    items.push(warning('pwr:over16', 'pwr', '⚠ PowerCon acima de 16A', `${fmt(e.maxCircuitA, 1)} A/circuito — verificar cabos CE`));
+  }
+  return items;
+}

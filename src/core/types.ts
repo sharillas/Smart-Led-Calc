@@ -96,7 +96,33 @@ export type ControllerUnits = {
 
 export type Electrical = ReturnType<typeof assignPhases>;
 
+export type Totals = {
+  frames: number;
+  stacks: number;
+  pesosCount: number;
+  garras: number;
+  caixas: number;
+  spens: number;
+  manilhas: number;
+};
+
+export type PickingGroup = 'scr' | 'est' | 'cab' | 'pwr' | 'ctrl';
+
+export type PickingItem = {
+  key: string;
+  group: PickingGroup;
+  name: string;
+  rule: string;
+  qty: number;
+  unit: string;
+  qtyText: string;
+  warn?: boolean;
+};
+
 export type ProjectResult = {
+  mount: Mount;
+  gapM: number;
+  totals: Totals;
   screens: ScreenResult[];
   tt: number;
   weightKg: number;
