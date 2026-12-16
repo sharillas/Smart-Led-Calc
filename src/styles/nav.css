@@ -1,0 +1,125 @@
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px 0;
+  padding-top: calc(14px + env(safe-area-inset-top, 0px));
+}
+
+.hdr__lead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.hdr__icon {
+  display: block;
+  border-radius: 7px;
+}
+
+.brand {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: 0.01em;
+  color: var(--text);
+}
+
+.brand__accent {
+  color: var(--accent);
+}
+
+.chip {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+#view {
+  flex: 1;
+  width: 100%;
+  padding: 10px 18px 14px;
+}
+
+.tabs {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--stage);
+  border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.tabs__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 52px;
+  border-top: 2px solid transparent;
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    color var(--m150) var(--ease),
+    transform var(--m150) var(--ease);
+}
+
+.tabs__item:active {
+  transform: scale(0.95);
+}
+
+.tabs__item--on {
+  color: var(--accent);
+  border-top-color: var(--accent);
+}
+
+@media (min-width: 900px) {
+  .hdr {
+    padding: 14px 28px;
+  }
+
+  .tabs {
+    position: fixed;
+    top: 14px;
+    left: 50%;
+    bottom: auto;
+    transform: translateX(-50%);
+    width: 360px;
+    padding-bottom: 0;
+    background: transparent;
+    border-top: 0;
+  }
+
+  .tabs__item {
+    height: 36px;
+    border-top: 0;
+    border-bottom: 2px solid transparent;
+  }
+
+  .tabs__item--on {
+    border-top-color: transparent;
+    border-bottom-color: var(--accent);
+  }
+
+  #view {
+    padding: 18px 28px 28px;
+  }
+
+  #view[data-route='calculator'] {
+    max-width: 480px;
+    margin: 0 auto;
+  }
+}
