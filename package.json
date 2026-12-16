@@ -14,7 +14,8 @@
     "golden": "node scripts/golden-v16.mjs",
     "sync-version": "node scripts/sync-version.mjs",
     "version": "node scripts/sync-version.mjs && git add src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "icons": "node scripts/make-icons.mjs"
   },
   "devDependencies": {
     "@fontsource/manrope": "^5.3.2",
@@ -23,8 +24,10 @@
     "@tauri-apps/cli": "^2.13.1",
     "ajv": "^8.20.0",
     "happy-dom": "^21.0.4",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   },
   "dependencies": {

@@ -13,6 +13,8 @@ import { createCalcStore } from './ui/calculator/store';
 import { mountCalculator } from './ui/calculator/view';
 import { mountPlaceholder } from './ui/placeholder';
 import { cls, el, svg } from './ui/shared/dom';
+import { toast } from './ui/shared/toast';
+import { registerSW } from 'virtual:pwa-register';
 
 type Shape = [tag: string, attrs: Record<string, string>];
 
@@ -98,4 +100,16 @@ if (root) {
 
   window.addEventListener('hashchange', render);
   render();
+
+  // PWA: o SW novo ativa-se sozinho (skipWaiting); avisa e recarrega.
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh() {
+      toast('Nova versão instalada');
+      void updateSW(true);
+    },
+    onOfflineReady() {
+      /* nada a mostrar */
+    },
+  });
 }
