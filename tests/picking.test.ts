@@ -89,7 +89,7 @@ test('composite-ports (chão): 14 itens na ordem, stacks sim, spens não; avisos
   expect(rede.rule).toBe(`${g.portsMain} main + ${g.portsBackup} backup (1 por porta)`);
   expect(byKey(items, 'cab:powercon10')!.qty).toBe(g.chainsPwr);
   const ctrl = byKey(items, 'ctrl:unidades')!;
-  expect(ctrl.qty).toBe(r.controller.unitsNeeded);
+  expect(ctrl.qty).toBe(Math.max(r.controller.unitsNeeded, r.controller.units));
   expect(ctrl.rule).toBe(`${g.unitsMain} main + ${g.unitsBackup} backup · 16 portas cada · ${g.tilesPerUnit.join('/')} tiles`);
   // O golden da v1.6.0 tem capacityWarn e warnOver16 verdadeiros neste caso: avisos no fim, pela ordem da v1.6.0.
   expect(g.capacityWarn).toBe(true);
@@ -143,4 +143,29 @@ test('composite-unit: regra 1:1 da v1.6.0', () => {
   const g = golden('composite-unit').output;
   const { items } = run('composite-unit');
   expect(byKey(items, 'ctrl:unidades')!.rule).toBe(`${g.unitsMain} main + ${g.unitsMain} backup (1:1) · ${g.tilesPerUnit.join('/')} tiles por unidade`);
+});
+
+const small = (redundancy: ProjectInput['redundancy']) =>
+  compute({ brandId: 'reto', controllerId: 'mctrl4k', mount: 'chao', redundancy, gapM: 0.5, screens: [{ wM: 2, hM: 1 }] }, catalog);
+
+test("ctrl:unidades conta a unidade de backup com redundância 'unit' (2 × 1 m → 2 controladoras)", () => {
+  const r = small('unit');
+  expect(r.controller.unitsNeeded).toBe(1);
+  const ctrl = byKey(pickingItems(r, catalog), 'ctrl:unidades')!;
+  expect(ctrl.qty).toBe(2);
+  expect(ctrl.qtyText).toBe('2 un');
+  expect(ctrl.rule).toBe('1 main + 1 backup (1:1) · 8 tiles por unidade');
+});
+
+test("ctrl:unidades com redundância 'ports' = unitsMain + unitsBackup", () => {
+  const r = small('ports');
+  const ctrl = byKey(pickingItems(r, catalog), 'ctrl:unidades')!;
+  expect(ctrl.qty).toBe(r.controller.unitsMain + r.controller.unitsBackup);
+  expect(ctrl.qty).toBe(2);
+  expect(ctrl.qtyText).toBe('2 un');
+});
+
+test("ctrl:unidades sem redundância mantém unitsNeeded", () => {
+  const r = small('none');
+  expect(byKey(pickingItems(r, catalog), 'ctrl:unidades')!.qty).toBe(1);
 });

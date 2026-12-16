@@ -65,7 +65,7 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
       unit: '',
       qtyText: r.plug.label.replace(/^1× /, ''),
     },
-    item('ctrl:unidades', 'ctrl', `Controladoras ${ctrl.name}`, ctrlRule, k.unitsNeeded, 'un'),
+    item('ctrl:unidades', 'ctrl', `Controladoras ${ctrl.name}`, ctrlRule, Math.max(k.unitsNeeded, k.units), 'un'),
   );
 
   if (k.capacityWarn) {
