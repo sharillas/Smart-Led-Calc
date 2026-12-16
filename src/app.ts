@@ -13,6 +13,7 @@ import { createCalcStore } from './ui/calculator/store';
 import { mountCalculator } from './ui/calculator/view';
 import { mountPlaceholder } from './ui/placeholder';
 import { cls, el, svg } from './ui/shared/dom';
+import { checkForUpdates, isTauri } from './ui/shared/tauri';
 import { toast } from './ui/shared/toast';
 import { registerSW } from 'virtual:pwa-register';
 
@@ -82,6 +83,17 @@ if (root) {
     else mountPlaceholder(view, route.label);
   };
 
+  const chip = el('div', { class: 'chip' }, 'P2.6 · 500 × 500 mm');
+  // "Atualizações" só existe na app Tauri; na web o SW trata das versões novas.
+  const tail = isTauri()
+    ? el(
+        'div',
+        { class: 'hdr__tail' },
+        el('button', { type: 'button', class: 'btn btn--ghost', title: 'Procurar nova versão', onClick: () => void checkForUpdates() }, 'Atualizações'),
+        chip,
+      )
+    : chip;
+
   root.append(
     el(
       'header',
@@ -92,7 +104,7 @@ if (root) {
         el('img', { class: 'hdr__icon', src: `${import.meta.env.BASE_URL}icons/icon.svg`, alt: '', width: '28', height: '28' }),
         el('h1', { class: 'brand' }, 'Smart Led ', el('span', { class: 'brand__accent' }, 'Calc')),
       ),
-      el('div', { class: 'chip' }, 'P2.6 · 500 × 500 mm'),
+      tail,
     ),
     view,
     el('nav', { class: 'tabs', 'aria-label': 'Modos' }, ...tabs),
@@ -102,14 +114,17 @@ if (root) {
   render();
 
   // PWA: o SW novo ativa-se sozinho (skipWaiting); avisa e recarrega.
-  const updateSW = registerSW({
-    immediate: true,
-    onNeedRefresh() {
-      toast('Nova versão instalada');
-      void updateSW(true);
-    },
-    onOfflineReady() {
-      /* nada a mostrar */
-    },
-  });
+  // No Tauri não há SW: os ficheiros vêm embutidos no executável e as versões vêm pelo updater.
+  if (!isTauri()) {
+    const updateSW = registerSW({
+      immediate: true,
+      onNeedRefresh() {
+        toast('Nova versão instalada');
+        void updateSW(true);
+      },
+      onOfflineReady() {
+        /* nada a mostrar */
+      },
+    });
+  }
 }

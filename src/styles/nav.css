@@ -46,6 +46,22 @@
   white-space: nowrap;
 }
 
+/* Só na app Tauri: botão "Atualizações" ao lado do chip. */
+.hdr__tail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn--ghost {
+  height: 28px;
+  padding: 0 10px;
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text2);
+  font-size: 13px;
+}
+
 #view {
   flex: 1;
   width: 100%;

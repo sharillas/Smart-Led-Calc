@@ -88,3 +88,38 @@ test('PDF do plano: descarrega Smart-Led-Calc_Plano_*.pdf', async ({ page }) => 
   await download.saveAs('tmp/screens/plano.pdf');
   await expect(page.getByText('PDF gerado')).toBeVisible();
 });
+
+// CSP real: corre contra o build de produção (vite preview, com o <meta> da CSP) e não pode haver violações.
+test.describe('CSP (build de produção)', () => {
+  test.use({ baseURL: 'http://localhost:4173', serviceWorkers: 'allow' });
+
+  test('CSP sem violações: abrir, medidas, marca, partilhar e PDF', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:4173' });
+    const messages: string[] = [];
+    page.on('console', (m) => messages.push(`[${m.type()}] ${m.text()}`));
+    page.on('pageerror', (e) => messages.push(`[pageerror] ${e.message}`));
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/#calculator');
+    const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).not.toContain('ipc:');
+    await expect(page.locator('#calc-tiles')).toHaveText('60');
+    await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+
+    await page.locator('[data-step="w+"]').click();
+    await page.locator('[data-step="w+"]').click();
+    await expect(page.locator('#calc-tiles')).toHaveText('72');
+    await page.locator('.brand-btn[data-brand="omega"]').click();
+    await page.locator('#btn-share').click();
+    await page.waitForTimeout(300);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#btn-pdf').click()]);
+    expect(download.suggestedFilename()).toMatch(/^Smart-Led-Calc_Plano_/);
+    await expect(page.getByText('PDF gerado')).toBeVisible();
+
+    console.log(`CSP: ${messages.length} mensagens na consola${messages.length ? `:\n${messages.join('\n')}` : ''}`);
+    const bad = messages.filter((m) => /Content Security Policy|Refused to/i.test(m));
+    expect(bad).toEqual([]);
+  });
+});
