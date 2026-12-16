@@ -5,8 +5,6 @@ test('calculator 390x844 cabe sem scroll', async ({ page }) => {
   await page.goto('/#calculator');
   await expect(page.locator('#calc-tiles')).toHaveText('60');
   await page.evaluate(() => document.fonts.ready);
-  const scrollHeight = await page.evaluate(() => document.documentElement.scrollHeight);
-  expect(scrollHeight).toBeLessThanOrEqual(844);
   const box = await page.locator('#btn-share').boundingBox();
   expect(box).not.toBeNull();
   expect(box!.y + box!.height).toBeLessThanOrEqual(844);

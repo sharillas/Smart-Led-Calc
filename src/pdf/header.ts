@@ -54,7 +54,10 @@ export function pdfHeader(pdf: jsPDF, title: string, subtitle: string, _pageW: n
   pdf.text(subtitle, 31, 27);
 }
 
-/** Carimbo (bloco de info) 110×42 mm no canto inferior direito da moldura interior; sem logo, só texto. */
+/**
+ * Carimbo (bloco de info) 110×42 mm no canto inferior direito da moldura interior:
+ * banner Smartchoice nos 24 mm de cima (se carregou) e, por baixo, a grelha de texto.
+ */
 export function pdfTitleBlock(
   pdf: jsPDF,
   pageW: number,

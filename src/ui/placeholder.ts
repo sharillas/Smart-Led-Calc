@@ -1,7 +1,6 @@
 import { el } from './shared/dom';
 
 const COPY: Record<string, string> = {
-  Calculator: 'Calculadora de ecrãs LED.',
   Setup: 'Setup chega na fase 1b.',
   Draw: 'Draw chega na fase 2.',
 };

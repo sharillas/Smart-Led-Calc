@@ -4,7 +4,7 @@ export type Logos = { redondo: string | null; banner: string | null };
 /** jsPDF não lê SVG: busca o SVG e desenha-o num <canvas> ao tamanho pedido. */
 async function svgToPng(url: string, pxW: number, pxH: number): Promise<string | null> {
   try {
-    if (typeof document === 'undefined' || typeof Image === 'undefined') return null;
+    if (typeof document === 'undefined' || typeof Image === 'undefined' || typeof fetch !== 'function') return null;
     const res = await fetch(url);
     if (!res.ok) return null;
     const svgText = await res.text();
@@ -31,12 +31,10 @@ async function svgToPng(url: string, pxW: number, pxH: number): Promise<string |
   }
 }
 
-/** Carrega os dois logos do carimbo; cada um falha de forma independente (→ `null`). */
+/** Carrega os logos do carimbo; falha sem lançar (→ `null`). */
 export async function loadLogos(): Promise<Logos> {
   const base = import.meta.env.BASE_URL;
-  const [redondo, banner] = await Promise.all([
-    svgToPng(`${base}logos/logo-redondo.svg`, 600, 600),
-    svgToPng(`${base}logos/logo-banner.svg`, 1300, 287),
-  ]);
-  return { redondo, banner };
+  const banner = await svgToPng(`${base}logos/logo-banner.svg`, 1300, 287);
+  // redondo: reservado para o Export Project (1b); o PDF do plano só usa o banner.
+  return { redondo: null, banner };
 }
