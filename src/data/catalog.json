@@ -1,0 +1,29 @@
+{
+  "version": "2026-12-16",
+  "tile": { "sizeMm": 500, "pxPerTile": 192, "weightKg": 9 },
+  "brands": [
+    { "id": "reto",  "name": "Traulux T-Rent Reto",   "short": "Traulux Reto",  "powerW": 210, "perBox": 8, "stock": 440 },
+    { "id": "flex",  "name": "Traulux T-Rent FLEX",   "short": "Traulux FLEX",  "powerW": 210, "perBox": 8, "stock": 160 },
+    { "id": "omega", "name": "Prolight Omegapix 26B", "short": "Omegapix 26B",  "powerW": 160, "perBox": 8, "stock": 240 },
+    { "id": "uni",   "name": "Unillumin UPADIII",     "short": "Unillumin",     "powerW": 160, "perBox": 6, "stock": 80 }
+  ],
+  "controllers": [
+    { "id": "mctrl4k", "name": "NovaStar MCTRL 4K", "ports": 16, "maxTiles": 128, "default": true },
+    { "id": "mx40pro", "name": "NovaStar MX40 PRO", "ports": 20, "maxTiles": 160 },
+    { "id": "r5",      "name": "NovaStar MCTRL R5", "ports": 8,  "maxTiles": 64 }
+  ],
+  "rules": {
+    "voltage": 230, "tilesPerPortCap": 16, "circuitsPerSocapex": 6,
+    "stackEveryCols": 3, "pesosPerMeter": 2, "garrasPerStack": 2, "pesoKg": 10,
+    "quadroOptionsA": [32, 63, 125], "plugOptionsA": [16, 32, 63, 125], "singlePhaseMaxA": 16,
+    "spensPerFrames": 2, "ratio": { "r169": [1.66, 1.88], "r43": [1.2, 1.45] }
+  },
+  "cables": [
+    { "id": "rede20", "name": "Cabos rede 20 m" },
+    { "id": "link70", "name": "Cabos rede link 70 cm" },
+    { "id": "powercon10", "name": "PowerCon CE 10 m" },
+    { "id": "linkp70", "name": "Cabos link power 70 cm" },
+    { "id": "socapex", "name": "Socapex M/F" },
+    { "id": "polvo", "name": "Polvos Socapex 6×CE" }
+  ]
+}

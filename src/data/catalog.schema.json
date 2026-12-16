@@ -1,0 +1,97 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "tile", "brands", "controllers", "rules", "cables"],
+  "properties": {
+    "version": { "type": "string", "minLength": 1 },
+    "tile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sizeMm", "pxPerTile", "weightKg"],
+      "properties": {
+        "sizeMm": { "type": "number", "exclusiveMinimum": 0 },
+        "pxPerTile": { "type": "number", "exclusiveMinimum": 0 },
+        "weightKg": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "brands": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "short", "powerW", "perBox", "stock"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "short": { "type": "string", "minLength": 1 },
+          "powerW": { "type": "number", "exclusiveMinimum": 0 },
+          "perBox": { "type": "integer", "minimum": 1 },
+          "stock": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "controllers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "ports", "maxTiles"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "ports": { "type": "integer", "minimum": 1 },
+          "maxTiles": { "type": "integer", "minimum": 1 },
+          "default": { "type": "boolean" }
+        }
+      }
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "voltage", "tilesPerPortCap", "circuitsPerSocapex", "stackEveryCols",
+        "pesosPerMeter", "garrasPerStack", "pesoKg", "quadroOptionsA",
+        "plugOptionsA", "singlePhaseMaxA", "spensPerFrames", "ratio"
+      ],
+      "properties": {
+        "voltage": { "type": "number", "exclusiveMinimum": 0 },
+        "tilesPerPortCap": { "type": "integer", "minimum": 1 },
+        "circuitsPerSocapex": { "type": "integer", "minimum": 1 },
+        "stackEveryCols": { "type": "integer", "minimum": 1 },
+        "pesosPerMeter": { "type": "number", "minimum": 0 },
+        "garrasPerStack": { "type": "integer", "minimum": 0 },
+        "pesoKg": { "type": "number", "exclusiveMinimum": 0 },
+        "quadroOptionsA": { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0 } },
+        "plugOptionsA": { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0 } },
+        "singlePhaseMaxA": { "type": "number", "exclusiveMinimum": 0 },
+        "spensPerFrames": { "type": "integer", "minimum": 1 },
+        "ratio": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["r169", "r43"],
+          "properties": {
+            "r169": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } },
+            "r43": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } }
+          }
+        }
+      }
+    },
+    "cables": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}
