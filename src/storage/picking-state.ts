@@ -29,40 +29,40 @@ export function setMissing(p: Project, key: string, n: number, qty: number): Pro
 /**
  * Revalida o picking depois de a lista mudar (formulário, reimportação).
  * Mesma qty mantém o estado; qty diferente: `done` → `todo` + `changed`, `falta` fica com missing ≤ nova qty.
+ * Um projeto Pronto só mantém `checkedBy` se o picking ficar exatamente igual e todas as linhas `done`.
  */
 export function revalidatePicking(p: Project, prevItems: PickingItem[], nextItems: PickingItem[]): Project {
   const prev = new Map(pickingRows(prevItems).map((i) => [i.key, i.qty]));
   const next = pickingRows(nextItems);
   const items: Record<string, PickingEntry> = {};
-  let dirty = Object.keys(p.picking.items).some((k) => !next.some((i) => i.key === k));
 
   for (const n of next) {
     const cur = p.picking.items[n.key];
     if (!cur) {
       items[n.key] = { status: 'todo' };
-      if (prev.size > 0 && !prev.has(n.key)) dirty = true;
       continue;
     }
     const prevQty = prev.get(n.key);
     const qtyChanged = prevQty !== undefined && prevQty !== n.qty;
-    if (qtyChanged) dirty = true;
     if (cur.status === 'done') {
       items[n.key] = qtyChanged ? { status: 'todo', changed: true } : { ...cur };
     } else if (cur.status === 'falta') {
       const missing = Math.min(cur.missing ?? 0, n.qty);
       items[n.key] = missing > 0 ? { ...cur, status: 'falta', missing } : { status: 'todo' };
-      if (missing !== cur.missing) dirty = true;
     } else {
       items[n.key] = { ...cur };
     }
   }
   const out = withItems(p, items);
-  return dirty ? touched(p, out) : out;
+  if (!p.picking.checkedBy) return out;
+  const unchanged = JSON.stringify(items) === JSON.stringify(p.picking.items);
+  const allDone = Object.values(items).every((e) => e.status === 'done');
+  return unchanged && allDone && next.length > 0 ? out : uncheckProject(out);
 }
 
-/** Marca o projeto como conferido; só se todas as linhas (sem avisos) estão `done` e não há `falta`. */
+/** Marca o projeto como conferido; só se há linhas, todas `done` (sem avisos) e zero `falta`. */
 export function checkProject(p: Project, name: string, items: PickingItem[]): Project {
   const { done, total, faltas } = projectProgress(p, items);
-  if (faltas > 0 || done !== total) throw new Error('Projeto incompleto');
+  if (total === 0 || faltas > 0 || done !== total) throw new Error('Projeto incompleto');
   return { ...p, picking: { ...p.picking, checkedBy: name, checkedAt: new Date().toISOString() } };
 }

@@ -83,3 +83,24 @@ test('alterar item depois de conferido limpa checkedBy', () => {
   expect(r.picking.checkedBy).toBeNull();
   expect(uncheckProject(c).picking.checkedBy).toBeNull();
 });
+
+test('revalidatePicking num projeto pronto: sem mudança mantém, qualquer mudança desconferida', () => {
+  const items = [it('a', 2), it('b', 3)];
+  const pronto = checkProject(withItems({ a: { status: 'done' }, b: { status: 'done' } }), 'Rui', items);
+  expect(revalidatePicking(pronto, items, items).picking.checkedBy).toBe('Rui');
+  // chave removida
+  expect(revalidatePicking(pronto, items, [it('a', 2)]).picking.checkedBy).toBeNull();
+  // chave nova (mesmo com prevItems vazio)
+  expect(revalidatePicking(pronto, items, [...items, it('c', 1)]).picking.checkedBy).toBeNull();
+  expect(revalidatePicking(pronto, [], [...items, it('c', 1)]).picking.checkedBy).toBeNull();
+  // qty alterada
+  const q = revalidatePicking(pronto, items, [it('a', 2), it('b', 4)]);
+  expect(q.picking.checkedBy).toBeNull();
+  expect(q.picking.checkedAt).toBeNull();
+  expect(q.picking.items.b).toEqual({ status: 'todo', changed: true });
+});
+
+test('checkProject recusa projeto sem linhas', () => {
+  expect(() => checkProject(newProject(), 'Rui', [])).toThrow('Projeto incompleto');
+  expect(() => checkProject(newProject(), 'Rui', [it('w', 0, true)])).toThrow('Projeto incompleto');
+});
