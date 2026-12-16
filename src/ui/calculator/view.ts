@@ -1,0 +1,204 @@
+import { computeScreen } from '../../core/compute';
+import type { Catalog } from '../../core/types';
+import { cls, el, svg } from '../shared/dom';
+import { fmt, fmtInt, plural } from '../shared/format';
+import { toast } from '../shared/toast';
+import { createCalcStore, type CalcState, type CalcStore } from './store';
+
+const RATIOS = [
+  { mode: '169', label: '16:9' },
+  { mode: '43', label: '4:3' },
+  { mode: 'custom', label: 'Custom' },
+] as const;
+
+const SAVE_TITLE = 'Guardar projeto chega com o Setup (fase 1b)';
+
+function icon(d: string, size = 22): SVGElement {
+  return svg(
+    'svg',
+    { 'aria-hidden': 'true', class: 'icon', width: String(size), height: String(size), viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linejoin': 'round' },
+    svg('path', { d }),
+  );
+}
+
+function stepper(label: string, key: 'w' | 'h', store: CalcStore) {
+  const k = key === 'w' ? 'wM' : 'hM';
+  const value = el('span', { id: `calc-${key}` });
+  const noun = key === 'w' ? 'largura' : 'altura';
+  const btn = (dir: 1 | -1) =>
+    el(
+      'button',
+      {
+        type: 'button',
+        class: dir === 1 ? 'stepper__btn stepper__btn--plus' : 'stepper__btn',
+        'data-step': `${key}${dir === 1 ? '+' : '-'}`,
+        'aria-label': `${dir === 1 ? 'Mais' : 'Menos'} ${noun}`,
+        onClick: () => store.step(k, dir),
+      },
+      dir === 1 ? '+' : '−',
+    );
+  const node = el(
+    'div',
+    { class: 'panel stepper' },
+    el('div', { class: 'stepper__txt' }, el('div', { class: 'label' }, label), el('div', { class: 'stepper__v' }, value, el('span', { class: 'stepper__u' }, 'm'))),
+    el('div', { class: 'stepper__btns' }, btn(-1), btn(1)),
+  );
+  return { node, value };
+}
+
+function stat(k: string) {
+  const v = el('div', { class: 'stat__v' });
+  const l = el('div', { class: 'stat__l' });
+  return { node: el('div', { class: 'stat', 'data-k': k }, v, l), v, l };
+}
+
+export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; store?: CalcStore }): { destroy(): void } {
+  const { catalog } = deps;
+  const store = deps.store ?? createCalcStore();
+
+  // ---- Palco + números grandes
+  const tiles = el('span', { id: 'calc-tiles', class: 'big__n' });
+  const grid = el('span', { class: 'big__u' });
+  const res = el('div', { id: 'calc-res', class: 'nums__res' });
+  const dims = el('div', { id: 'calc-dims', class: 'nums__dims' });
+  const stageCard = el(
+    'section',
+    { class: 'stagecard', 'aria-label': 'Ecrã' },
+    el('div', { id: 'calc-stage', class: 'stage' }),
+    el('div', { class: 'nums' }, el('div', { class: 'big' }, tiles, grid), el('div', { class: 'nums__right' }, res, dims)),
+  );
+
+  // ---- Proporção
+  const chips = RATIOS.map((r) => el('span', { class: 'ratio-chip', 'data-mode': r.mode }, r.label));
+  const hint = el('div', { id: 'calc-ratio-hint', class: 'ratio__hint', 'aria-live': 'polite' });
+  const ratioRow = el('div', { class: 'panel ratio' }, el('div', { class: 'ratio__chips' }, ...chips), hint);
+
+  // ---- Marcas
+  const brandInfo = el('span', { id: 'calc-brand-info', class: 'brands__info' });
+  const brandBtns = catalog.brands.map((b) => {
+    const stock = el('span', { class: 'brand-btn__stock' });
+    const btn = el(
+      'button',
+      { type: 'button', class: 'brand-btn', 'data-brand': b.id, onClick: () => store.set({ brandId: b.id }) },
+      el('span', { class: 'brand-btn__name' }, b.name),
+      stock,
+    );
+    return { b, btn, stock };
+  });
+  const brands = el(
+    'div',
+    { class: 'panel brands' },
+    el('div', { class: 'brands__head' }, el('span', { class: 'label' }, 'Marca de LED'), brandInfo),
+    el('div', { class: 'brands__grid' }, ...brandBtns.map((x) => x.btn)),
+  );
+
+  // ---- Medidas
+  const sw = stepper('Largura', 'w', store);
+  const sh = stepper('Altura', 'h', store);
+
+  // ---- Stats
+  const sKg = stat('kg');
+  const sKw = stat('kw');
+  const sA = stat('a');
+  const sCtrl = stat('ctrl');
+  sKg.l.textContent = 'peso';
+  sKw.l.textContent = 'potência';
+
+  // ---- Energia + stock
+  const plugMain = el('div', { id: 'calc-plug-main', class: 'box__main' });
+  const plugSub = el('div', { id: 'calc-plug-sub', class: 'box__sub' });
+  const stockTxt = el('span', { id: 'calc-stock', class: 'box__stock' });
+  const plugBox = el(
+    'div',
+    { id: 'calc-plug', class: 'box' },
+    el('div', { class: 'box__lead' }, icon('M13 2L4 14h6l-1 8 9-12h-6l1-8z'), el('div', { class: 'box__txt' }, plugMain, plugSub)),
+    stockTxt,
+  );
+
+  // ---- Ações (Tasks 9/10 ligam partilhar e PDF)
+  const actions = el(
+    'div',
+    { class: 'actions' },
+    el('button', { type: 'button', id: 'btn-share', class: 'btn btn-primary', onClick: () => toast('Em breve') }, 'Partilhar resumo'),
+    el('button', { type: 'button', id: 'btn-save', class: 'btn', disabled: true, title: SAVE_TITLE }, 'Guardar projeto'),
+    el(
+      'button',
+      { type: 'button', id: 'btn-pdf', class: 'btn btn--pdf', 'aria-label': 'PDF do plano', onClick: () => toast('Em breve') },
+      icon('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6', 18),
+      'PDF',
+    ),
+  );
+
+  root.replaceChildren(
+    el(
+      'div',
+      { class: 'calc' },
+      stageCard,
+      ratioRow,
+      brands,
+      el('div', { class: 'steppers' }, sw.node, sh.node),
+      el('div', { class: 'panel stats' }, sKg.node, sKw.node, sA.node, sCtrl.node),
+      plugBox,
+      actions,
+    ),
+  );
+
+  function update(s: CalcState): void {
+    const r = computeScreen(s.wM, s.hM, s.brandId, catalog);
+    const sc = r.screens[0];
+    if (!sc) return;
+    const brand = r.stock.brand;
+
+    tiles.textContent = String(r.tt);
+    grid.textContent = `tiles · ${sc.tw} × ${sc.th}`;
+    res.textContent = `${fmtInt(sc.pxW)} × ${fmtInt(sc.pxH)} px`;
+    dims.textContent = `${fmt(s.wM, 1)} × ${fmt(s.hM, 1)} m · ${fmt(sc.areaM2, 1)} m²`;
+
+    chips.forEach((c, i) => {
+      const on = RATIOS[i]?.mode === r.ratio.mode;
+      cls(c, 'ratio-chip--on', on);
+    });
+    const near = r.ratio.nearest === '169' ? '16:9' : '4:3';
+    hint.textContent =
+      r.ratio.mode === 'custom'
+        ? `ratio ${fmt(r.ratio.ratio, 3)} · mais perto de ${near} (${fmt(r.ratio.exactWidthM, 1)} × ${fmt(s.hM, 1)} m)`
+        : `ratio ${fmt(r.ratio.ratio, 3)} · ${r.ratio.mode === '169' ? '16:9' : '4:3'} exato`;
+
+    brandInfo.textContent = `${brand.powerW} W/tile · ${brand.perBox} por caixa`;
+    brandBtns.forEach(({ b, btn, stock }) => {
+      const on = b.id === s.brandId;
+      const enough = r.tt <= b.stock;
+      btn.setAttribute('aria-pressed', String(on));
+      cls(btn, 'brand-btn--on', on);
+      stock.textContent = `stock ${b.stock} ${enough ? '✓' : '⚠'}`;
+      cls(stock, 'brand-btn__stock--warn', !enough);
+    });
+
+    sw.value.textContent = fmt(s.wM, 1);
+    sh.value.textContent = fmt(s.hM, 1);
+
+    const mono = r.plug.kind === 'mono';
+    sKg.v.textContent = `${fmtInt(r.weightKg)} kg`;
+    sKw.v.textContent = `${fmt(r.electrical.watts / 1000, 1)} kW`;
+    sA.v.textContent = `${fmt(mono ? r.electrical.totalA : r.electrical.maxPhaseA, 1)} A`;
+    sA.l.textContent = mono ? 'total' : 'por fase';
+    sCtrl.v.textContent = `${r.controller.units}×`;
+    sCtrl.l.textContent = r.controller.ctrl.name.replace(/^NovaStar /, '');
+
+    plugMain.textContent = r.plug.label;
+    plugSub.textContent = r.plug.sub;
+    cls(plugBox, 'box--ok', r.stock.ok);
+    cls(plugBox, 'box--err', !r.stock.ok);
+    stockTxt.textContent = r.stock.ok ? `stock ${brand.stock} ✓` : `faltam ${plural(r.stock.missing, 'tile', 'tiles')}`;
+  }
+
+  update(store.get());
+  const unsub = store.subscribe(update);
+
+  return {
+    destroy(): void {
+      unsub();
+      root.replaceChildren();
+    },
+  };
+}

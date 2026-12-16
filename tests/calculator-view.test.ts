@@ -1,0 +1,37 @@
+import { expect, test } from 'vitest';
+import { getCatalog } from '../src/data/catalog';
+import { createCalcStore } from '../src/ui/calculator/store';
+import { mountCalculator } from '../src/ui/calculator/view';
+
+const catalog = getCatalog();
+
+test('5×3 reto', () => {
+  const root = document.createElement('div'); mountCalculator(root, { catalog });
+  expect(root.querySelector('#calc-tiles')!.textContent).toBe('60');
+  expect(root.querySelector('#calc-res')!.textContent).toBe('1 920 × 1 152 px');
+  expect(root.querySelector('.ratio-chip[data-mode="169"]')!.classList.contains('ratio-chip--on')).toBe(true);
+  expect(root.querySelector('#calc-ratio-hint')!.textContent).toBe('ratio 1,667 · 16:9 exato');
+  expect(root.querySelector('.stat[data-k="a"] .stat__v')!.textContent).toBe('21,9 A');
+  expect(root.querySelector('#calc-plug-main')!.textContent).toBe('1× ficha 32 A trifásica');
+  expect(root.querySelector('#calc-plug')!.classList.contains('box--ok')).toBe(true);
+  expect(root.querySelector('#calc-stock')!.textContent).toBe('stock 440 ✓');
+  expect(root.querySelectorAll('.brand-btn').length).toBe(4);
+  expect(root.querySelector('.brand-btn[data-brand="uni"] .brand-btn__stock')!.textContent).toBe('stock 80 ✓');
+  expect(root.querySelector('#calc-brand-info')!.textContent).toBe('210 W/tile · 8 por caixa');
+});
+test('custom e falta de stock', () => {
+  const store = createCalcStore({ wM: 9, hM: 3, brandId: 'uni' }); const root = document.createElement('div'); mountCalculator(root, { catalog, store });
+  expect(root.querySelector('#calc-ratio-hint')!.textContent).toBe('ratio 3,000 · mais perto de 16:9 (5,5 × 3,0 m)');
+  expect(root.querySelector('#calc-stock')!.textContent).toBe('faltam 28 tiles');
+  expect(root.querySelector('#calc-plug')!.classList.contains('box--err')).toBe(true);
+  expect(root.querySelector('#calc-brand-info')!.textContent).toBe('160 W/tile · 6 por caixa');
+  store.set({ wM: 22, hM: 5, brandId: 'reto' }); expect(root.querySelector('#calc-stock')!.textContent).toBe('stock 440 ✓');
+  store.set({ hM: 5.5 }); expect(root.querySelector('#calc-stock')!.textContent).toBe('faltam 44 tiles');
+  store.set({ wM: 0.5, hM: 0.5, brandId: 'uni' }); expect(root.querySelector('#calc-plug-main')!.textContent).toBe('1× ficha 16 A monofásica');
+});
+test('botões', () => {
+  const root = document.createElement('div'); mountCalculator(root, { catalog });
+  (root.querySelector('[data-step="w+"]') as HTMLButtonElement).click(); expect(root.querySelector('#calc-w')!.textContent).toBe('5,5');
+  (root.querySelector('.brand-btn[data-brand="omega"]') as HTMLButtonElement).click(); expect(root.querySelector('.stat[data-k="kw"] .stat__v')!.textContent).toBe('10,6 kW');
+  expect(root.innerHTML).not.toMatch(/ on\w+=| style=/);
+});

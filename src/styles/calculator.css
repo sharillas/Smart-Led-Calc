@@ -1,0 +1,398 @@
+/* Calculator — segue o artboard "Calculator" (390×844). */
+
+.calc {
+  --stage-h: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.calc > * {
+  flex-shrink: 0;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+.icon {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* ---- Cartão do palco + números grandes */
+.stagecard {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.stage {
+  position: relative;
+  height: var(--stage-h);
+  overflow: hidden;
+  background: radial-gradient(ellipse 80% 70% at 50% 40%, #2c3340 0%, var(--stage) 65%, #171b22 100%);
+}
+
+.nums {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px 10px;
+}
+
+.big {
+  white-space: nowrap;
+}
+
+.big__n {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 42px;
+  line-height: 1;
+  color: var(--text);
+}
+
+.big__u {
+  margin-left: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.nums__right {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.nums__res {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.1;
+  color: var(--accent);
+}
+
+.nums__dims {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+/* ---- Proporção */
+.ratio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.ratio__chips {
+  display: flex;
+  gap: 6px;
+}
+
+.ratio-chip {
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform var(--m150) var(--ease);
+}
+
+.ratio-chip--on {
+  background: #1f4634;
+  border-color: var(--ok);
+  color: var(--ok-text);
+}
+
+.ratio__hint {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--text2);
+  text-align: right;
+}
+
+/* ---- Marcas */
+.brands {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.brands__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.brands__info {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+.brands__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.brand-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.brand-btn__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.brand-btn__stock {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ok-text);
+}
+
+.brand-btn__stock--warn {
+  color: var(--err-text);
+}
+
+.brand-btn--on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.brand-btn--on .brand-btn__stock {
+  color: var(--on-accent);
+}
+
+.brand-btn--on .brand-btn__stock--warn {
+  color: #7a1d22;
+}
+
+/* ---- Medidas */
+.steppers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 8px 6px 8px 10px;
+}
+
+.stepper__txt {
+  min-width: 0;
+}
+
+.stepper__v {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.stepper__u {
+  margin-left: 2px;
+  font-size: 15px;
+  color: var(--text2);
+}
+
+.stepper__btns {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.stepper__btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--panel2);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stepper__btn--plus {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--panel);
+}
+
+/* ---- Stats */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.stat {
+  padding: 8px 4px;
+  text-align: center;
+  border-right: 1px solid var(--border);
+  min-width: 0;
+}
+
+.stat:last-child {
+  border-right: 0;
+}
+
+.stat__v {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.stat__l {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---- Energia + stock */
+.box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.box--ok {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+  color: var(--ok-text);
+}
+
+.box--err {
+  background: var(--err-bg);
+  border-color: var(--err-border);
+  color: var(--err-text);
+}
+
+.box__lead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.box__txt {
+  min-width: 0;
+}
+
+.box__main {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.box__sub {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.box__stock {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* ---- Ações */
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.actions .btn {
+  padding: 0 6px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn:disabled:active {
+  transform: none;
+}
+
+.actions .btn--pdf {
+  gap: 4px;
+  padding: 0 10px;
+}
+
+/* ---- Feedback ao premir */
+.brand-btn,
+[data-step] {
+  transition: transform var(--m150) var(--ease);
+}
+
+.btn:active,
+.brand-btn:active,
+[data-step]:active {
+  transform: scale(0.95);
+}

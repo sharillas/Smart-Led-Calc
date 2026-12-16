@@ -7,6 +7,10 @@ import '@fontsource/manrope/800.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import './styles/nav.css';
+import './styles/calculator.css';
+import { getCatalog } from './data/catalog';
+import { createCalcStore } from './ui/calculator/store';
+import { mountCalculator } from './ui/calculator/view';
 import { mountPlaceholder } from './ui/placeholder';
 import { cls, el, svg } from './ui/shared/dom';
 
@@ -56,6 +60,9 @@ const root = document.getElementById('app');
 if (root) {
   const view = el('main', { id: 'view' });
   const tabs = ROUTES.map((r) => el('a', { class: 'tabs__item', href: r.hash }, tabIcon(r.icon), r.label));
+  const catalog = getCatalog();
+  const calcStore = createCalcStore();
+  let mounted: { destroy(): void } | null = null;
 
   const render = (): void => {
     const route = currentRoute();
@@ -67,7 +74,10 @@ if (root) {
       else tab.removeAttribute('aria-current');
     });
     view.dataset.route = route.hash.slice(1);
-    mountPlaceholder(view, route.label);
+    mounted?.destroy();
+    mounted = null;
+    if (route.hash === '#calculator') mounted = mountCalculator(view, { catalog, store: calcStore });
+    else mountPlaceholder(view, route.label);
   };
 
   root.append(
