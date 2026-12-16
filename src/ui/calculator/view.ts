@@ -3,6 +3,7 @@ import type { Catalog } from '../../core/types';
 import { cls, el, svg } from '../shared/dom';
 import { fmt, fmtInt } from '../shared/format';
 import { toast } from '../shared/toast';
+import { summaryText, shareSummary } from './share';
 import { mountStage, tweenNumber } from './stage3d';
 import { createCalcStore, type CalcState, type CalcStore } from './store';
 
@@ -120,11 +121,18 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
     stockTxt,
   );
 
+  async function onShare(): Promise<void> {
+    const s = store.get();
+    const res = await shareSummary(summaryText(computeScreen(s.wM, s.hM, s.brandId, catalog)));
+    if (res === 'copied') toast('Resumo copiado');
+    else if (res === 'failed') toast('Não foi possível partilhar');
+  }
+
   // ---- Ações (Tasks 9/10 ligam partilhar e PDF)
   const actions = el(
     'div',
     { class: 'actions' },
-    el('button', { type: 'button', id: 'btn-share', class: 'btn btn-primary', onClick: () => toast('Em breve') }, 'Partilhar resumo'),
+    el('button', { type: 'button', id: 'btn-share', class: 'btn btn-primary', onClick: () => void onShare() }, 'Partilhar resumo'),
     el('button', { type: 'button', id: 'btn-save', class: 'btn', disabled: true, title: SAVE_TITLE }, 'Guardar projeto'),
     el(
       'button',
