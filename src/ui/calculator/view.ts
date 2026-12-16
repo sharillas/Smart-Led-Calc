@@ -3,6 +3,7 @@ import type { Catalog } from '../../core/types';
 import { cls, el, svg } from '../shared/dom';
 import { fmt, fmtInt } from '../shared/format';
 import { toast } from '../shared/toast';
+import { mountStage, tweenNumber } from './stage3d';
 import { createCalcStore, type CalcState, type CalcStore } from './store';
 
 const RATIOS = [
@@ -61,10 +62,13 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
   const grid = el('span', { class: 'big__u' });
   const res = el('div', { id: 'calc-res', class: 'nums__res' });
   const dims = el('div', { id: 'calc-dims', class: 'nums__dims' });
+  const stageEl = el('div', { id: 'calc-stage', class: 'stage' });
+  const stage = mountStage(stageEl);
+  let shownTt: number | undefined;
   const stageCard = el(
     'section',
     { class: 'stagecard', 'aria-label': 'Ecrã' },
-    el('div', { id: 'calc-stage', class: 'stage' }),
+    stageEl,
     el('div', { class: 'nums' }, el('div', { class: 'big' }, tiles, grid), el('div', { class: 'nums__right' }, res, dims)),
   );
 
@@ -150,7 +154,10 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
     if (!sc) return;
     const brand = r.stock.brand;
 
-    tiles.textContent = String(r.tt);
+    stage.update(sc.tw, sc.th, r.tt - r.stock.missing);
+    if (shownTt === undefined) tiles.textContent = String(r.tt);
+    else if (shownTt !== r.tt) tweenNumber(tiles, Number(tiles.textContent) || shownTt, r.tt);
+    shownTt = r.tt;
     grid.textContent = `tiles · ${sc.tw} × ${sc.th}`;
     res.textContent = `${fmtInt(sc.pxW)} × ${fmtInt(sc.pxH)} px`;
     dims.textContent = `${fmt(s.wM, 1)} × ${fmt(s.hM, 1)} m · ${fmt(sc.areaM2, 1)} m²`;
@@ -197,6 +204,7 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
   return {
     destroy(): void {
       unsub();
+      stage.destroy();
       root.replaceChildren();
     },
   };

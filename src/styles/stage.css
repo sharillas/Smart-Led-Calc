@@ -1,0 +1,133 @@
+/* Palco 3D da Calculator. Geometria só por variáveis (--tw, --th, --scale) escritas por stage3d.ts. */
+.stage__view {
+  --box-top: 12px;
+  --box-h: 110px;
+  --floor: calc(var(--box-top) + var(--box-h));
+  --wall-w: calc(var(--tw) * var(--scale) * 1px + (var(--tw) - 1) * 1px + 6px);
+  --wall-h: calc(var(--th) * var(--scale) * 1px + (var(--th) - 1) * 1px + 6px);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  perspective: 800px;
+  pointer-events: none;
+}
+
+.stage__floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--floor);
+  bottom: 0;
+  background: linear-gradient(#22272f, var(--stage));
+}
+
+.stage__glow {
+  position: absolute;
+  left: 50%;
+  top: var(--floor);
+  width: calc(var(--wall-w) * 1.6);
+  height: 46px;
+  transform: translateX(-46%);
+  background: radial-gradient(
+    ellipse 50% 60% at 50% 0%,
+    rgba(234, 244, 253, 0.28),
+    rgba(54, 197, 217, 0.1) 50%,
+    transparent 75%
+  );
+}
+
+.stage__scene {
+  position: absolute;
+  left: 50%;
+  top: var(--box-top);
+  width: 300px;
+  height: var(--box-h);
+  margin-left: -150px;
+  transform: rotateY(-24deg) rotateX(5deg);
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+}
+
+.stage__wall {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--tw), calc(var(--scale) * 1px));
+  grid-template-rows: repeat(var(--th), calc(var(--scale) * 1px));
+  gap: 1px;
+  padding: 3px;
+  box-sizing: border-box;
+  width: var(--wall-w);
+  height: var(--wall-h);
+  transform: translateX(-50%);
+  background: #0c0f14;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 1px #3a4250,
+    0 22px 30px -8px rgba(0, 0, 0, 0.65),
+    0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Luz: gradiente diagonal por cima dos tiles. */
+.stage__wall::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  background: linear-gradient(
+    100deg,
+    rgba(0, 0, 0, 0.26) 0%,
+    rgba(0, 0, 0, 0.06) 35%,
+    rgba(255, 255, 255, 0.1) 62%,
+    rgba(0, 0, 0, 0.12) 100%
+  );
+  pointer-events: none;
+}
+
+/* Reflexo: bloco de gradiente (mais barato que uma segunda grelha), invertido e com máscara. */
+.stage__reflect {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: var(--wall-w);
+  height: min(var(--wall-h), 48px);
+  transform: translateX(-50%);
+  opacity: 0.22;
+  background: linear-gradient(#eaf4fd, transparent 80%);
+  mask-image: linear-gradient(#000, transparent);
+  -webkit-mask-image: linear-gradient(#000, transparent);
+}
+
+.stage__shadow {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: calc(var(--wall-w) * 1.15);
+  height: 14px;
+  transform: translateX(-50%) translateY(-6px);
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(0, 0, 0, 0.55), transparent 70%);
+}
+
+.tile {
+  background: var(--tile-grad);
+  border-radius: 1px;
+  transition:
+    opacity var(--m200) var(--ease),
+    transform var(--m200) var(--ease);
+  transition-delay: var(--d, 0ms);
+}
+
+.tile--over {
+  background: linear-gradient(#f0626a, #c83a40);
+}
+
+.tile--in {
+  opacity: 0;
+  transform: scale(0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile {
+    transition: none;
+  }
+}

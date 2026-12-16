@@ -34,5 +34,7 @@ test('botões', () => {
   const root = document.createElement('div'); mountCalculator(root, { catalog });
   (root.querySelector('[data-step="w+"]') as HTMLButtonElement).click(); expect(root.querySelector('#calc-w')!.textContent).toBe('5,5');
   (root.querySelector('.brand-btn[data-brand="omega"]') as HTMLButtonElement).click(); expect(root.querySelector('.stat[data-k="kw"] .stat__v')!.textContent).toBe('10,6 kW');
-  expect(root.innerHTML).not.toMatch(/ on\w+=| style=/);
+  expect(root.innerHTML).not.toMatch(/ on\w+=/);
+  for (const n of root.querySelectorAll('[style]')) expect(n.getAttribute('style')).toMatch(/^(\s*--[\w-]+:\s*[^;]+;?)*\s*$/);
+  expect(root.querySelectorAll('#calc-stage .tile').length).toBe(66);
 });
