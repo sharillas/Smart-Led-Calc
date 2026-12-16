@@ -1,6 +1,6 @@
 # Smart Led Calc 2.0 — documento de desenho
 
-Data: 2026-12-16 · Estado: revisto por um construtor independente; para aprovação final do dono (Nelson Teixeira) · Mockups vivos: canvas "Smart-Led-Calc 2.0 — mockups" (https://claude.ai/artifact/9XrBGv4sXCzJA6JcpH6X2B)
+Data: 2026-12-16 · Estado: aprovado pelo dono (Nelson Teixeira) em 2026-12-16, após revisão por um construtor independente · Mockups vivos: canvas "Smart-Led-Calc 2.0 — mockups" (https://claude.ai/artifact/9XrBGv4sXCzJA6JcpH6X2B)
 
 ## 1. Intenção e porquê
 
