@@ -13,8 +13,6 @@ const RATIOS = [
   { mode: 'custom', label: 'Custom' },
 ] as const;
 
-const SAVE_TITLE = 'Guardar projeto chega com o Setup (fase 1b)';
-
 function icon(d: string, size = 22): SVGElement {
   return svg(
     'svg',
@@ -140,12 +138,29 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
     }
   }
 
+  async function onSave(): Promise<void> {
+    try {
+      // Import dinâmico: IndexedDB e a folha só carregam quando são precisos.
+      const [{ listProjects, saveProject }, { openSaveFromCalculator }] = await Promise.all([
+        import('../../storage/projects'),
+        import('../setup/save-sheet'),
+      ]);
+      const res = await openSaveFromCalculator(store.get(), await listProjects());
+      if (!res) return;
+      const saved = await saveProject(res.project);
+      toast('Projeto guardado');
+      window.location.hash = '#setup/' + saved.id;
+    } catch {
+      toast('Não foi possível guardar o projeto');
+    }
+  }
+
   // ---- Ações
   const actions = el(
     'div',
     { class: 'actions' },
     el('button', { type: 'button', id: 'btn-share', class: 'btn btn-primary', onClick: () => void onShare() }, 'Partilhar resumo'),
-    el('button', { type: 'button', id: 'btn-save', class: 'btn', disabled: true, title: SAVE_TITLE }, 'Guardar projeto'),
+    el('button', { type: 'button', id: 'btn-save', class: 'btn', onClick: () => void onSave() }, 'Guardar projeto'),
     el(
       'button',
       { type: 'button', id: 'btn-pdf', class: 'btn btn--pdf', 'aria-label': 'PDF do plano', onClick: () => void onPdf() },

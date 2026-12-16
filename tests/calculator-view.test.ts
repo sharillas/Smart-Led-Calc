@@ -37,6 +37,9 @@ test('botões', () => {
   expect(root.innerHTML).not.toMatch(/ on\w+=/);
   for (const n of root.querySelectorAll('[style]')) expect(n.getAttribute('style')).toMatch(/^(\s*--[\w-]+:\s*[^;]+;?)*\s*$/);
   expect(root.querySelectorAll('#calc-stage .tile').length).toBe(66);
+  const save = root.querySelector('#btn-save') as HTMLButtonElement;
+  expect(save.disabled).toBe(false);
+  expect(save.textContent).toBe('Guardar projeto');
 });
 test('controladora: unidades por portas E por tiles (10×5 → 2×)', () => {
   const store = createCalcStore({ wM: 10, hM: 5, brandId: 'reto' }); const root = document.createElement('div'); mountCalculator(root, { catalog, store });

@@ -5,8 +5,16 @@ const COPY: Record<string, string> = {
   Draw: 'Draw chega na fase 2.',
 };
 
-export function mountPlaceholder(root: HTMLElement, title: 'Calculator' | 'Setup' | 'Draw'): void {
+export type PlaceholderAction = { id: string; label: string; onClick: () => void };
+
+export function mountPlaceholder(root: HTMLElement, title: 'Calculator' | 'Setup' | 'Draw', action?: PlaceholderAction): void {
   root.replaceChildren(
-    el('section', { class: 'card' }, el('h2', { class: 'card__title' }, title), el('p', { class: 'card__text' }, COPY[title] ?? '')),
+    el(
+      'section',
+      { class: 'card' },
+      el('h2', { class: 'card__title' }, title),
+      el('p', { class: 'card__text' }, COPY[title] ?? ''),
+      ...(action ? [el('button', { type: 'button', id: action.id, class: 'btn btn-primary card__action', onClick: action.onClick }, action.label)] : []),
+    ),
   );
 }

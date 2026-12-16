@@ -8,6 +8,7 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/nav.css';
 import './styles/calculator.css';
+import './styles/sheet.css';
 import { getCatalog } from './data/catalog';
 import { createCalcStore } from './ui/calculator/store';
 import { mountCalculator } from './ui/calculator/view';
@@ -56,7 +57,23 @@ function tabIcon(shapes: Shape[]): SVGElement {
 }
 
 function currentRoute(): (typeof ROUTES)[number] {
-  return ROUTES.find((r) => r.hash === window.location.hash) ?? ROUTES[0];
+  const h = window.location.hash;
+  // `#setup/<id>` também é Setup (a página do projeto chega na Task 5).
+  return ROUTES.find((r) => h === r.hash || h.startsWith(r.hash + '/')) ?? ROUTES[0];
+}
+
+/** Entrada provisória do Setup: abre o formulário de projeto e grava (a lista de projetos substitui isto). */
+async function newProjectFromSetup(): Promise<void> {
+  try {
+    const [{ openProjectForm }, { saveProject }] = await Promise.all([import('./ui/setup/form'), import('./storage/projects')]);
+    const p = await openProjectForm();
+    if (!p) return;
+    const saved = await saveProject(p);
+    toast('Projeto guardado');
+    window.location.hash = '#setup/' + saved.id;
+  } catch {
+    toast('Não foi possível guardar o projeto');
+  }
 }
 
 const root = document.getElementById('app');
@@ -80,6 +97,8 @@ if (root) {
     mounted?.destroy();
     mounted = null;
     if (route.hash === '#calculator') mounted = mountCalculator(view, { catalog, store: calcStore });
+    else if (route.hash === '#setup')
+      mountPlaceholder(view, route.label, { id: 'setup-new', label: 'Novo projeto', onClick: () => void newProjectFromSetup() });
     else mountPlaceholder(view, route.label);
   };
 

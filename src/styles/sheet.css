@@ -1,0 +1,437 @@
+/* Folhas modais (src/ui/shared/sheet.ts) e formulários dentro delas.
+   Telemóvel: folha de baixo; ≥ 900 px: diálogo centrado de 480 px. Fundo opaco, sem blur. */
+
+body.sheet-open {
+  overflow: hidden;
+}
+
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition: opacity var(--m200) var(--ease);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 92vh;
+  max-height: 92dvh;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity var(--m200) var(--ease),
+    transform var(--m200) var(--ease);
+}
+
+.sheet-scrim--on,
+.sheet-scrim--on .sheet {
+  opacity: 1;
+  transform: none;
+}
+
+.sheet-scrim--out,
+.sheet-scrim--out .sheet {
+  pointer-events: none;
+  transition-duration: var(--m150);
+  transition-timing-function: var(--ease-in);
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 8px 4px 18px;
+}
+
+.sheet__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.sheet__x {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text2);
+  cursor: pointer;
+}
+
+.sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px 18px 16px;
+}
+
+.sheet__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 8px;
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--border);
+}
+
+.sheet__act {
+  min-width: 0;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .sheet-scrim {
+    align-items: center;
+    padding: 24px;
+  }
+
+  .sheet {
+    max-width: 480px;
+    max-height: min(92dvh, 820px);
+    border-bottom: 1px solid var(--border);
+    border-radius: 14px;
+  }
+}
+
+/* Movimento reduzido: só opacidade (sobrepõe o corte global de tokens.css). */
+@media (prefers-reduced-motion: reduce) {
+  .sheet-scrim,
+  .sheet-scrim .sheet {
+    transform: none !important;
+    transition-property: opacity !important;
+    transition-duration: var(--m150) !important;
+  }
+}
+
+/* ---- Formulários em folha (projeto, guardar da Calculator) */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fld {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fld[hidden],
+.ss-choice[hidden],
+.ss-projs[hidden],
+.scr-empty[hidden] {
+  display: none;
+}
+
+.inp {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+  color-scheme: dark;
+  font-family: var(--font-body), sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.inp:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
+.inp--err {
+  border-color: var(--err);
+}
+
+.fld__err {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--err-text);
+}
+
+/* Segmentado (mesma linguagem dos filtros do artboard "Setup — projetos") */
+.seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.seg__btn {
+  min-width: 0;
+  height: 38px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+.seg--fit {
+  grid-auto-columns: auto;
+}
+
+.seg--fit .seg__btn {
+  min-width: max-content;
+  padding: 0 12px;
+}
+
+.seg__btn--on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.seg__btn:active {
+  transform: scale(0.96);
+}
+
+.brand-btn__stock--plain {
+  color: var(--text2);
+}
+
+/* ---- Lista de ecrãs */
+.scr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.scr-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 6px 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.scr-row__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.scr-row__id {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.scr-row__meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.scr-row__acts {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.scr-row__act {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text2);
+  cursor: pointer;
+}
+
+.scr-row__act:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.scr-row__act--remove {
+  color: var(--err-text);
+}
+
+.scr-row__meas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-right: 6px;
+}
+
+.meas {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.meas__lbl {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.meas__ctl {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 4px;
+}
+
+.meas__inp {
+  padding: 0 4px;
+  text-align: center;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.meas__btn {
+  height: 44px;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--panel2);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+.meas__btn:active,
+.scr-row__act:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.scr-add {
+  gap: 6px;
+  height: 44px;
+  border-style: dashed;
+  background: transparent;
+  font-size: 16px;
+}
+
+.scr-empty {
+  margin: 0;
+  padding: 12px;
+  border: 1px dashed var(--border2);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+  text-align: center;
+}
+
+/* ---- Guardar da Calculator */
+.ss-summary {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--text);
+}
+
+.ss-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ss-projs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ss-proj {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.ss-proj:has(:checked) {
+  border-color: var(--border2);
+  background: var(--panel2);
+}
+
+.ss-proj__radio {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.ss-proj__txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ss-proj__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.ss-proj__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}

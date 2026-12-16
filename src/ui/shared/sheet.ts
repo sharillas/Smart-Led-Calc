@@ -1,0 +1,133 @@
+import { el, svg } from './dom';
+
+export type SheetAction = {
+  label: string;
+  primary?: boolean;
+  id?: string;
+  disabled?: boolean;
+  onClick: () => void;
+};
+
+export type SheetOptions = {
+  title: string;
+  body: Node;
+  actions: SheetAction[];
+  /** Chamado quando a folha é dispensada (Esc, fundo, botão fechar). `close()` não o chama. */
+  onClose?: () => void;
+};
+
+export type Sheet = {
+  close(): void;
+  /** Botões de ação, pela mesma ordem de `actions`. */
+  buttons: HTMLButtonElement[];
+};
+
+const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+// Um pouco mais do que --m150 (saída): remove o nó depois da transição.
+const EXIT_MS = 180;
+let seq = 0;
+
+function focusables(root: HTMLElement): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+    (n) => !(n as HTMLButtonElement).disabled && !n.closest('[hidden]') && n.getAttribute('aria-hidden') !== 'true',
+  );
+}
+
+function closeIcon(): SVGElement {
+  return svg(
+    'svg',
+    { 'aria-hidden': 'true', class: 'icon', width: '20', height: '20', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round' },
+    svg('path', { d: 'M6 6l12 12M18 6L6 18' }),
+  );
+}
+
+/**
+ * Folha modal acessível: fundo opaco (sem blur), foco preso, Esc fecha e o foco volta a quem a abriu.
+ * Telemóvel: folha de baixo; ≥ 900 px: diálogo centrado (ver sheet.css).
+ */
+export function openSheet(opts: SheetOptions): Sheet {
+  const id = `sheet-${++seq}`;
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  let closed = false;
+
+  const title = el('h2', { id: `${id}-title`, class: 'sheet__title' }, opts.title);
+  const buttons = opts.actions.map((a) =>
+    el(
+      'button',
+      {
+        type: 'button',
+        class: a.primary ? 'btn btn-primary sheet__act' : 'btn sheet__act',
+        ...(a.id ? { id: a.id } : {}),
+        disabled: Boolean(a.disabled),
+        onClick: () => a.onClick(),
+      },
+      a.label,
+    ),
+  );
+  const dialog = el(
+    'div',
+    { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': title.id },
+    el(
+      'div',
+      { class: 'sheet__head' },
+      title,
+      el('button', { type: 'button', class: 'sheet__x', 'aria-label': 'Fechar', onClick: () => dismiss() }, closeIcon()),
+    ),
+    el('div', { class: 'sheet__body' }, opts.body),
+    el('div', { class: 'sheet__actions' }, ...buttons),
+  );
+  const scrim = el('div', { class: 'sheet-scrim' }, dialog);
+
+  scrim.addEventListener('click', (e) => {
+    if (e.target === scrim) dismiss();
+  });
+  scrim.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      dismiss();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const list = focusables(dialog);
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !dialog.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !dialog.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+
+  document.body.append(scrim);
+  document.body.classList.add('sheet-open');
+  // Frame seguinte: entra com translateY(16px)→0 + opacity (transições em sheet.css).
+  requestAnimationFrame(() => scrim.classList.add('sheet-scrim--on'));
+
+  const body = dialog.querySelector<HTMLElement>('.sheet__body');
+  const firstControl = (body && focusables(body)[0]) ?? focusables(dialog)[0];
+  firstControl?.focus();
+
+  function close(): void {
+    if (closed) return;
+    closed = true;
+    scrim.classList.remove('sheet-scrim--on');
+    scrim.classList.add('sheet-scrim--out');
+    scrim.setAttribute('aria-hidden', 'true');
+    if (!document.querySelector('.sheet-scrim:not(.sheet-scrim--out)')) document.body.classList.remove('sheet-open');
+    if (opener?.isConnected) opener.focus();
+    setTimeout(() => scrim.remove(), EXIT_MS);
+  }
+
+  function dismiss(): void {
+    if (closed) return;
+    close();
+    opts.onClose?.();
+  }
+
+  return { close, buttons };
+}
