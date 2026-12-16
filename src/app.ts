@@ -113,14 +113,13 @@ if (root) {
   window.addEventListener('hashchange', render);
   render();
 
-  // PWA: o SW novo ativa-se sozinho (skipWaiting); avisa e recarrega.
+  // PWA: um SW novo fica à espera; o utilizador decide quando atualizar (não se perde o que está a fazer).
   // No Tauri não há SW: os ficheiros vêm embutidos no executável e as versões vêm pelo updater.
   if (!isTauri()) {
     const updateSW = registerSW({
       immediate: true,
       onNeedRefresh() {
-        toast('Nova versão instalada');
-        void updateSW(true);
+        toast('Nova versão disponível', 0, { label: 'Atualizar', onClick: () => void updateSW(true) });
       },
       onOfflineReady() {
         /* nada a mostrar */

@@ -41,7 +41,8 @@ export default defineConfig({
   plugins: [
     cspMeta(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': o SW novo espera; src/app.ts mostra "Nova versão disponível" com o botão "Atualizar".
+      registerType: 'prompt',
       // O registo vem de src/app.ts (virtual:pwa-register): nada de <script> inline no index.html (CSP).
       injectRegister: null,
       manifest: {
@@ -63,8 +64,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,webmanifest}'],
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
-        skipWaiting: true,
-        clientsClaim: true,
+        // Sem skipWaiting/clientsClaim: em 'prompt' é o updateSW(true) que ativa o SW novo e recarrega.
       },
       devOptions: { enabled: false },
     }),

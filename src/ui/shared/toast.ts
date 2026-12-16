@@ -1,16 +1,40 @@
-import { el } from './dom';
+import { cls, el } from './dom';
+
+export type ToastAction = { label: string; onClick: () => void };
 
 let box: HTMLDivElement | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-export function toast(msg: string, ms = 2000): void {
+/**
+ * Mostra uma mensagem curta em baixo. `ms = 0` deixa-a fixa (até outra a substituir).
+ * `action` acrescenta um botão (ex.: "Atualizar"); o listener vem do `el`, sem handlers inline.
+ */
+export function toast(msg: string, ms = 2000, action?: ToastAction): void {
   if (!box) {
     box = el('div', { class: 'toast', role: 'status', 'aria-live': 'polite' });
     document.body.append(box);
   }
-  box.textContent = msg;
-  box.classList.add('toast--on');
-  clearTimeout(timer);
   const current = box;
-  timer = setTimeout(() => current.classList.remove('toast--on'), ms);
+  const children: (Node | string)[] = [el('span', { class: 'toast__msg' }, msg)];
+  if (action) {
+    children.push(
+      el(
+        'button',
+        {
+          type: 'button',
+          class: 'toast__action',
+          onClick: () => {
+            current.classList.remove('toast--on');
+            action.onClick();
+          },
+        },
+        action.label,
+      ),
+    );
+  }
+  current.replaceChildren(...children);
+  cls(current, 'toast--action', Boolean(action));
+  current.classList.add('toast--on');
+  clearTimeout(timer);
+  timer = ms > 0 ? setTimeout(() => current.classList.remove('toast--on'), ms) : undefined;
 }
