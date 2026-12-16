@@ -1,0 +1,85 @@
+import { expect, test } from 'vitest';
+import type { PickingItem } from '../src/core/types';
+import { checkProject, revalidatePicking, setItemStatus, setMissing, uncheckProject } from '../src/storage/picking-state';
+import { newProject, projectState, type Project } from '../src/storage/projects';
+
+function it(key: string, qty: number, warn = false): PickingItem {
+  return { key, group: 'scr', name: key, rule: '', qty: warn ? 0 : qty, unit: 'un', qtyText: `${qty} un`, ...(warn ? { warn: true } : {}) };
+}
+
+function withItems(items: Project['picking']['items']): Project {
+  const p = newProject();
+  return { ...p, picking: { ...p.picking, items } };
+}
+
+test('setItemStatus não muta e define o estado', () => {
+  const p = newProject();
+  const q = setItemStatus(p, 'a', 'done');
+  expect(q.picking.items.a).toEqual({ status: 'done' });
+  expect(p.picking.items).toEqual({});
+});
+
+test('setMissing clampa 0..qty', () => {
+  const p = newProject();
+  expect(setMissing(p, 'a', 9, 4).picking.items.a).toEqual({ status: 'falta', missing: 4 });
+  expect(setMissing(p, 'a', -3, 4).picking.items.a).toEqual({ status: 'todo' });
+  expect(setMissing(p, 'a', 2, 4).picking.items.a).toEqual({ status: 'falta', missing: 2 });
+  const q = setMissing(setMissing(p, 'a', 2, 4), 'a', 0, 4);
+  expect(q.picking.items.a).toEqual({ status: 'todo' });
+});
+
+test('revalidatePicking: qty igual mantém done', () => {
+  const p = withItems({ a: { status: 'done' } });
+  const r = revalidatePicking(p, [it('a', 4)], [it('a', 4)]);
+  expect(r.picking.items.a).toEqual({ status: 'done' });
+});
+
+test('revalidatePicking: qty diferente → todo + changed', () => {
+  const p = withItems({ a: { status: 'done' } });
+  const r = revalidatePicking(p, [it('a', 4)], [it('a', 5)]);
+  expect(r.picking.items.a).toEqual({ status: 'todo', changed: true });
+  expect(p.picking.items.a).toEqual({ status: 'done' });
+});
+
+test('revalidatePicking: falta com missing 6 e nova qty 4 → missing 4', () => {
+  const p = withItems({ a: { status: 'falta', missing: 6 } });
+  const r = revalidatePicking(p, [it('a', 8)], [it('a', 4)]);
+  expect(r.picking.items.a).toEqual({ status: 'falta', missing: 4 });
+});
+
+test('revalidatePicking: chaves removidas caem, novas começam todo, warn ignorado', () => {
+  const p = withItems({ a: { status: 'done' }, b: { status: 'done' } });
+  const r = revalidatePicking(p, [it('a', 1), it('b', 1)], [it('a', 1), it('c', 2), it('w', 0, true)]);
+  expect(Object.keys(r.picking.items).sort()).toEqual(['a', 'c']);
+  expect(r.picking.items.c).toEqual({ status: 'todo' });
+});
+
+test('revalidatePicking não toca updatedAt', () => {
+  const p = withItems({ a: { status: 'done' } });
+  expect(revalidatePicking(p, [it('a', 1)], [it('a', 2)]).updatedAt).toBe(p.updatedAt);
+});
+
+test('checkProject só com tudo done e zero falta', () => {
+  const items = [it('a', 2), it('b', 3), it('w', 0, true)];
+  expect(() => checkProject(newProject(), 'Rui', items)).toThrow('Projeto incompleto');
+  const parcial = withItems({ a: { status: 'done' }, b: { status: 'falta', missing: 1 } });
+  expect(() => checkProject(parcial, 'Rui', items)).toThrow('Projeto incompleto');
+  const ok = withItems({ a: { status: 'done' }, b: { status: 'done' } });
+  const c = checkProject(ok, 'Rui', items);
+  expect(c.picking.checkedBy).toBe('Rui');
+  expect(c.picking.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+  expect(projectState(c, items)).toBe('pronto');
+  expect(ok.picking.checkedBy).toBeNull();
+});
+
+test('alterar item depois de conferido limpa checkedBy', () => {
+  const items = [it('a', 2)];
+  const c = checkProject(withItems({ a: { status: 'done' } }), 'Rui', items);
+  for (const q of [setItemStatus(c, 'a', 'todo'), setMissing(c, 'a', 1, 2)]) {
+    expect(q.picking.checkedBy).toBeNull();
+    expect(q.picking.checkedAt).toBeNull();
+  }
+  const r = revalidatePicking(c, items, [it('a', 3)]);
+  expect(r.picking.checkedBy).toBeNull();
+  expect(uncheckProject(c).picking.checkedBy).toBeNull();
+});

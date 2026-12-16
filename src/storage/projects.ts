@@ -1,0 +1,101 @@
+import { del, get, getMany, keys, set } from 'idb-keyval';
+import type { Mount, PickingItem, Redundancy, ScreenInput } from '../core/types';
+import { defaultController, getCatalog } from '../data/catalog';
+import { projectStore } from './db';
+
+export type ItemStatus = 'todo' | 'done' | 'falta';
+export type PickingEntry = { status: ItemStatus; missing?: number; changed?: boolean };
+
+export type Project = {
+  schema: 1;
+  id: string;
+  name: string;
+  client: string;
+  eventDate: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: 'comercial' | 'armazem' | 'draw' | 'importado';
+  brandId: string;
+  controllerId: string;
+  mount: Mount;
+  redundancy: Redundancy;
+  gapM: number;
+  screens: ScreenInput[];
+  layout: null;
+  picking: {
+    items: Record<string, PickingEntry>;
+    checkedBy: string | null;
+    checkedAt: string | null;
+  };
+  source?: { kind: 'link' | 'file' | 'calculator' | 'manual'; at: string };
+};
+
+export type ProjectState = 'por-separar' | 'em-curso' | 'pronto';
+
+export async function listProjects(): Promise<Project[]> {
+  const ids = await keys(projectStore);
+  const all = (await getMany<Project>(ids, projectStore)).filter((p): p is Project => !!p);
+  return all.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+}
+
+export function getProject(id: string): Promise<Project | undefined> {
+  return get<Project>(id, projectStore);
+}
+
+/** Grava com `updatedAt` novo e devolve o projeto gravado. */
+export async function saveProject(p: Project): Promise<Project> {
+  const saved: Project = { ...p, updatedAt: new Date().toISOString() };
+  await set(saved.id, saved, projectStore);
+  return saved;
+}
+
+export function deleteProject(id: string): Promise<void> {
+  return del(id, projectStore);
+}
+
+export function newProject(partial: Partial<Project> = {}): Project {
+  const catalog = getCatalog();
+  const now = new Date().toISOString();
+  const base: Project = {
+    schema: 1,
+    id: crypto.randomUUID(),
+    name: '',
+    client: '',
+    eventDate: '',
+    createdAt: now,
+    updatedAt: now,
+    createdBy: 'comercial',
+    brandId: catalog.brands[0]?.id ?? '',
+    controllerId: defaultController(catalog).id,
+    mount: 'chao',
+    redundancy: 'ports',
+    gapM: 0.5,
+    screens: [],
+    layout: null,
+    picking: { items: {}, checkedBy: null, checkedAt: null },
+  };
+  return { ...base, ...partial };
+}
+
+/** Itens `warn` são avisos, não linhas de picking: ficam fora de totais e estado. */
+export function pickingRows(items: PickingItem[]): PickingItem[] {
+  return items.filter((i) => !i.warn);
+}
+
+function statusOf(p: Project, key: string): ItemStatus {
+  return p.picking.items[key]?.status ?? 'todo';
+}
+
+export function projectProgress(p: Project, items: PickingItem[]): { done: number; total: number; faltas: number } {
+  const r = pickingRows(items);
+  return {
+    done: r.filter((i) => statusOf(p, i.key) === 'done').length,
+    total: r.length,
+    faltas: r.filter((i) => statusOf(p, i.key) === 'falta').length,
+  };
+}
+
+export function projectState(p: Project, items: PickingItem[]): ProjectState {
+  if (p.picking.checkedBy) return 'pronto';
+  return pickingRows(items).some((i) => statusOf(p, i.key) !== 'todo') ? 'em-curso' : 'por-separar';
+}
