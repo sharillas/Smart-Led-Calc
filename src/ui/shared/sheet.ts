@@ -26,6 +26,20 @@ const FOCUSABLE = 'button, [href], input, select, textarea, [tabindex]:not([tabi
 // Um pouco mais do que --m150 (saída): remove o nó depois da transição.
 const EXIT_MS = 180;
 let seq = 0;
+/** Folhas abertas, da mais antiga para a do topo. */
+const stack: HTMLElement[] = [];
+
+/**
+ * Com folhas abertas: scroll do body preso e a app por trás `inert` (nem foco nem cliques).
+ * Ignora folhas que já saíram do DOM sem `close()` (ex.: testes que limpam o body).
+ */
+function syncPage(): void {
+  for (let i = stack.length - 1; i >= 0; i--) if (!stack[i]?.isConnected) stack.splice(i, 1);
+  const open = stack.length > 0;
+  document.body.classList.toggle('sheet-open', open);
+  const app = document.getElementById('app');
+  if (app) app.toggleAttribute('inert', open);
+}
 
 function focusables(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
@@ -81,7 +95,10 @@ export function openSheet(opts: SheetOptions): Sheet {
   scrim.addEventListener('click', (e) => {
     if (e.target === scrim) dismiss();
   });
-  scrim.addEventListener('keydown', (e) => {
+  // No `document` (não só na folha): Esc e Tab funcionam mesmo com o foco no <body>.
+  // Só a folha do topo responde quando há folhas empilhadas.
+  const onKey = (e: KeyboardEvent): void => {
+    if (!scrim.isConnected || stack[stack.length - 1] !== scrim) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -101,10 +118,12 @@ export function openSheet(opts: SheetOptions): Sheet {
       e.preventDefault();
       first.focus();
     }
-  });
+  };
 
   document.body.append(scrim);
-  document.body.classList.add('sheet-open');
+  stack.push(scrim);
+  document.addEventListener('keydown', onKey);
+  syncPage();
   // Frame seguinte: entra com translateY(16px)→0 + opacity (transições em sheet.css).
   requestAnimationFrame(() => scrim.classList.add('sheet-scrim--on'));
 
@@ -118,7 +137,11 @@ export function openSheet(opts: SheetOptions): Sheet {
     scrim.classList.remove('sheet-scrim--on');
     scrim.classList.add('sheet-scrim--out');
     scrim.setAttribute('aria-hidden', 'true');
-    if (!document.querySelector('.sheet-scrim:not(.sheet-scrim--out)')) document.body.classList.remove('sheet-open');
+    document.removeEventListener('keydown', onKey);
+    const i = stack.indexOf(scrim);
+    if (i >= 0) stack.splice(i, 1);
+    // Primeiro tira o `inert` à página, depois devolve o foco a quem abriu.
+    syncPage();
     if (opener?.isConnected) opener.focus();
     setTimeout(() => scrim.remove(), EXIT_MS);
   }

@@ -62,8 +62,12 @@ function currentRoute(): (typeof ROUTES)[number] {
   return ROUTES.find((r) => h === r.hash || h.startsWith(r.hash + '/')) ?? ROUTES[0];
 }
 
+let creating = false;
 /** Entrada provisória do Setup: abre o formulário de projeto e grava (a lista de projetos substitui isto). */
 async function newProjectFromSetup(): Promise<void> {
+  // Duplo toque: a folha só abre depois dos imports; sem isto abriam-se duas.
+  if (creating) return;
+  creating = true;
   try {
     const [{ openProjectForm }, { saveProject }] = await Promise.all([import('./ui/setup/form'), import('./storage/projects')]);
     const p = await openProjectForm();
@@ -73,6 +77,8 @@ async function newProjectFromSetup(): Promise<void> {
     window.location.hash = '#setup/' + saved.id;
   } catch {
     toast('Não foi possível guardar o projeto');
+  } finally {
+    creating = false;
   }
 }
 

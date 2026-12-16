@@ -138,7 +138,11 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
     }
   }
 
+  // Duplo toque: a folha só abre depois dos imports e do IndexedDB; sem isto abriam-se duas.
+  let saving = false;
   async function onSave(): Promise<void> {
+    if (saving) return;
+    saving = true;
     try {
       // Import dinâmico: IndexedDB e a folha só carregam quando são precisos.
       const [{ listProjects, saveProject }, { openSaveFromCalculator }] = await Promise.all([
@@ -152,6 +156,8 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
       window.location.hash = '#setup/' + saved.id;
     } catch {
       toast('Não foi possível guardar o projeto');
+    } finally {
+      saving = false;
     }
   }
 

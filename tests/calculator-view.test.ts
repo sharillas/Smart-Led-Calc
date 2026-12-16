@@ -1,5 +1,7 @@
-import { expect, test } from 'vitest';
+import 'fake-indexeddb/auto';
+import { expect, test, vi } from 'vitest';
 import { getCatalog } from '../src/data/catalog';
+import { listProjects } from '../src/storage/projects';
 import { createCalcStore } from '../src/ui/calculator/store';
 import { mountCalculator } from '../src/ui/calculator/view';
 
@@ -57,4 +59,24 @@ test('441 tiles (24,5×4,5 reto): "faltam 1 tile" no singular', () => {
   expect(root.querySelector('#calc-tiles')!.textContent).toBe('441');
   expect(root.querySelector('#calc-stock')!.textContent).toBe('faltam 1 tile');
   expect(root.querySelector('#calc-plug')!.classList.contains('box--err')).toBe(true);
+});
+test('duplo toque em "Guardar projeto": uma só folha e um só projeto gravado', async () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  mountCalculator(root, { catalog });
+  const btn = root.querySelector('#btn-save') as HTMLButtonElement;
+  btn.click();
+  btn.click();
+  await vi.waitFor(() => expect(document.querySelectorAll('[role="dialog"]').length).toBeGreaterThan(0), { timeout: 3000 });
+  await new Promise((r) => setTimeout(r, 100));
+  btn.click(); // ainda com a folha aberta
+  await new Promise((r) => setTimeout(r, 100));
+  expect(document.querySelectorAll('[role="dialog"]').length).toBe(1);
+  const name = document.getElementById('ss-name') as HTMLInputElement;
+  name.value = 'Duplo';
+  name.dispatchEvent(new Event('input', { bubbles: true }));
+  (document.getElementById('ss-save') as HTMLButtonElement).click();
+  await vi.waitFor(() => expect(window.location.hash).toMatch(/^#setup\//), { timeout: 3000 });
+  expect((await listProjects()).filter((p) => p.name === 'Duplo').length).toBe(1);
+  document.body.replaceChildren();
 });

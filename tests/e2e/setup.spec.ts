@@ -100,6 +100,21 @@ test('formulário de projeto 390×844 e guardar a partir da Calculator', async (
 test('formulário de projeto 1280×800 (diálogo centrado)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/#setup');
+  // Duplo clique abre uma só folha; a app por trás fica inert.
+  await page.locator('#setup-new').dblclick();
+  await expect(dialog(page)).toHaveCount(1);
+  await page.waitForTimeout(300);
+  await expect(dialog(page)).toHaveCount(1);
+  await expect(page.locator('#app')).toHaveAttribute('inert', '');
+  // Clique no título (não focável) e Esc: fecha na mesma; Tab não sai para a nav.
+  await page.locator('.sheet__title').click();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+  await page.locator('.sheet__title').click();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
+  await expect(page.locator('#setup-new')).toBeFocused();
   await fillForm(page);
   await settle(page);
   const box = (await dialog(page).boundingBox())!;

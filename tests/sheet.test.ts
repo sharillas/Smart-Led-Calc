@@ -71,6 +71,41 @@ test('Esc fecha, chama onClose e devolve o foco a quem abriu', async () => {
   expect(document.body.classList.contains('sheet-open')).toBe(false);
 });
 
+test('Esc com o foco no <body> (clique em zona não focável) fecha na mesma', () => {
+  const { onClose } = setup();
+  (document.activeElement as HTMLElement).blur();
+  expect(document.activeElement).toBe(document.body);
+  key(document.body, 'Escape');
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('Tab com o foco no <body> volta para dentro da folha', () => {
+  const { dialog } = setup();
+  (document.activeElement as HTMLElement).blur();
+  key(document.body, 'Tab');
+  expect(dialog.contains(document.activeElement)).toBe(true);
+});
+
+test('#app fica inert enquanto a folha está aberta e volta ao normal ao fechar', () => {
+  const app = el('div', { id: 'app' }, el('button', { type: 'button', id: 'behind' }, 'Atrás'));
+  document.body.append(app);
+  const { a } = setup();
+  expect(app.hasAttribute('inert')).toBe(true);
+  key(a, 'Escape');
+  expect(app.hasAttribute('inert')).toBe(false);
+});
+
+test('folhas empilhadas: Esc fecha só a do topo', () => {
+  const first = setup();
+  const onClose2 = vi.fn();
+  openSheet({ title: 'Topo', body: el('input', { id: 'c' }), actions: [], onClose: onClose2 });
+  key(document.getElementById('c')!, 'Escape');
+  expect(onClose2).toHaveBeenCalledTimes(1);
+  expect(first.onClose).not.toHaveBeenCalled();
+  key(first.a, 'Escape');
+  expect(first.onClose).toHaveBeenCalledTimes(1);
+});
+
 test('close() programático não chama onClose; ações chamam onClick', async () => {
   const { sheet, onSave, onClose } = setup();
   (document.getElementById('sv') as HTMLButtonElement).click();
