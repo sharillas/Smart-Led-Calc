@@ -4,7 +4,7 @@ import { getCatalog } from '../src/data/catalog';
 
 const rules = getCatalog().rules;
 
-test.each([[5, 3, '169'], [5.64, 3, '169'], [5.67, 3, 'custom'], [4, 3, '43'], [4.35, 3, 'custom'], [3.6, 3, '43'], [3.59, 3, 'custom']])(
+test.each([[5, 3, '169'], [4.98, 3, '169'], [5.64, 3, '169'], [5.67, 3, 'custom'], [4, 3, '43'], [4.35, 3, 'custom'], [3.6, 3, '43'], [3.59, 3, 'custom']])(
   '%p×%p → %p',
   (w, h, mode) => expect(ratioInfo(w, h, rules).mode).toBe(mode),
 );
