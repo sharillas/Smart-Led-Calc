@@ -1,7 +1,7 @@
 import { computeScreen } from '../../core/compute';
 import type { Catalog } from '../../core/types';
 import { cls, el, svg } from '../shared/dom';
-import { fmt, fmtInt, plural } from '../shared/format';
+import { fmt, fmtInt } from '../shared/format';
 import { toast } from '../shared/toast';
 import { createCalcStore, type CalcState, type CalcStore } from './store';
 
@@ -103,6 +103,7 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
   const sCtrl = stat('ctrl');
   sKg.l.textContent = 'peso';
   sKw.l.textContent = 'potência';
+  sA.l.textContent = 'por fase';
 
   // ---- Energia + stock
   const plugMain = el('div', { id: 'calc-plug-main', class: 'box__main' });
@@ -177,11 +178,9 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
     sw.value.textContent = fmt(s.wM, 1);
     sh.value.textContent = fmt(s.hM, 1);
 
-    const mono = r.plug.kind === 'mono';
     sKg.v.textContent = `${fmtInt(r.weightKg)} kg`;
     sKw.v.textContent = `${fmt(r.electrical.watts / 1000, 1)} kW`;
-    sA.v.textContent = `${fmt(mono ? r.electrical.totalA : r.electrical.maxPhaseA, 1)} A`;
-    sA.l.textContent = mono ? 'total' : 'por fase';
+    sA.v.textContent = `${fmt(r.electrical.maxPhaseA, 1)} A`;
     sCtrl.v.textContent = `${r.controller.units}×`;
     sCtrl.l.textContent = r.controller.ctrl.name.replace(/^NovaStar /, '');
 
@@ -189,7 +188,7 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
     plugSub.textContent = r.plug.sub;
     cls(plugBox, 'box--ok', r.stock.ok);
     cls(plugBox, 'box--err', !r.stock.ok);
-    stockTxt.textContent = r.stock.ok ? `stock ${brand.stock} ✓` : `faltam ${plural(r.stock.missing, 'tile', 'tiles')}`;
+    stockTxt.textContent = r.stock.ok ? `stock ${brand.stock} ✓` : `faltam ${fmtInt(r.stock.missing)} ${r.stock.missing === 1 ? 'tile' : 'tiles'}`;
   }
 
   update(store.get());

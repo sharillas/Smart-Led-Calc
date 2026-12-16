@@ -28,6 +28,7 @@ test('custom e falta de stock', () => {
   store.set({ wM: 22, hM: 5, brandId: 'reto' }); expect(root.querySelector('#calc-stock')!.textContent).toBe('stock 440 ✓');
   store.set({ hM: 5.5 }); expect(root.querySelector('#calc-stock')!.textContent).toBe('faltam 44 tiles');
   store.set({ wM: 0.5, hM: 0.5, brandId: 'uni' }); expect(root.querySelector('#calc-plug-main')!.textContent).toBe('1× ficha 16 A monofásica');
+  store.set({ wM: 30, hM: 15, brandId: 'uni' }); expect(root.querySelector('#calc-stock')!.textContent).toBe('faltam 1 720 tiles');
 });
 test('botões', () => {
   const root = document.createElement('div'); mountCalculator(root, { catalog });

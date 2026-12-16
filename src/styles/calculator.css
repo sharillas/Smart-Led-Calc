@@ -1,7 +1,7 @@
 /* Calculator — segue o artboard "Calculator" (390×844). */
 
 .calc {
-  --stage-h: 180px;
+  --stage-h: 174px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -306,7 +306,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--panel);
@@ -344,10 +344,8 @@
 .box__sub {
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.35;
   opacity: 0.85;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .box__stock {
