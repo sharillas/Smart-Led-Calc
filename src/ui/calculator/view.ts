@@ -128,7 +128,19 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
     else if (res === 'failed') toast('Não foi possível partilhar');
   }
 
-  // ---- Ações (Tasks 9/10 ligam partilhar e PDF)
+  async function onPdf(): Promise<void> {
+    const s = store.get();
+    try {
+      // Import dinâmico: o jsPDF fica num chunk à parte e só é carregado ao carregar no botão.
+      const { savePlanPdf } = await import('../../pdf/plan');
+      await savePlanPdf(computeScreen(s.wM, s.hM, s.brandId, catalog), '(sem nome)');
+      toast('PDF gerado');
+    } catch {
+      toast('Não foi possível gerar o PDF');
+    }
+  }
+
+  // ---- Ações
   const actions = el(
     'div',
     { class: 'actions' },
@@ -136,7 +148,7 @@ export function mountCalculator(root: HTMLElement, deps: { catalog: Catalog; sto
     el('button', { type: 'button', id: 'btn-save', class: 'btn', disabled: true, title: SAVE_TITLE }, 'Guardar projeto'),
     el(
       'button',
-      { type: 'button', id: 'btn-pdf', class: 'btn btn--pdf', 'aria-label': 'PDF do plano', onClick: () => toast('Em breve') },
+      { type: 'button', id: 'btn-pdf', class: 'btn btn--pdf', 'aria-label': 'PDF do plano', onClick: () => void onPdf() },
       icon('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6', 18),
       'PDF',
     ),

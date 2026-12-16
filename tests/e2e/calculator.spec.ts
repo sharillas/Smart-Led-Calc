@@ -78,3 +78,13 @@ test('reduced motion: número final aparece logo', async ({ page }) => {
   const op = await page.locator('#calc-stage .tile').last().evaluate((n) => getComputedStyle(n).opacity);
   expect(op).toBe('1');
 });
+
+test('PDF do plano: descarrega Smart-Led-Calc_Plano_*.pdf', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/#calculator');
+  await expect(page.locator('#calc-tiles')).toHaveText('60');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#btn-pdf').click()]);
+  expect(download.suggestedFilename()).toMatch(/^Smart-Led-Calc_Plano_/);
+  await download.saveAs('tmp/screens/plano.pdf');
+  await expect(page.getByText('PDF gerado')).toBeVisible();
+});
