@@ -31,6 +31,19 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
         run: '[ "${GITHUB_REF_NAME}" = "v${VERSION}" ] || { echo "tag $GITHUB_REF_NAME != v$VERSION"; exit 1; }'
 
+      # package.json é a fonte; tauri.conf.json e Cargo.toml têm de estar sincronizados (npm run sync-version).
+      - name: guard version sync
+        shell: bash
+        run: |
+          PKG=$(node -p "require('./package.json').version")
+          CONF=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          CARGO=$(grep -m1 -E '^version = "' src-tauri/Cargo.toml | sed -E 's/^version = "([^"]+)".*/\1/')
+          echo "package.json=$PKG tauri.conf.json=$CONF Cargo.toml=$CARGO"
+          if [ "$PKG" != "$CONF" ] || [ "$PKG" != "$CARGO" ]; then
+            echo "versões dessincronizadas: correr npm run sync-version"
+            exit 1
+          fi
+
       - name: setup node
         uses: actions/setup-node@v4
         with:
@@ -90,7 +103,6 @@ jobs:
           releaseBody: 'Ver os assets para descarregar e instalar esta versao. Windows: o instalador .exe (NSIS) suporta atualizacao automatica a partir da app.'
           releaseDraft: false
           prerelease: ${{ contains(needs.check.outputs.version, '-') }}
-          includeUpdaterJson: true
           args: ${{ matrix.args }}
           uploadWorkflowArtifacts: true
 

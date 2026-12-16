@@ -20,11 +20,16 @@ try {
 if (-not (Select-String -Path dist/index.html -Pattern 'Content-Security-Policy' -Quiet)) { throw 'dist/index.html sem meta CSP' }
 if (-not (Select-String -Path dist/manifest.webmanifest -Pattern '"/beta/"' -Quiet)) { throw 'manifest sem /beta/' }
 
-ssh $remote "mkdir -p $target && rm -rf $target/*"
-if ($LASTEXITCODE -ne 0) { throw 'limpeza remota falhou' }
+# Envio atomico: sobe para $target.new e so depois troca as pastas (o site nunca fica vazio).
+$staging = "$target.new"
+$old = "$target.old"
+ssh $remote "rm -rf $staging && mkdir -p $staging"
+if ($LASTEXITCODE -ne 0) { throw 'preparacao remota falhou' }
 $items = (Get-ChildItem dist).FullName
-scp -r $items "${remote}:$target/"
+scp -r $items "${remote}:$staging/"
 if ($LASTEXITCODE -ne 0) { throw 'scp falhou' }
-ssh $remote "chown -R root:root $target && chmod -R a+rX $target && find $target -type f | wc -l"
-if ($LASTEXITCODE -ne 0) { throw 'permissoes remotas falharam' }
+ssh $remote "test -f $staging/index.html && chmod -R a+rX $staging"
+if ($LASTEXITCODE -ne 0) { throw 'envio incompleto (sem index.html)' }
+ssh $remote "rm -rf $old; mv $target $old 2>/dev/null; mv $staging $target && chown -R root:root $target && find $target -type f | wc -l"
+if ($LASTEXITCODE -ne 0) { throw 'troca remota falhou' }
 Write-Host "beta publicada em https://led.smartvideo.tech/beta/"
