@@ -6,17 +6,35 @@ on:
       - 'v*'
   workflow_dispatch:
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   # Gate: os testes e o build têm de passar antes de gerar qualquer instalador.
   check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: read version
+        id: v
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: guard tag matches version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: '[ "${GITHUB_REF_NAME}" = "v${VERSION}" ] || { echo "tag $GITHUB_REF_NAME != v$VERSION"; exit 1; }'
 
       - name: setup node
         uses: actions/setup-node@v4
         with:
-          node-version: 'lts/*'
+          node-version: '24'
           cache: npm
 
       - name: install frontend dependencies
@@ -49,7 +67,7 @@ jobs:
       - name: setup node
         uses: actions/setup-node@v4
         with:
-          node-version: 'lts/*'
+          node-version: '24'
 
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -71,7 +89,7 @@ jobs:
           releaseName: 'Smart Led Calc v__VERSION__'
           releaseBody: 'Ver os assets para descarregar e instalar esta versao. Windows: o instalador .exe (NSIS) suporta atualizacao automatica a partir da app.'
           releaseDraft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ contains(needs.check.outputs.version, '-') }}
           includeUpdaterJson: true
           args: ${{ matrix.args }}
           uploadWorkflowArtifacts: true
@@ -88,7 +106,7 @@ jobs:
       - name: setup node
         uses: actions/setup-node@v4
         with:
-          node-version: 'lts/*'
+          node-version: '24'
 
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@stable
