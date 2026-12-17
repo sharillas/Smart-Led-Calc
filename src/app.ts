@@ -17,6 +17,7 @@ import { mountPlaceholder } from './ui/placeholder';
 import { mountSetupList } from './ui/setup/list';
 import { mountSetupProject } from './ui/setup/project';
 import { mountSetupSplit, type SetupSplit } from './ui/setup/split';
+import { watchBreakpoint } from './ui/shared/breakpoint';
 import { cls, el, svg } from './ui/shared/dom';
 import { requestPersistence } from './ui/shared/platform';
 import { closeAllSheets } from './ui/shared/sheet';
@@ -100,7 +101,13 @@ if (root) {
       else tab.removeAttribute('aria-current');
     });
     view.dataset.route = route.hash.slice(1);
-    const setupId = h.startsWith('#setup/') ? decodeURIComponent(h.slice('#setup/'.length)) : null;
+    let setupId: string | null = null;
+    try {
+      setupId = h.startsWith('#setup/') ? decodeURIComponent(h.slice('#setup/'.length)) : null;
+    } catch {
+      // `#setup/%E0` escrito à mão: mostra a lista em vez de uma página vazia.
+      setupId = null;
+    }
     const wide = wideMq?.matches ?? false;
     // Largo: `#setup` e `#setup/<id>` partilham o painel dividido; mudar de projeto não remonta a lista.
     if (route.hash === '#setup' && wide && split && mounted === split) {
@@ -120,9 +127,11 @@ if (root) {
     } else mountPlaceholder(view, 'Draw');
   };
   // Atravessar os 900 px no Setup troca entre página única e painel dividido.
-  wideMq?.addEventListener('change', () => {
-    if (currentRoute().hash === '#setup') render();
-  });
+  // Com uma folha aberta (Editar, Conferir…) a troca espera que ela feche: a edição nunca se perde.
+  if (wideMq)
+    watchBreakpoint(wideMq, () => {
+      if (currentRoute().hash === '#setup') render();
+    });
 
   const chip = el('div', { class: 'chip' }, 'P2.6 · 500 × 500 mm');
   // "Atualizações" só existe na app Tauri; na web o SW trata das versões novas.

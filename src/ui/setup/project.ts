@@ -115,6 +115,7 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
   const drawn = new Map<Tab, number>();
   let saving: Promise<void> = Promise.resolve();
   let busy = false;
+  let sharing = false;
 
   const page = el('section', { class: 'pl', 'aria-labelledby': 'pl-title' });
   root.replaceChildren(page);
@@ -544,9 +545,15 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
   }
 
   async function onShare(): Promise<void> {
-    if (busy) return;
-    const { openShareSheet } = await import('./share-sheet');
-    if (alive) openShareSheet(p, deps.shareSheet ?? {});
+    // Duplo toque durante o import dinâmico abria duas folhas; depois de aberta, a página fica `inert`.
+    if (busy || sharing) return;
+    sharing = true;
+    try {
+      const { openShareSheet } = await import('./share-sheet');
+      if (alive) openShareSheet(p, deps.shareSheet ?? {});
+    } finally {
+      sharing = false;
+    }
   }
 
   async function onEdit(): Promise<void> {
@@ -556,7 +563,13 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       const { openProjectForm } = await import('./form');
       // O formulário devolve o projeto normalizado e com o picking já revalidado (revalidatePicking).
       const out = await openProjectForm(p);
-      if (!out || !alive) return;
+      if (!out) return;
+      if (!alive) {
+        // A página foi desmontada com o formulário aberto: a edição grava-se na mesma (nunca se perde).
+        await saving;
+        await saveProject(out);
+        return;
+      }
       const loaded = loadItems(out, catalog);
       if (!loaded) throw new Error('Projeto inválido');
       p = out;

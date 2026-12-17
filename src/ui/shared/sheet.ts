@@ -47,6 +47,44 @@ function syncPage(): void {
   document.body.classList.toggle('sheet-open', open);
   const app = document.getElementById('app');
   if (app) app.toggleAttribute('inert', open);
+  if (!open && idle.length) scheduleIdle();
+}
+
+/** À espera de "nenhuma folha aberta" (ver `whenSheetsClosed`). */
+let idle: (() => void)[] = [];
+let idleTimer = 0;
+
+/**
+ * Corre depois de a última folha fechar, numa tarefa seguinte: quem abriu a folha (ex.: `await
+ * openProjectForm`) termina primeiro o que tem a fazer com o resultado (gravar) antes de `cb` correr.
+ */
+function scheduleIdle(): void {
+  if (idleTimer) return;
+  idleTimer = window.setTimeout(() => {
+    idleTimer = 0;
+    if (hasOpenSheets()) return;
+    const run = idle;
+    idle = [];
+    for (const cb of run) cb();
+  }, 0);
+}
+
+/** Há alguma folha aberta (ignora folhas que já saíram do DOM). */
+export function hasOpenSheets(): boolean {
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const s = stack[i];
+    if (s && !s.isConnected) {
+      stack.splice(i, 1);
+      dismissers.delete(s);
+    }
+  }
+  return stack.length > 0;
+}
+
+/** Chama `cb` uma vez, quando não houver folhas abertas (logo na tarefa seguinte se já não houver). */
+export function whenSheetsClosed(cb: () => void): void {
+  idle.push(cb);
+  if (!hasOpenSheets()) scheduleIdle();
 }
 
 function focusables(root: HTMLElement): HTMLElement[] {

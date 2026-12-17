@@ -3,7 +3,9 @@ import { clear } from 'idb-keyval';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { getCatalog } from '../src/data/catalog';
 import { projectStore } from '../src/storage/db';
-import { newProject, saveProject } from '../src/storage/projects';
+import { getProject, newProject, saveProject } from '../src/storage/projects';
+import { encodeShareLink } from '../src/storage/share';
+import { importLinkText } from '../src/ui/setup/import-sheet';
 import { mountSetupList } from '../src/ui/setup/list';
 import { mountSetupSplit, type SetupSplit } from '../src/ui/setup/split';
 import { isIosBrowser, requestPersistence } from '../src/ui/shared/platform';
@@ -122,4 +124,29 @@ test('painel dividido: sem projeto mostra "Escolhe um projeto"; selecionar mant�
   await split.select(null);
   expect($('.setup-pick__title').textContent).toBe('Escolhe um projeto');
   expect($$('.pcard[aria-current="page"]')).toHaveLength(0);
+});
+
+test('painel dividido: importar o projeto aberto à direita recarrega-o e o ✓ seguinte grava por cima do importado', async () => {
+  const x = await saveProject(newProject({ name: 'Xis', screens: [{ wM: 5, hM: 3 }] }));
+  window.location.hash = '#setup/' + x.id;
+  split = mountSetupSplit(root, x.id, { catalog });
+  await split.ready;
+  await until(() => $('.setup-split__main .pl-title')?.textContent === 'Xis');
+  expect($('.setup-split__main .pl-meta').textContent).toContain('1 ecrã');
+
+  // Versão nova do mesmo projeto (mesmo id) com mais um ecrã, recebida por link.
+  const { url } = await encodeShareLink({ ...x, screens: [{ wM: 5, hM: 3 }, { wM: 3, hM: 2 }] }, 'https://led.smartvideo.tech/');
+  expect(await importLinkText(url)).toBe(true);
+  await until(() => $('.setup-split__main .pl-meta')?.textContent?.includes('2 ecrãs') ?? false);
+
+  $<HTMLButtonElement>('.item[data-key="scr:tiles"] [data-act="done"]').click();
+  let saved = await getProject(x.id);
+  const t0 = Date.now();
+  while (saved?.picking.items['scr:tiles']?.status !== 'done' && Date.now() - t0 < 3000) {
+    await new Promise((r) => setTimeout(r, 10));
+    saved = await getProject(x.id);
+  }
+  expect(saved!.picking.items['scr:tiles']?.status).toBe('done');
+  expect(saved!.screens).toEqual([{ wM: 5, hM: 3 }, { wM: 3, hM: 2 }]);
+  window.location.hash = '';
 });

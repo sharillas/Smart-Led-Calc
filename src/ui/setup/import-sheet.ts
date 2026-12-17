@@ -1,6 +1,7 @@
 import type { Project } from '../../storage/projects';
 import { decodeShareLink, fromLedcalc, upsertImported } from '../../storage/share';
 import { el } from '../shared/dom';
+import { emitProjectImported } from '../shared/events';
 import { canScanQr, scanQr } from '../shared/qr';
 import { openSheet } from '../shared/sheet';
 import { toast } from '../shared/toast';
@@ -11,6 +12,8 @@ const UNSUPPORTED = 'Versão de projeto não suportada';
 async function finish(incoming: Project): Promise<void> {
   // `upsertImported` valida e revalida o picking antes de gravar (uma só escrita).
   const { project, action } = await upsertImported(incoming);
+  // Se o projeto já está aberto (painel largo, mesmo `#setup/<id>`), o painel recarrega-o do IndexedDB.
+  emitProjectImported(project.id);
   toast(action === 'created' ? 'Projeto importado' : 'Projeto atualizado');
   window.location.hash = '#setup/' + project.id;
 }
