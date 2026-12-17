@@ -69,3 +69,15 @@ export function circuitPaths(s: Pick<ScreenResult, 'tw' | 'th' | 'circuitSizes' 
     return out;
   });
 }
+
+/** Ecrã do Draw com células vazias na caixa envolvente (um ecrã do Draw cheio desenha-se como um retângulo). */
+export function isMasked(s: Pick<ScreenResult, 'cells'>): boolean {
+  return !!s.cells && s.cells.some((c) => !c);
+}
+
+/** Tiles reais do ecrã (posições relativas à caixa, `row * tw + col`): sem máscara, a caixa toda. */
+export function screenTiles(s: Pick<ScreenResult, 'tw' | 'th' | 'cells'>): TilePos[] {
+  const out: TilePos[] = [];
+  for (let row = 0; row < s.th; row++) for (let col = 0; col < s.tw; col++) if (!s.cells || s.cells[row * s.tw + col]) out.push({ row, col });
+  return out;
+}

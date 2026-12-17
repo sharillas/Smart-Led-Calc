@@ -170,3 +170,53 @@ test('muitos ecrãs: tiles ≥ 4 px e o desenho fica mais largo do que o painel 
     }
   }
 });
+
+// ---- Projeto do Draw: forma em L (60 tiles numa caixa 12 × 9) + pilar 2 × 8 (16 tiles)
+const rectCells = (r0: number, r1: number, c0: number, c1: number) => { const out: number[] = []; for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) out.push(r * 24 + c); return out; };
+const LSHAPE = [...rectCells(2, 5, 2, 14), ...rectCells(5, 11, 2, 6)];
+const PILLAR = rectCells(3, 11, 18, 20);
+const lproj = compute({ ...base, redundancy: 'none', screens: [], layout: { cols: 24, rows: 12, cells: [...LSHAPE, ...PILLAR], maxPort: 16, pack: 'h' } }, catalog);
+
+test('signal do projeto L: 60 tiles no E1 (não 108), circuitos 0..3, 4 inícios e o 1.º na base da coluna 0', () => {
+  renderPlan2d(host, lproj, 'signal');
+  const tiles = [...host.querySelectorAll('rect.tile')];
+  expect(tiles).toHaveLength(76);
+  const e1 = tiles.filter((t) => Number(t.getAttribute('data-circuit')) <= 3);
+  expect(e1).toHaveLength(60);
+  expect(new Set(e1.map((t) => t.getAttribute('data-circuit')))).toEqual(new Set(['0', '1', '2', '3']));
+  const starts = [...host.querySelectorAll('.mk--start')];
+  expect(starts).toHaveLength(5);
+  // Início do circuito 0: no tile mais à esquerda e mais em baixo do E1.
+  const num = (e: Element, a: string) => Number(e.getAttribute(a));
+  const minX = Math.min(...e1.map((t) => num(t, 'x')));
+  const maxY = Math.max(...e1.map((t) => num(t, 'y')));
+  const s = num(e1[0]!, 'width');
+  const c0 = starts[0]!;
+  expect(num(c0, 'cx')).toBeGreaterThan(minX);
+  expect(num(c0, 'cx')).toBeLessThan(minX + s);
+  expect(num(c0, 'cy')).toBeGreaterThan(maxY);
+  expect(num(c0, 'cy')).toBeLessThan(maxY + s);
+  onlyZoomStyle();
+});
+
+test('plano do projeto L: 60 tiles reais + caixa a tracejado; o pilar (cheio) continua um retângulo', () => {
+  renderPlan2d(host, lproj, 'plan');
+  expect(host.querySelectorAll('rect.tile[data-screen="0"]')).toHaveLength(60);
+  const bbox = [...host.querySelectorAll('rect.bbox')];
+  expect(bbox).toHaveLength(1);
+  expect(bbox[0]!.getAttribute('stroke-dasharray')).toBeTruthy();
+  expect(bbox[0]!.getAttribute('fill')).toBe('none');
+  expect(host.querySelectorAll('rect.scr')).toHaveLength(1);
+  expect([...host.querySelectorAll('.lbl-scr')].map((t) => t.textContent)).toEqual(['E1', 'E2']);
+  expect(host.querySelector('.plan2d__note')?.textContent).toContain('76 tiles');
+  onlyZoomStyle();
+});
+
+test('power do projeto L: fases 0,0,1,1 no E1 e 2 no E2, só nos tiles reais', () => {
+  renderPlan2d(host, lproj, 'power');
+  const tiles = [...host.querySelectorAll('rect.tile')];
+  expect(tiles).toHaveLength(76);
+  const phaseOf = new Map<string, string>();
+  for (const t of tiles) phaseOf.set(t.getAttribute('data-circuit')!, t.getAttribute('data-phase')!);
+  expect([0, 1, 2, 3, 4].map((c) => phaseOf.get(String(c)))).toEqual(['0', '0', '1', '1', '2']);
+});

@@ -1,5 +1,12 @@
 import { fmt, fmtInt } from './format';
+import { isMasked } from './plan-geometry';
 import type { Catalog, PickingGroup, PickingItem, ProjectResult } from './types';
+
+/** Regra dos tiles: "12×9 + 2×8 (colunas × filas por ecrã)" (v1.6.0); com forma livre do Draw, os tiles reais. */
+function tilesRule(r: ProjectResult): string {
+  if (r.screens.some(isMasked)) return r.screens.map((s) => String(s.tt)).join(' + ') + ' tiles (forma livre)';
+  return r.screens.map((s) => `${s.tw}×${s.th}`).join(' + ') + ' (colunas × filas por ecrã)';
+}
 
 function item(key: string, group: PickingGroup, name: string, rule: string, qty: number, unit: 'un' | 'cx'): PickingItem {
   return { key, group, name, rule, qty, unit, qtyText: `${fmtInt(qty)} ${unit}` };
@@ -20,7 +27,7 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
   const perSocapex = `1 por cada ${rules.circuitsPerSocapex} PowerCon CE`;
 
   const items: PickingItem[] = [
-    item('scr:tiles', 'scr', 'Tiles 500×500mm', r.screens.map((s) => `${s.tw}×${s.th}`).join(' + ') + ' (colunas × filas por ecrã)', r.tt, 'un'),
+    item('scr:tiles', 'scr', 'Tiles 500×500mm', tilesRule(r), r.tt, 'un'),
     item('scr:caixas', 'scr', 'Caixas de tiles', `1 caixa = ${brand.perBox} tiles · ${brand.name}`, t.caixas, 'cx'),
     item('est:frames', 'est', 'Frames de chão 50cm', '1 por coluna de tiles', t.frames, 'un'),
   ];

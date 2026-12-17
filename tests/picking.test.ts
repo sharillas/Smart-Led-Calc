@@ -177,3 +177,12 @@ test("ctrl:unidades sem redundância mantém unitsNeeded", () => {
   const r = small('none');
   expect(byKey(pickingItems(r, catalog), 'ctrl:unidades')!.qty).toBe(1);
 });
+
+test('projeto do Draw: a regra dos tiles conta os tiles reais por ecrã (forma livre)', () => {
+  const rectCells = (r0: number, r1: number, c0: number, c1: number) => { const out: number[] = []; for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) out.push(r * 24 + c); return out; };
+  const cells = [...rectCells(2, 5, 2, 14), ...rectCells(5, 11, 2, 6), ...rectCells(3, 11, 18, 20)];
+  const r = compute({ brandId: 'reto', controllerId: 'mctrl4k', redundancy: 'none', mount: 'chao', gapM: 0.5, screens: [], layout: { cols: 24, rows: 12, cells, maxPort: 16, pack: 'h' } }, catalog);
+  const tiles = byKey(pickingItems(r, catalog), 'scr:tiles')!;
+  expect(tiles.rule).toBe('60 + 16 tiles (forma livre)');
+  expect(tiles.qty).toBe(76);
+});

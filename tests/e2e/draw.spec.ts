@@ -333,3 +333,57 @@ test('Enviar para o Setup → Abrir no Draw → apagar 4 tiles → Atualizar no 
   await expect(page.locator('.dw-cell.is-on')).toHaveCount(72);
   await expect(page.locator('.sheet__title')).toHaveCount(0);
 });
+
+test('projeto do Draw no Setup: Plano/Sinal/Power e PDF com a forma real (Review Focus 4)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await seed(page, 'sinal');
+  await page.locator('#dw-name').fill('Palco em L');
+  await page.locator('#dw-send').click();
+  await page.locator('#sd-go').click();
+  await expect(page).toHaveURL(/#setup\/[0-9a-f-]{36}$/);
+  await expect(page.locator('.item[data-key="scr:tiles"] .item__rule')).toHaveText('60 + 16 tiles (forma livre)');
+
+  // Plano: só os tiles reais do L + caixa a tracejado; o pilar (cheio) é um retângulo.
+  await page.locator('#pl-tab-plano').click();
+  const plano = page.locator('#pl-panel-plano');
+  await expect(plano.locator('rect.tile[data-screen="0"]')).toHaveCount(60);
+  await expect(plano.locator('rect.bbox')).toHaveCount(1);
+  await expect(plano.locator('rect.scr')).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'tmp/screens/setup-draw-plano-1280.png' });
+
+  // Sinal: 76 tiles (não 108 + 16), 5 circuitos.
+  await page.locator('#pl-tab-sinal').click();
+  const sinal = page.locator('#pl-panel-sinal');
+  await expect(sinal.locator('rect.tile')).toHaveCount(76);
+  await expect(sinal.locator('.mk--start')).toHaveCount(5);
+
+  // Power: fases 0,0,1,1 no E1 e 2 no E2.
+  await page.locator('#pl-tab-power').click();
+  const power = page.locator('#pl-panel-power');
+  await expect(power.locator('rect.tile')).toHaveCount(76);
+  const phases = await power.locator('rect.tile').evaluateAll((ns) => {
+    const m: Record<string, string> = {};
+    for (const n of ns) m[n.getAttribute('data-circuit')!] = n.getAttribute('data-phase')!;
+    return [0, 1, 2, 3, 4].map((c) => m[String(c)]);
+  });
+  expect(phases).toEqual(['0', '0', '1', '1', '2']);
+
+  // PDF pela interface.
+  const [pdf] = await Promise.all([page.waitForEvent('download'), page.locator('#pl-pdf').click()]);
+  expect(pdf.suggestedFilename()).toBe('Smart-Led-Calc_Project_palco-em-l.pdf');
+  await pdf.saveAs('tmp/pdf/project-draw.pdf');
+  await expect(page.getByText('PDF gerado')).toBeVisible();
+
+  // Telemóvel: Sinal a 390.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#pl-tab-sinal').click();
+  await expect(page.locator('#pl-panel-sinal rect.tile')).toHaveCount(76);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.locator('#pl-panel-sinal .plan2d').scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'tmp/screens/setup-draw-sinal-390.png' });
+});

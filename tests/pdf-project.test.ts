@@ -9,7 +9,9 @@ import { getCatalog } from '../src/data/catalog';
 import { drawPickingListPdf } from '../src/pdf/list';
 import { drawPlanMultiPdf, PLAN_AREA, planMultiLayout } from '../src/pdf/plan-multi';
 import { buildProjectPdf, projectPdfFileName } from '../src/pdf/project';
-import { DIAG_AREA, diagLayout, drawSignalPowerPdf, powerRows, signalRows, TABLE_CONT, TABLE_MAIN, TABLE_TOP, tableLayout } from '../src/pdf/signal-power';
+import { screenTiles } from '../src/core/plan-geometry';
+import { projectResult } from '../src/storage/project-input';
+import { DIAG_AREA, diagLayout, diagTiles, drawSignalPowerPdf, powerRows, signalRows, TABLE_CONT, TABLE_MAIN, TABLE_TOP, tableLayout } from '../src/pdf/signal-power';
 import { newProject, type Project } from '../src/storage/projects';
 import { qrDataUrl } from '../src/ui/shared/qr';
 
@@ -184,4 +186,58 @@ test('projeto com 12 ecrãs: PDF completo com ≥ 4 folhas e "Folha n / n" certa
   expect(t).toContain(`Folha ${n} / ${n}`);
   expect(t).not.toContain('Ficha: ficha');
   if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT, new Uint8Array(pdf.output('arraybuffer')));
+});
+
+// ---- Projeto do Draw (forma em L + pilar): o PDF desenha só os tiles reais
+const rectCells = (r0: number, r1: number, c0: number, c1: number) => { const out: number[] = []; for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) out.push(r * 24 + c); return out; };
+const drawProject = () =>
+  project({
+    name: 'Palco em L',
+    createdBy: 'draw',
+    screens: [{ wM: 6, hM: 4.5 }, { wM: 1, hM: 4 }],
+    layout: { cols: 24, rows: 12, cells: [...rectCells(2, 5, 2, 14), ...rectCells(5, 11, 2, 6), ...rectCells(3, 11, 18, 20)], maxPort: 16, pack: 'h' },
+  });
+
+test('projeto do Draw: 4 páginas, > 20 kB, 76 tiles e a linha "Forma livre (Draw)"', () => {
+  const p = drawProject();
+  const r = projectResult(p, catalog);
+  expect(r.tt).toBe(76);
+  const pdf = buildProjectPdf(p, r, { logos: noLogos, qr: null });
+  expect(pdf.getNumberOfPages()).toBe(4);
+  expect(pdf.output('arraybuffer').byteLength).toBeGreaterThan(20_000);
+  const t = text(pdf);
+  expect(t).toContain('Forma livre (Draw) · 16 tiles por porta');
+  expect(t).toContain('Total: 76 tiles');
+  expect(t).toContain('60 tiles (forma livre)');
+  expect(t).not.toContain('108 tiles');
+  if (process.env.PDF_OUT_DRAW) writeFileSync(process.env.PDF_OUT_DRAW, new Uint8Array(pdf.output('arraybuffer')));
+});
+
+test('projeto do Draw: sinal/power desenham 76 tiles (não 108 + 16) e o plano 60 + 16', () => {
+  const r = projectResult(drawProject(), catalog);
+  const tiles = diagTiles(r, diagLayout(r));
+  expect(tiles).toHaveLength(76);
+  expect(tiles.filter((t) => t.screen === 0)).toHaveLength(60);
+  expect(new Set(tiles.filter((t) => t.screen === 0).map((t) => t.c))).toEqual(new Set([0, 1, 2, 3]));
+  // Plano: os tiles reais de cada ecrã.
+  expect(r.screens.map((s) => screenTiles(s).length)).toEqual([60, 16]);
+  // Espião: as chamadas `rect(..., 'F')` com o tamanho de um tile na página de sinal são 76.
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const D = diagLayout(r);
+  const s0 = D.scale;
+  const calls: number[][] = [];
+  const orig = pdf.rect.bind(pdf);
+  pdf.rect = ((x: number, y: number, w: number, h: number, style?: string | null) => {
+    // Página 1 vazia do jsPDF; a de sinal é a 2.ª (a de power ainda não existe).
+    if (pdf.getNumberOfPages() === 2 && style === 'F' && Math.abs(w - h) < 1e-9 && w > s0 * 0.8 && w <= s0) calls.push([x, y]);
+    return orig(x, y, w, h, style);
+  }) as typeof pdf.rect;
+  drawSignalPowerPdf(pdf, r);
+  expect(calls).toHaveLength(76);
+});
+
+test('projeto retangular: diagTiles igual à caixa (nada muda)', () => {
+  const r = resultOf(project());
+  expect(diagTiles(r, diagLayout(r))).toHaveLength(r.tt);
+  expect(r.screens.map((s) => screenTiles(s).length)).toEqual(r.screens.map((s) => s.tw * s.th));
 });
