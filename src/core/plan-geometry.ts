@@ -58,8 +58,9 @@ export function circuitOffsets(screens: Pick<ScreenResult, 'circuitSizes'>[]): n
   });
 }
 
-/** Tiles de cada circuito do ecrã, pela ordem de cablagem (`wiringOrder`). */
-export function circuitPaths(s: Pick<ScreenResult, 'tw' | 'th' | 'circuitSizes'>): TilePos[][] {
+/** Tiles de cada circuito do ecrã, pela ordem de cablagem (`wiringOrder`); ecrãs do Draw devolvem `circuitPath`. */
+export function circuitPaths(s: Pick<ScreenResult, 'tw' | 'th' | 'circuitSizes' | 'circuitPath'>): TilePos[][] {
+  if (s.circuitPath) return s.circuitPath;
   const order = wiringOrder(s.tw, s.th);
   let pos = 0;
   return s.circuitSizes.map((n) => {

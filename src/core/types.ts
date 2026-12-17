@@ -43,6 +43,7 @@ export interface Catalog {
 
 import type { assignPhases, Plug } from './electrical';
 import type { ratioInfo } from './ratio';
+import type { TilePos } from './routing';
 
 export type { Plug };
 
@@ -57,7 +58,10 @@ export type ProjectInput = {
   mount: Mount;
   redundancy: Redundancy;
   gapM: number;
+  /** Ignorado quando `layout` existe (os ecrãs passam a ser derivados do layout). */
   screens: ScreenInput[];
+  /** Mesa do Draw: quando existe, `compute()` usa `computeLayout` (ecrãs mascarados). */
+  layout?: Layout | null;
 };
 
 export type ScreenResult = {
@@ -78,6 +82,10 @@ export type ScreenResult = {
   garras: number;
   caixas: number;
   pesosCount: number;
+  /** Só em ecrãs do Draw: máscara row-major dentro da caixa envolvente (length `tw*th`). */
+  cells?: boolean[];
+  /** Só em ecrãs do Draw: tiles de cada circuito pela ordem de cablagem (posições relativas à caixa). */
+  circuitPath?: TilePos[][];
 };
 
 export type ControllerUnits = {
@@ -133,6 +141,10 @@ export type ProjectResult = {
   socapex: number;
   polvos: number;
   stock: { brand: Brand; ok: boolean; missing: number };
+  /** Só com layout: por ecrã (length `tw*th`), ordem global 1-based de cada tile na cablagem; 0 nas células vazias. */
+  stockOrder?: number[][];
+  /** Só com layout: o layout que deu origem ao resultado. */
+  layout?: Layout;
 };
 
 export type RatioInfo = ReturnType<typeof ratioInfo>;

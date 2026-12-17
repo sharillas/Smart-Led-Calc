@@ -1,5 +1,5 @@
 import { del, get, getMany, keys, set } from 'idb-keyval';
-import type { Mount, PickingItem, Redundancy, ScreenInput } from '../core/types';
+import type { Layout, Mount, PickingItem, Redundancy, ScreenInput } from '../core/types';
 import { defaultController, getCatalog } from '../data/catalog';
 import { projectStore } from './db';
 
@@ -21,7 +21,7 @@ export type Project = {
   redundancy: Redundancy;
   gapM: number;
   screens: ScreenInput[];
-  layout: null;
+  layout: Layout | null;
   picking: {
     items: Record<string, PickingEntry>;
     checkedBy: string | null;
