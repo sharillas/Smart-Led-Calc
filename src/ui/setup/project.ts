@@ -402,8 +402,8 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
 
   function footer(): HTMLElement {
     faltasBtn = el('button', { type: 'button', class: 'pl-foot__btn', id: 'pl-faltas', onClick: () => void onSendFaltas() }, 'Enviar faltas');
-    // Ligado na Task 8 (PDF do projeto).
-    const pdf = el('button', { type: 'button', class: 'pl-foot__btn pl-foot__btn--pdf', id: 'pl-pdf', disabled: true }, 'PDF projeto');
+    // Sem ecrãs não há plano nem lista para imprimir.
+    const pdf = el('button', { type: 'button', class: 'pl-foot__btn pl-foot__btn--pdf', id: 'pl-pdf', disabled: !result, onClick: () => void onPdf() }, 'PDF projeto');
     conferSlot = el('div', { class: 'pl-foot__slot' });
     const node = el('div', { class: 'pl-foot' }, faltasBtn, pdf, conferSlot);
     refreshFooter();
@@ -512,6 +512,21 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       ],
       onClose: () => (busy = false),
     });
+  }
+
+  async function onPdf(): Promise<void> {
+    if (busy || !result) return;
+    busy = true;
+    try {
+      // Import dinâmico: o jsPDF fica num chunk à parte e só é carregado ao carregar no botão.
+      const { saveProjectPdf } = await import('../../pdf/project');
+      await saveProjectPdf(p, result);
+      toast('PDF gerado');
+    } catch {
+      toast('Não foi possível gerar o PDF');
+    } finally {
+      busy = false;
+    }
   }
 
   async function onShare(): Promise<void> {

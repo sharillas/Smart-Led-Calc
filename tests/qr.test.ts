@@ -1,3 +1,5 @@
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
 import { afterEach, expect, test, vi } from 'vitest';
 import { canScanQr, qrDataUrl, scanQr } from '../src/ui/shared/qr';
 
@@ -14,6 +16,16 @@ test('qrDataUrl devolve um PNG em data URL', async () => {
   const url = await qrDataUrl('https://led.smartvideo.tech/#p=abc');
   expect(url.startsWith('data:image/png;base64,')).toBe(true);
   expect(url.length).toBeGreaterThan(200);
+});
+
+test('qrDataUrl: round-trip com jsQR devolve o mesmo link', async () => {
+  const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
+  const payload = Array.from({ length: 600 }, (_, i) => chars[(i * 37 + 11) % chars.length]).join('');
+  const link = `https://led.smartvideo.tech/#p=${payload}`;
+  const url = await qrDataUrl(link, 512);
+  const png = PNG.sync.read(Buffer.from(url.split(',')[1] ?? '', 'base64'));
+  const code = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
+  expect(code?.data).toBe(link);
 });
 
 function mockCamera(values: string[][]) {

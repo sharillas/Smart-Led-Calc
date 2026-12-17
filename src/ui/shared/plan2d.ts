@@ -1,23 +1,20 @@
 import '../../styles/plan2d.css';
-import { wiringOrder } from '../../core/routing';
-import type { ProjectResult, ScreenResult } from '../../core/types';
+import { circuitOffsets, circuitPaths, DIAG_PAL, PHASE_COLORS, planGeometry, SOFT_PAPER, type RGB } from '../../core/plan-geometry';
+import type { ProjectResult } from '../../core/types';
 import { el, svg } from './dom';
 import { fmt, fmtInt, plural } from './format';
 
-export type Plan2dMode = 'plan' | 'signal' | 'power';
-export type PlanBox = { w: number; h: number };
-export type PlanScreenGeom = { x: number; y: number; w: number; h: number; tw: number; th: number };
-export type PlanGeometry = { scale: number; screens: PlanScreenGeom[]; groundY: number; totalW: number };
+export { circuitOffsets, DIAG_PAL, MAX_TILE_PX, PHASE_COLORS, planGeometry } from '../../core/plan-geometry';
+export type { PlanBox, PlanGeometry, PlanScreenGeom } from '../../core/plan-geometry';
 
-/** Máximo de px por tile no plano (o composto cabe em 330×140 a ≤ 26 px). */
-export const MAX_TILE_PX = 26;
+export type Plan2dMode = 'plan' | 'signal' | 'power';
+
 /** Máximo de px por tile em Sinal/Power (um ecrã por linha). */
 const MAX_DIAG_PX = 30;
 
-type RGB = [number, number, number];
 const STAGE: RGB = [0x1b, 0x20, 0x28];
 /** `SOFT` da v1.6.0 (cor suave por ecrã no plano). */
-const SOFT_V16: RGB[] = [[225, 237, 251], [251, 227, 229], [226, 244, 228], [253, 243, 216], [243, 232, 253], [224, 247, 245]];
+const SOFT_V16 = SOFT_PAPER;
 
 const hex = (c: RGB): string => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
 const over = (c: RGB, alpha: number, bg: RGB): RGB => [0, 1, 2].map((i) => c[i]! * alpha + bg[i]! * (1 - alpha)) as RGB;
@@ -26,57 +23,9 @@ const over = (c: RGB, alpha: number, bg: RGB): RGB => [0, 1, 2].map((i) => c[i]!
 export const SOFT: string[] = SOFT_V16.map((c) => hex(over(c, 0.18, STAGE)));
 /** Borda por ecrã: o SOFT original. */
 export const SOFT_EDGE: string[] = SOFT_V16.map(hex);
-/** `DIAG_PAL` da v1.6.0 reduzida a 8 cores distinguíveis sobre `--stage` (ciano claro trocado por laranja). */
-export const DIAG_PAL = ['#7DD3FC', '#FCA5A5', '#86EFAC', '#FCD34D', '#C4B5FD', '#FDBA74', '#F9A8D4', '#BEF264'];
-/** Fases: L1 âmbar, L2 azul, L3 verde (v1.6.0). */
-export const PHASE_COLORS = ['#D97706', '#2563EB', '#16A34A'];
 
 /** Medida em metros: "1 m", "3,5 m". */
 const metres = (m: number): string => (Number.isInteger(m) ? String(m) : fmt(m, 1));
-
-/**
- * Plano frontal: ecrãs lado a lado, pela ordem, alinhados pela base (`groundY`).
- * Coordenadas locais a partir de (0, 0); `scale` em px por tile.
- */
-export function planGeometry(r: Pick<ProjectResult, 'screens'>, box: PlanBox, opts: { gapPx?: number } = {}): PlanGeometry {
-  const gap = opts.gapPx ?? 12;
-  const n = r.screens.length;
-  const sumTw = r.screens.reduce((a, s) => a + s.tw, 0);
-  const maxTh = r.screens.reduce((a, s) => Math.max(a, s.th), 0);
-  const avail = Math.max(1, box.w - gap * Math.max(0, n - 1));
-  const scale = Math.min(MAX_TILE_PX, avail / Math.max(1, sumTw), box.h / Math.max(1, maxTh));
-  const groundY = maxTh * scale;
-  let x = 0;
-  const screens = r.screens.map((s) => {
-    const w = s.tw * scale;
-    const h = s.th * scale;
-    const g = { x, y: groundY - h, w, h, tw: s.tw, th: s.th };
-    x += w + gap;
-    return g;
-  });
-  return { scale, screens, groundY, totalW: sumTw * scale + gap * Math.max(0, n - 1) };
-}
-
-/** Índice global do primeiro circuito de cada ecrã (ordem de `compute`: ecrã a ecrã). */
-export function circuitOffsets(screens: Pick<ScreenResult, 'circuitSizes'>[]): number[] {
-  let acc = 0;
-  return screens.map((s) => {
-    const o = acc;
-    acc += s.circuitSizes.length;
-    return o;
-  });
-}
-
-/** Tiles de cada circuito do ecrã, pela ordem de cablagem (`wiringOrder`). */
-function circuitPaths(s: Pick<ScreenResult, 'tw' | 'th' | 'circuitSizes'>): { row: number; col: number }[][] {
-  const order = wiringOrder(s.tw, s.th);
-  let pos = 0;
-  return s.circuitSizes.map((n) => {
-    const out = order.slice(pos, pos + n);
-    pos += n;
-    return out;
-  });
-}
 
 const n2 = (v: number): string => String(Math.round(v * 100) / 100);
 

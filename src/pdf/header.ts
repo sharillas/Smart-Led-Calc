@@ -73,7 +73,8 @@ export function pdfTitleBlock(
   const tbH = 42;
   const bx = pageW - M - tbW;
   const by = pageH - M - tbH;
-  if (logos.banner) pdf.addImage(logos.banner, 'PNG', bx, by, tbW, 24);
+  // Alias: o mesmo banner entra uma vez no ficheiro; 'FAST' comprime o PNG (sem isto fica em bruto, ~1,4 MB).
+  if (logos.banner) pdf.addImage(logos.banner, 'PNG', bx, by, tbW, 24, 'banner', 'FAST');
   pdf.setDrawColor(...INK);
   pdf.setLineWidth(0.35);
   pdf.rect(bx, by, tbW, tbH, 'S');

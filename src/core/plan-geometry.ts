@@ -1,0 +1,66 @@
+import { wiringOrder, type TilePos } from './routing';
+import type { ProjectResult, ScreenResult } from './types';
+
+/** Geometria pura do plano 2D (sem DOM): partilhada pelo ecrã (`plan2d`) e pelos PDFs. */
+export type PlanBox = { w: number; h: number };
+export type PlanScreenGeom = { x: number; y: number; w: number; h: number; tw: number; th: number };
+export type PlanGeometry = { scale: number; screens: PlanScreenGeom[]; groundY: number; totalW: number };
+
+/** Máximo de px por tile no plano (o composto cabe em 330×140 a ≤ 26 px). */
+export const MAX_TILE_PX = 26;
+
+export type RGB = [number, number, number];
+/** `SOFT` da v1.6.0: cor suave por ecrã no plano (papel branco). */
+export const SOFT_PAPER: RGB[] = [[225, 237, 251], [251, 227, 229], [226, 244, 228], [253, 243, 216], [243, 232, 253], [224, 247, 245]];
+/** `DIAG_PAL` da v1.6.0 reduzida a 8 cores distinguíveis (ciano claro trocado por laranja). */
+export const DIAG_PAL = ['#7DD3FC', '#FCA5A5', '#86EFAC', '#FCD34D', '#C4B5FD', '#FDBA74', '#F9A8D4', '#BEF264'];
+/** Fases: L1 âmbar, L2 azul, L3 verde (v1.6.0). */
+export const PHASE_COLORS = ['#D97706', '#2563EB', '#16A34A'];
+
+/**
+ * Plano frontal: ecrãs lado a lado, pela ordem, alinhados pela base (`groundY`).
+ * Coordenadas locais a partir de (0, 0); `scale` em unidades (px ou mm) por tile.
+ */
+export function planGeometry(
+  r: Pick<ProjectResult, 'screens'>,
+  box: PlanBox,
+  opts: { gapPx?: number; maxScale?: number } = {},
+): PlanGeometry {
+  const gap = opts.gapPx ?? 12;
+  const n = r.screens.length;
+  const sumTw = r.screens.reduce((a, s) => a + s.tw, 0);
+  const maxTh = r.screens.reduce((a, s) => Math.max(a, s.th), 0);
+  const avail = Math.max(1, box.w - gap * Math.max(0, n - 1));
+  const scale = Math.min(opts.maxScale ?? MAX_TILE_PX, avail / Math.max(1, sumTw), box.h / Math.max(1, maxTh));
+  const groundY = maxTh * scale;
+  let x = 0;
+  const screens = r.screens.map((s) => {
+    const w = s.tw * scale;
+    const h = s.th * scale;
+    const g = { x, y: groundY - h, w, h, tw: s.tw, th: s.th };
+    x += w + gap;
+    return g;
+  });
+  return { scale, screens, groundY, totalW: sumTw * scale + gap * Math.max(0, n - 1) };
+}
+
+/** Índice global do primeiro circuito de cada ecrã (ordem de `compute`: ecrã a ecrã). */
+export function circuitOffsets(screens: Pick<ScreenResult, 'circuitSizes'>[]): number[] {
+  let acc = 0;
+  return screens.map((s) => {
+    const o = acc;
+    acc += s.circuitSizes.length;
+    return o;
+  });
+}
+
+/** Tiles de cada circuito do ecrã, pela ordem de cablagem (`wiringOrder`). */
+export function circuitPaths(s: Pick<ScreenResult, 'tw' | 'th' | 'circuitSizes'>): TilePos[][] {
+  const order = wiringOrder(s.tw, s.th);
+  let pos = 0;
+  return s.circuitSizes.map((n) => {
+    const out = order.slice(pos, pos + n);
+    pos += n;
+    return out;
+  });
+}

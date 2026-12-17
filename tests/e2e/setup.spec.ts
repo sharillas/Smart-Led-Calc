@@ -216,7 +216,7 @@ test('picking list 390×844: lista, falta com 2, persistência e rodapé acima d
   const nav = (await page.locator('nav.tabs').boundingBox())!;
   expect(Math.abs(foot.y + foot.height - nav.y)).toBeLessThanOrEqual(1);
   await expect(page.locator('#pl-faltas')).toBeEnabled();
-  await expect(page.locator('#pl-pdf')).toBeDisabled();
+  await expect(page.locator('#pl-pdf')).toBeEnabled();
   await expect(page.locator('#pl-conferir')).toBeDisabled();
   await settle(page);
   await page.screenshot({ path: 'tmp/screens/setup-list-tab-390.png' });
@@ -350,6 +350,30 @@ test('plano 1280×800', async ({ page }) => {
   await expect(page.locator('#pl-panel-plano rect.scr')).toHaveCount(3);
   await settle(page);
   await page.screenshot({ path: 'tmp/screens/setup-plano-1280.png' });
+});
+
+test('PDF projeto: chão e suspenso descarregam Smart-Led-Calc_Project_*.pdf', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openIapmei(page);
+  const [chao] = await Promise.all([page.waitForEvent('download'), page.locator('#pl-pdf').click()]);
+  expect(chao.suggestedFilename()).toBe('Smart-Led-Calc_Project_iapmei-batalha-2026.pdf');
+  await chao.saveAs('tmp/pdf/project.pdf');
+  await expect(page.getByText('PDF gerado')).toBeVisible();
+
+  // Mesmo projeto suspenso e com redundância de unidade (Spens/Manilhas, unidades backup).
+  const id = await page.evaluate(async () => {
+    const imp = (p: string) => import(/* @vite-ignore */ p);
+    const { getProject, saveProject } = await imp('/src/storage/projects.ts');
+    const p = await getProject(location.hash.split('/')[1] ?? '');
+    const s = await saveProject({ ...p, id: crypto.randomUUID(), name: 'IAPMEI Batalha 2026 — suspenso', mount: 'suspenso', redundancy: 'unit' });
+    return s.id as string;
+  });
+  await page.goto('/#setup/' + id);
+  await expect(page.locator('.pl-meta')).toHaveText(/Suspenso$/);
+  const [susp] = await Promise.all([page.waitForEvent('download'), page.locator('#pl-pdf').click()]);
+  expect(susp.suggestedFilename()).toBe('Smart-Led-Calc_Project_iapmei-batalha-2026-suspenso.pdf');
+  await susp.saveAs('tmp/pdf/project-suspenso.pdf');
+  await expect(page.getByText('PDF gerado')).toBeVisible();
 });
 
 test('lista de projetos 1280×800 e importar por link', async ({ page }) => {
@@ -513,6 +537,10 @@ test.describe('CSP (build de produção)', () => {
       await expect(page.locator(`#pl-panel-${t} .plan2d`)).toBeVisible();
       await page.locator(`#pl-panel-${t} [data-zoom="in"]`).click();
     }
+    // PDF do projeto (chunk do jsPDF, logos e QR) no build de produção.
+    const [pdf] = await Promise.all([page.waitForEvent('download'), page.locator('#pl-pdf').click()]);
+    expect(pdf.suggestedFilename()).toMatch(/^Smart-Led-Calc_Project_/);
+    await expect(page.getByText('PDF gerado')).toBeVisible();
     // Partilhar: QR em data: URL (img-src 'self' data: blob:) e abrir o link recebido.
     await page.locator('#pl-share').click();
     await page.locator('#sh-qr').click();

@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { clear, set } from 'idb-keyval';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { compute } from '../src/core/compute';
 import { pickingItems } from '../src/core/picking';
 import type { PickingItem } from '../src/core/types';
@@ -8,6 +8,10 @@ import { getCatalog } from '../src/data/catalog';
 import { projectStore } from '../src/storage/db';
 import { getProject, newProject, saveProject, type Project } from '../src/storage/projects';
 import { faltasText, mountSetupProject, type SetupProject } from '../src/ui/setup/project';
+
+// O PDF (jsPDF) é testado em pdf-project.test.ts; aqui só a ligação do botão.
+const savePdf = vi.hoisted(() => vi.fn(async (_p: unknown, _r: unknown) => undefined));
+vi.mock('../src/pdf/project', () => ({ saveProjectPdf: savePdf }));
 
 const catalog = getCatalog();
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -222,7 +226,6 @@ test('Enviar faltas: desativado sem faltas; texto com uma falta', async () => {
   const send = $<HTMLButtonElement>('#pl-faltas');
   expect(send.textContent).toBe('Enviar faltas');
   expect(send.disabled).toBe(true);
-  expect($<HTMLButtonElement>('#pl-pdf').disabled).toBe(true);
 
   const it = itemsOf(p).find((i) => i.key === 'cab:rede20')!;
   btn('cab:rede20', 'falta').click();
@@ -360,4 +363,31 @@ test('Partilhar no cabeçalho abre a folha "Partilhar projeto"; link grande não
   $<HTMLButtonElement>('#sh-copy').click();
   await until(() => shared.length === 1);
   expect(shared[0]!.startsWith('https://led.smartvideo.tech/#p=')).toBe(true);
+});
+
+test('PDF projeto: gera com o projeto e o estado atuais; erro → aviso', async () => {
+  savePdf.mockClear();
+  const p = await composite();
+  await open(p);
+  btn('scr:tiles', 'done').click();
+  const pdf = $<HTMLButtonElement>('#pl-pdf');
+  expect(pdf.disabled).toBe(false);
+  pdf.click();
+  pdf.click(); // duplo clique: um só PDF
+  await until(() => $('.toast__msg')?.textContent === 'PDF gerado');
+  expect(savePdf).toHaveBeenCalledTimes(1);
+  const [proj, res] = savePdf.mock.calls[0]! as [Project, { tt: number }];
+  expect(proj.id).toBe(p.id);
+  expect(proj.picking.items['scr:tiles']?.status).toBe('done');
+  expect(res.tt).toBe(itemsOf(p).find((i) => i.key === 'scr:tiles')!.qty);
+
+  savePdf.mockRejectedValueOnce(new Error('falhou'));
+  pdf.click();
+  await until(() => $('.toast__msg')?.textContent === 'Não foi possível gerar o PDF');
+});
+
+test('PDF projeto: desativado num projeto sem ecrãs', async () => {
+  const p = await saveProject(newProject({ name: 'Vazio', screens: [] }));
+  await open(p);
+  expect($<HTMLButtonElement>('#pl-pdf').disabled).toBe(true);
 });
