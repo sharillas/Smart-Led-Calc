@@ -251,6 +251,27 @@
   -webkit-user-select: none;
 }
 
+/* Ferramenta Mover: o dedo desliza a mesa (Pintar/Apagar mantêm `touch-action: none`). */
+.dw-table.is-move {
+  touch-action: pan-x pan-y;
+  cursor: grab;
+}
+
+.dw-table.is-move .dw-cell {
+  cursor: grab;
+}
+
+.dw-seg .seg__btn.dw-seg__btn--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.dw-seg__icon {
+  flex: none;
+}
+
 .dw-row {
   display: contents;
 }

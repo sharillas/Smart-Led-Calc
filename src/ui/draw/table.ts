@@ -2,7 +2,7 @@ import { detectScreens } from '../../core/layout';
 import { circuitOffsets, circuitPaths } from '../../core/plan-geometry';
 import { LAYOUT_COLS, LAYOUT_ROWS } from '../../core/types';
 import type { ProjectResult } from '../../core/types';
-import { el } from '../shared/dom';
+import { cls, el } from '../shared/dom';
 import type { DrawState, DrawStore } from './store';
 
 const N = LAYOUT_COLS * LAYOUT_ROWS;
@@ -89,6 +89,8 @@ export function createTable(store: DrawStore) {
   };
   const onDown = (e: PointerEvent): void => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Mover: o toque desliza a mesa (`touch-action: pan-x pan-y` em `.is-move`), nada é pintado.
+    if (store.get().tool === 'move') return;
     const i = indexOf(e.target);
     if (i < 0) return;
     e.preventDefault();
@@ -172,5 +174,11 @@ export function createTable(store: DrawStore) {
     }
   }
 
-  return { node, render };
+  /** Ferramenta ativa: com Mover a mesa aceita o deslizar do dedo (classe, sem estilo inline). */
+  function setTool(tool: DrawState['tool']): void {
+    cls(node, 'is-move', tool === 'move');
+    if (tool === 'move') stroke = null;
+  }
+
+  return { node, render, setTool };
 }

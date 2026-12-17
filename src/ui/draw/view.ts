@@ -108,6 +108,7 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     const r = store.result();
     const brand = brandById(catalog, s.brandId);
     toolbar.update(s);
+    table.setTool(s.tool);
     if (!drawn || drawn.r !== r || drawn.view !== s.view || drawn.stock !== brand.stock) {
       table.render(s, r, brand.stock);
       drawn = { r, view: s.view, stock: brand.stock };

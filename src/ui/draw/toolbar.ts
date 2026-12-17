@@ -1,22 +1,40 @@
 import { MAX_PORT_MAX, MAX_PORT_MIN } from '../../core/types';
 import type { Catalog } from '../../core/types';
-import { cls, el } from '../shared/dom';
+import { cls, el, svg } from '../shared/dom';
 import type { DrawState, DrawStore, DrawTool, DrawView } from './store';
 
-const TOOLS: { id: DrawTool; label: string }[] = [
+/** Mão (Mover): a mesa desliza com o dedo em vez de pintar. */
+const HAND_ICON = ['M18 11V6a2 2 0 0 0-4 0v5', 'M14 10V4a2 2 0 0 0-4 0v6', 'M10 10.5V6a2 2 0 0 0-4 0v8', 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15'];
+
+function icon(paths: string[]): SVGElement {
+  return svg(
+    'svg',
+    { 'aria-hidden': 'true', class: 'icon dw-seg__icon', width: '16', height: '16', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
+    ...paths.map((d) => svg('path', { d })),
+  );
+}
+
+type Opt<T> = { id: T; label: string; icon?: string[] };
+
+const TOOLS: Opt<DrawTool>[] = [
   { id: 'paint', label: 'Pintar' },
   { id: 'erase', label: 'Apagar' },
+  { id: 'move', label: 'Mover', icon: HAND_ICON },
 ];
-const VIEWS: { id: DrawView; label: string }[] = [
+const VIEWS: Opt<DrawView>[] = [
   { id: 'plano', label: 'Plano' },
   { id: 'sinal', label: 'Sinal' },
   { id: 'power', label: 'Power' },
 ];
 
 /** Segmentado com `aria-pressed`; `update` só reflete o estado (não volta a chamar `onPick`). */
-function seg<T extends string>(key: string, label: string, options: { id: T; label: string }[], onPick: (v: T) => void) {
+function seg<T extends string>(key: string, label: string, options: Opt<T>[], onPick: (v: T) => void) {
   const btns = options.map((o) =>
-    el('button', { type: 'button', class: 'seg__btn', [`data-${key}`]: o.id, 'aria-pressed': 'false', onClick: () => onPick(o.id) }, o.label),
+    el(
+      'button',
+      { type: 'button', class: o.icon ? 'seg__btn dw-seg__btn--icon' : 'seg__btn', [`data-${key}`]: o.id, 'aria-pressed': 'false', onClick: () => onPick(o.id) },
+      ...(o.icon ? [icon(o.icon), o.label] : [o.label]),
+    ),
   );
   const node = el('div', { class: 'seg seg--fit dw-seg', role: 'group', 'aria-label': label }, ...btns);
   return {
@@ -72,7 +90,7 @@ export function createToolbar(store: DrawStore, catalog: Catalog) {
     ),
     sep(),
     views.node,
-    el('span', { class: 'dw-bar__help' }, '1 quadrado = 1 tile 500 × 500 mm · clica ou arrasta para pintar'),
+    el('span', { class: 'dw-bar__help' }, '1 quadrado = 1 tile 500 × 500 mm · clica ou arrasta para pintar · Mover desliza a mesa'),
   );
   brands.node.removeAttribute('aria-label');
   brands.node.setAttribute('aria-labelledby', 'dw-brand-lbl');

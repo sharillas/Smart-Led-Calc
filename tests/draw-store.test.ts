@@ -98,6 +98,14 @@ test('rascunho: grava (debounce 150 ms) e relê do mesmo Storage', () => {
   expect(b.result().tt).toBe(2);
 });
 
+test('ferramenta Mover fica no rascunho', () => {
+  const storage = memStorage();
+  const a = createDrawStore({}, storage);
+  a.setTool('move');
+  a.flush();
+  expect(createDrawStore({}, storage).get().tool).toBe('move');
+});
+
 test('flush grava logo', () => {
   const storage = memStorage();
   const a = createDrawStore({}, storage);

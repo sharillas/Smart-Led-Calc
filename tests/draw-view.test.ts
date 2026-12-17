@@ -64,6 +64,29 @@ test('mesa: 12 linhas × 24 células, aria-label "Vazio · coluna C linha R"', (
   expect(root.querySelector('label[for="dw-name"]')!.textContent).toBe('Projeto');
 });
 
+test('ferramenta Mover: pointerdown/move não pintam; a mesa ganha .is-move (e perde-a ao voltar a Pintar)', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  const table = root.querySelector<HTMLElement>('.dw-table')!;
+  expect(table.classList.contains('is-move')).toBe(false);
+  const mover = root.querySelector<HTMLButtonElement>('[data-tool="move"]')!;
+  expect(mover.textContent).toBe('Mover');
+  expect(mover.querySelector('svg')).not.toBeNull();
+  mover.click();
+  expect(store.get().tool).toBe('move');
+  expect(mover.getAttribute('aria-pressed')).toBe('true');
+  expect(table.classList.contains('is-move')).toBe(true);
+  drag(root, [50, 51, 52]);
+  pointer('pointerdown', cell(root, 60), { pointerType: 'touch' });
+  pointer('pointerup', table, { pointerType: 'touch' });
+  expect(on(root)).toEqual([]);
+  expect(store.get().layout.cells).toEqual([]);
+  root.querySelector<HTMLButtonElement>('[data-tool="paint"]')!.click();
+  expect(table.classList.contains('is-move')).toBe(false);
+  drag(root, [50, 51]);
+  expect(on(root)).toEqual([50, 51]);
+});
+
 test('arrastar pinta 3 células, uma vez cada; Sinal: c-0 e número 1 no início do circuito', () => {
   const store = createDrawStore({}, null);
   const fn = vi.fn();

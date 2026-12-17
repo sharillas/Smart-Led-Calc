@@ -4,7 +4,8 @@ import { LAYOUT_COLS, LAYOUT_ROWS, MAX_PORT_MAX, MAX_PORT_MIN } from '../../core
 import type { Catalog, Layout, Pack, ProjectResult } from '../../core/types';
 import { defaultController, getCatalog } from '../../data/catalog';
 
-export type DrawTool = 'paint' | 'erase';
+/** `move`: a mesa só desliza (toque), não pinta. */
+export type DrawTool = 'paint' | 'erase' | 'move';
 export type DrawView = 'plano' | 'sinal' | 'power';
 /** Projeto do Setup que esta mesa edita (`#draw/<id>` ou depois de "Atualizar no Setup"). */
 export type DrawEditing = { id: string; name: string };
@@ -21,7 +22,7 @@ function readEditing(v: unknown): DrawEditing | null {
 export const DRAW_KEY = 'slc.draw';
 const SAVE_MS = 150;
 const NAME_MAX = 120;
-const TOOLS: DrawTool[] = ['paint', 'erase'];
+const TOOLS: DrawTool[] = ['paint', 'erase', 'move'];
 const VIEWS: DrawView[] = ['plano', 'sinal', 'power'];
 
 function emptyLayout(): Layout {
