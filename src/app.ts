@@ -129,7 +129,16 @@ if (root) {
       // Telemóvel: `#setup/<id>` é a página do projeto (picking list e separadores).
       else if (setupId !== null) mounted = mountSetupProject(view, setupId, { catalog });
       else mounted = mountSetupList(view, { catalog });
-    } else mounted = mountDraw(view, { catalog, store: drawStore });
+    } else {
+      // `#draw/<id>`: abre a mesa de um projeto feito no Draw para o atualizar; `#draw` é a mesa livre.
+      let drawId: string | null = null;
+      try {
+        drawId = h.startsWith('#draw/') ? decodeURIComponent(h.slice('#draw/'.length)) || null : null;
+      } catch {
+        drawId = null;
+      }
+      mounted = mountDraw(view, { catalog, store: drawStore, projectId: drawId });
+    }
   };
   // Atravessar os 900 px no Setup troca entre página única e painel dividido.
   // Com uma folha aberta (Editar, Conferir…) a troca espera que ela feche: a edição nunca se perde.

@@ -131,6 +131,19 @@ export function createDrawStore(
     clear(): void {
       if (state.layout.cells.length) setLayout({ cells: [] });
     },
+    /** Depois de criar o projeto no Setup: mesa vazia, sem nome, e o rascunho apagado do `localStorage`. */
+    discardDraft(): void {
+      set({ layout: { ...state.layout, cells: [] }, name: '' });
+      if (timer !== null) {
+        clearTimeout(timer);
+        timer = null;
+      }
+      try {
+        storage?.removeItem(DRAW_KEY);
+      } catch {
+        // Sem acesso ao armazenamento: a mesa já está vazia nesta sessão.
+      }
+    },
     setMaxPort(n: number): void {
       const mp = clampPort(n);
       if (mp !== state.layout.maxPort) setLayout({ maxPort: mp });

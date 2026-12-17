@@ -1,9 +1,12 @@
+import { normalizeLayout } from '../../core/layout';
 import { LAYOUT_COLS, LAYOUT_ROWS } from '../../core/types';
-import type { Catalog } from '../../core/types';
+import type { Catalog, Layout } from '../../core/types';
 import { brandById } from '../../data/catalog';
+import type { Project } from '../../storage/projects';
 import { el } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
 import { openSheet } from '../shared/sheet';
+import { toast } from '../shared/toast';
 import { mountDrawPanel } from './panel';
 import { createDrawStore, type DrawState, type DrawStore, type DrawView } from './store';
 import { createTable } from './table';
@@ -15,10 +18,26 @@ const LEGEND: Record<DrawView, string> = {
   power: 'L1 âmbar · L2 azul · L3 verde · CE1+2 = L1, CE3+4 = L2, CE5+6 = L3',
 };
 
-/** Draw: mesa 24 × 12 onde se pintam tiles + painel lateral (totais, pixel map, ecrãs detetados). */
-export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: DrawStore }): { destroy(): void } {
+/** Mesma mesa (células, N por porta, pack) e mesma marca: abrir o projeto não perde nada. */
+function sameTable(a: DrawState, l: Layout, brandId: string): boolean {
+  const x = a.layout;
+  return x.maxPort === l.maxPort && x.pack === l.pack && a.brandId === brandId && x.cells.length === l.cells.length && x.cells.every((c, i) => c === l.cells[i]);
+}
+
+/**
+ * Draw: mesa 24 × 12 onde se pintam tiles + painel lateral (totais, pixel map, ecrãs detetados).
+ * `projectId` (`#draw/<id>`): carrega a mesa de um projeto feito no Draw e passa a "a editar"; o botão
+ * principal atualiza esse projeto em vez de criar outro.
+ */
+export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: DrawStore; projectId?: string | null }): { destroy(): void } {
   const { catalog } = deps;
   const store = deps.store ?? createDrawStore({}, undefined, catalog);
+  let alive = true;
+  /** Projeto em edição (`#draw/<id>`); `null` = mesa livre. */
+  let editing: Project | null = null;
+  let sending = false;
+  /** A abrir o projeto de `#draw/<id>`: o botão principal espera (não cria um projeto novo por engano). */
+  let loading = Boolean(deps.projectId);
 
   // ---- Cabeçalho da página: nome, Limpar mesa, Enviar para o Setup
   const name = el('input', {
@@ -31,11 +50,13 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
   });
   name.value = store.get().name;
   const clearBtn = el('button', { type: 'button', id: 'dw-clear', class: 'btn dw-head__btn', onClick: () => askClear() }, 'Limpar mesa');
-  // A ação de enviar chega com o "Enviar para o Setup" (cria/atualiza o projeto).
-  const send = el('button', { type: 'button', id: 'dw-send', class: 'btn btn-primary dw-head__btn' }, 'Enviar para o Setup');
+  const send = el('button', { type: 'button', id: 'dw-send', class: 'btn btn-primary dw-head__btn', onClick: () => void onSend() }, 'Enviar para o Setup');
+  const editTag = el('p', { id: 'dw-editing', class: 'dw-head__edit', 'aria-live': 'polite' });
+  editTag.hidden = true;
   const head = el(
     'div',
     { class: 'dw-head' },
+    editTag,
     el('label', { for: 'dw-name', class: 'dw-head__lbl' }, 'Projeto'),
     name,
     clearBtn,
@@ -98,19 +119,135 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
       tt === 0
         ? 'Mesa vazia — escolhe Pintar e clica nos quadrados.'
         : `${plural(r.screens.length, 'ecrã', 'ecrãs')} · ${plural(r.circuits.length, 'circuito', 'circuitos')} · ${fmtInt(r.controller.unitsNeeded)}× ${r.controller.ctrl.name} · cada ecrã é um conjunto de tiles ligados entre si`;
-    send.disabled = tt === 0;
+    send.disabled = tt === 0 || loading;
+    send.textContent = editing ? 'Atualizar no Setup' : 'Enviar para o Setup';
+    editTag.hidden = !editing;
+    editTag.textContent = editing ? `Projeto ${editing.name || 'Sem nome'} · a editar` : '';
     clearBtn.disabled = tt === 0;
     if (document.activeElement !== name && name.value !== s.name) name.value = s.name;
   }
 
+  /** "Enviar para o Setup" (cria) ou "Atualizar no Setup" (projeto em edição). Guarda contra duplo toque. */
+  async function onSend(): Promise<void> {
+    if (sending || loading || store.result().tt === 0) return;
+    sending = true;
+    try {
+      const [{ getProject, saveProject }, { openSendToSetup }] = await Promise.all([import('../../storage/projects'), import('./send-sheet')]);
+      // Estado atual do projeto (o picking pode ter mudado no Setup desde que a mesa foi aberta).
+      let existing: Project | null = null;
+      if (editing) {
+        existing = (await getProject(editing.id)) ?? null;
+        if (!existing) {
+          toast('Este projeto já não existe; vai ser criado um novo');
+          editing = null;
+          render(store.get());
+        }
+      }
+      if (!alive) return;
+      const out = await openSendToSetup(store.get(), existing);
+      if (!out) return;
+      const saved = await saveProject(out);
+      toast(existing ? 'Projeto atualizado' : 'Projeto criado');
+      // Criar limpa o rascunho; atualizar mantém a mesa (continua a mesma que está no projeto).
+      if (!existing) store.discardDraft();
+      window.location.hash = '#setup/' + saved.id;
+    } catch {
+      toast('Não foi possível guardar o projeto');
+    } finally {
+      sending = false;
+    }
+  }
+
+  /** Pergunta antes de trocar um rascunho com tiles por outra mesa. */
+  function askReplace(n: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const sheet = openSheet({
+        title: 'Substituir a mesa atual?',
+        body: el(
+          'p',
+          { class: 'sheet__text' },
+          n === 1 ? 'A mesa tem 1 tile pintado que não foi enviado.' : `A mesa tem ${fmtInt(n)} tiles pintados que não foram enviados.`,
+        ),
+        actions: [
+          {
+            label: 'Cancelar',
+            id: 'dw-replace-cancel',
+            onClick: () => {
+              sheet.close();
+              resolve(false);
+            },
+          },
+          {
+            label: 'Substituir',
+            id: 'dw-replace-go',
+            danger: true,
+            onClick: () => {
+              sheet.close();
+              resolve(true);
+            },
+          },
+        ],
+        onClose: () => resolve(false),
+      });
+    });
+  }
+
+  /** `#draw/<id>`: só projetos feitos no Draw; os outros voltam para `#draw` com um aviso. */
+  async function loadProject(id: string): Promise<void> {
+    try {
+      await openProject(id);
+    } finally {
+      loading = false;
+      if (alive) render(store.get());
+    }
+  }
+
+  async function openProject(id: string): Promise<void> {
+    let p: Project | undefined;
+    let layout: Layout | null = null;
+    try {
+      const { getProject } = await import('../../storage/projects');
+      p = await getProject(id);
+      if (p?.layout) layout = normalizeLayout(p.layout);
+    } catch {
+      layout = null;
+    }
+    if (!alive) return;
+    if (!p) {
+      toast('Projeto não encontrado');
+      window.location.hash = '#draw';
+      return;
+    }
+    if (!layout) {
+      toast('Este projeto não foi feito no Draw');
+      window.location.hash = '#draw';
+      return;
+    }
+    const cur = store.get();
+    if (cur.layout.cells.length > 0 && !sameTable(cur, layout, p.brandId)) {
+      const ok = await askReplace(cur.layout.cells.length);
+      if (!alive) return;
+      if (!ok) {
+        // Cancelar: fica a mesa que estava, sem contexto de edição.
+        window.location.hash = '#draw';
+        return;
+      }
+    }
+    editing = p;
+    store.set({ layout, brandId: p.brandId, name: p.name });
+    render(store.get());
+  }
+
   render(store.get());
   const unsub = store.subscribe(render);
+  if (deps.projectId) void loadProject(deps.projectId);
   // Recarregar/fechar logo a seguir a pintar não perde o último traço (a gravação é adiada 150 ms).
   const onHide = (): void => store.flush();
   window.addEventListener('pagehide', onHide);
 
   return {
     destroy(): void {
+      alive = false;
       unsub();
       side.destroy();
       window.removeEventListener('pagehide', onHide);

@@ -116,3 +116,25 @@ test('"Adicionar como ecrã a…": um `checkedBy` antigo sem tudo separado conta
   expect($('#ss-choice').hidden).toBe(false);
   expect($$('.ss-proj__name').map((x) => x.textContent)).toEqual(['Antigo']);
 });
+
+test('"Adicionar como ecrã a…": projetos do Draw aparecem desativados com a nota; meta com os tiles reais', async () => {
+  const layout = { cols: 24, rows: 12, cells: [0, 1, 2, 24, 25, 30], maxPort: 16, pack: 'h' as const };
+  const drawn = newProject({ name: 'Feito no Draw', layout, screens: [{ wM: 1.5, hM: 1 }, { wM: 0.5, hM: 0.5 }], createdBy: 'draw' });
+  const open = newProject({ name: 'Aberto', screens: [{ wM: 2, hM: 2 }] });
+  const s = openSaveFromCalculator(state, [drawn, open]);
+  $<HTMLButtonElement>('[data-mode="append"]').click();
+  expect($$('.ss-proj__name').map((x) => x.textContent)).toEqual(['Feito no Draw', 'Aberto']);
+  const radio = $<HTMLInputElement>(`.ss-proj input[value="${drawn.id}"]`);
+  expect(radio.disabled).toBe(true);
+  expect(radio.checked).toBe(false);
+  expect($<HTMLInputElement>(`.ss-proj input[value="${open.id}"]`).checked).toBe(true);
+  const metas = $$('.ss-proj__meta').map((x) => x.textContent);
+  // 6 tiles reais (não as caixas envolventes 3 × 2 + 1 × 1 = 7).
+  expect(metas[0]).toBe('2 ecrãs · 6 tiles');
+  expect($$('.ss-proj__note').map((x) => x.textContent)).toEqual(['Feito no Draw — abre-o no Draw']);
+  expect(radio.closest('.ss-proj')!.classList.contains('ss-proj--off')).toBe(true);
+  expect(metas[1]).toBe('1 ecrã · 16 tiles');
+  $<HTMLButtonElement>('#ss-save').click();
+  const r = (await s)!;
+  expect(r.project.id).toBe(open.id);
+});

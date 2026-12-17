@@ -1,5 +1,4 @@
-import { projectResult } from '../../storage/project-input';
-import { pickingItems } from '../../core/picking';
+import { projectItems, projectResult } from '../../storage/project-input';
 import type { Catalog, PickingItem } from '../../core/types';
 import { projectProgress, projectState, type Project, type ProjectState } from '../../storage/projects';
 import { el } from '../shared/dom';
@@ -16,11 +15,10 @@ export type ProjectSummary = {
   invalid?: boolean;
 };
 
-/** Lista de picking de um projeto (vazia se as medidas forem inválidas, ex. projeto sem ecrãs). */
-export function projectItems(p: Project, catalog: Catalog): { items: PickingItem[]; tiles: number } {
+/** Lista de picking e tiles reais de um projeto (vazios se as medidas forem inválidas, ex. projeto sem ecrãs). */
+function itemsAndTiles(p: Project, catalog: Catalog): { items: PickingItem[]; tiles: number } {
   try {
-    const r = projectResult(p, catalog);
-    return { items: pickingItems(r, catalog), tiles: r.tt };
+    return { items: projectItems(p, catalog), tiles: projectResult(p, catalog).tt };
   } catch {
     return { items: [], tiles: 0 };
   }
@@ -31,7 +29,7 @@ export function summarize(p: Project, catalog: Catalog): ProjectSummary {
   // Nome curto (como no artboard e na folha Guardar): cabe na linha de meta a 390 px.
   const brand = catalog.brands.find((b) => b.id === p?.brandId)?.short ?? '';
   try {
-    const { items, tiles } = projectItems(p, catalog);
+    const { items, tiles } = itemsAndTiles(p, catalog);
     return { project: p, state: projectState(p, items), ...projectProgress(p, items), tiles, brand };
   } catch (e) {
     console.warn('Projeto inválido', p?.id, e);
@@ -69,8 +67,10 @@ export function originText(p: Project): string {
       return at ? `recebido por ficheiro em ${at}` : 'recebido por ficheiro';
     case 'calculator':
       return 'criado na Calculator';
+    case 'draw':
+      return 'criado no Draw';
     default:
-      return 'criado no Setup';
+      return p.createdBy === 'draw' ? 'criado no Draw' : 'criado no Setup';
   }
 }
 

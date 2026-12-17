@@ -257,3 +257,79 @@ test.describe('CSP (build de produção)', () => {
     expect(bad).toEqual([]);
   });
 });
+
+test('Enviar para o Setup → Abrir no Draw → apagar 4 tiles → Atualizar no Setup', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await seed(page, 'sinal');
+  await page.locator('#dw-name').fill('IAPMEI Batalha 2026');
+  await expect(page.locator('#dw-send')).toHaveText('Enviar para o Setup');
+  await page.locator('#dw-send').click();
+  await expect(page.locator('.sheet__title')).toHaveText('Enviar para o Setup');
+  await expect(page.locator('#sd-summary')).toHaveText(/^2 ecrãs · 76 tiles · /);
+  await expect(page.locator('#sd-name')).toHaveValue('IAPMEI Batalha 2026');
+  await page.locator('#sd-client').fill('IAPMEI');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'tmp/screens/draw-send-1280.png' });
+  await page.locator('#sd-go').click();
+
+  // Setup: o projeto com os 76 tiles reais na picking list.
+  await expect(page).toHaveURL(/#setup\/[0-9a-f-]{36}$/);
+  const id = decodeURIComponent(new URL(page.url()).hash.slice('#setup/'.length));
+  await expect(page.getByText('Projeto criado')).toBeVisible();
+  const tiles = page.locator('.item[data-key="scr:tiles"]');
+  await expect(tiles.locator('.item__name')).toHaveText('Tiles 500×500mm');
+  await expect(tiles.locator('.item__qty')).toHaveText('76 un');
+  await expect(page.locator('.pl-meta')).toContainText('76 tiles · forma livre');
+  await expect(page.locator(`.pcard[data-id="${id}"] .pcard__note`)).toHaveText('criado no Draw');
+  // Separar os tiles e as caixas (✓).
+  await tiles.locator('[data-act="done"]').click();
+  await expect(tiles).toHaveAttribute('data-status', 'done');
+  const caixas = page.locator('.item[data-key="scr:caixas"]');
+  await caixas.locator('[data-act="done"]').click();
+  await expect(caixas).toHaveAttribute('data-status', 'done');
+  await expect(page.locator('#pl-draw')).toBeVisible();
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: 'tmp/screens/setup-draw-project-1280.png' });
+
+  // Abrir no Draw: a mesa volta igual, em modo "a editar".
+  await page.locator('#pl-draw').click();
+  await expect(page).toHaveURL(new RegExp(`#draw/${id}$`));
+  await expect(page.locator('#dw-editing')).toHaveText('Projeto IAPMEI Batalha 2026 · a editar');
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(76);
+  const painted = await page.locator('.dw-cell.is-on').evaluateAll((ns) => ns.map((n) => Number((n as HTMLElement).dataset.i)));
+  expect(painted.sort((a, b) => a - b)).toEqual(ARTBOARD);
+  await expect(page.locator('#dw-send')).toHaveText('Atualizar no Setup');
+  await page.screenshot({ path: 'tmp/screens/draw-editing-1280.png' });
+
+  // Apagar 4 tiles (fim do braço do L) e atualizar.
+  await page.locator('[data-tool="erase"]').click();
+  for (const i of [idx(2, 13), idx(3, 13), idx(4, 13), idx(2, 12)]) await cell(page, i).click();
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(72);
+  await page.locator('#dw-send').click();
+  await expect(page.locator('.sheet__title')).toHaveText('Atualizar no Setup');
+  await expect(page.locator('#sd-go')).toHaveText('Atualizar projeto');
+  await page.locator('#sd-go').click();
+  await expect(page).toHaveURL(new RegExp(`#setup/${id}$`));
+  await expect(page.getByText('Projeto atualizado')).toBeVisible();
+  await expect(tiles.locator('.item__qty')).toHaveText('72 un');
+  await expect(tiles).toHaveAttribute('data-status', 'todo');
+  await expect(tiles.locator('.item__changed')).toHaveText('quantidade alterada');
+  // A mesa continua no Draw (o rascunho fica depois de atualizar).
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('slc.draw') ?? '{}').layout?.cells?.length)).toBe(72);
+
+  // Telemóvel: "Abrir no Draw" no fim da lista, alvo de 44 px.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.locator('.pl-title')).toHaveText('IAPMEI Batalha 2026');
+  await expect(page.locator('#pl-draw')).toBeHidden();
+  const foot = page.locator('#pl-draw-foot');
+  await expect(foot).toBeVisible();
+  expect((await foot.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: 'tmp/screens/setup-draw-project-390.png', fullPage: true });
+  await foot.click();
+  await expect(page).toHaveURL(new RegExp(`#draw/${id}$`));
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(72);
+  await expect(page.locator('.sheet__title')).toHaveCount(0);
+});

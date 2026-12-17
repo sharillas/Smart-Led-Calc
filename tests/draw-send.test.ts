@@ -1,0 +1,237 @@
+import 'fake-indexeddb/auto';
+import { clear } from 'idb-keyval';
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { layoutToScreens } from '../src/core/layout';
+import type { Layout } from '../src/core/types';
+import { brandById, defaultController, getCatalog } from '../src/data/catalog';
+import { projectStore } from '../src/storage/db';
+import { projectItems } from '../src/storage/project-input';
+import { getProject, newProject, saveProject, type Project } from '../src/storage/projects';
+import { openSendToSetup } from '../src/ui/draw/send-sheet';
+import { createDrawStore, DRAW_KEY } from '../src/ui/draw/store';
+import { mountDraw } from '../src/ui/draw/view';
+
+const catalog = getCatalog();
+const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T;
+const $$ = <T extends Element = HTMLElement>(s: string) => [...document.querySelectorAll(s)] as T[];
+
+async function until(cond: () => boolean, ms = 3000): Promise<void> {
+  const t0 = Date.now();
+  while (!cond()) {
+    if (Date.now() - t0 > ms) throw new Error('timeout');
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
+function memStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}
+
+function type(input: HTMLInputElement, v: string): void {
+  input.value = v;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/** Forma do artboard: L (60 tiles, caixa 12 × 9) + pilar 2 × 8 → 76 tiles, ecrãs 6 × 4,5 m e 1 × 4 m. */
+const ARTBOARD: number[] = (() => {
+  const on: number[] = [];
+  for (let r = 2; r < 5; r++) for (let c = 2; c < 14; c++) on.push(r * 24 + c);
+  for (let r = 5; r < 11; r++) for (let c = 2; c < 6; c++) on.push(r * 24 + c);
+  for (let r = 3; r < 11; r++) for (let c = 18; c < 20; c++) on.push(r * 24 + c);
+  return on.sort((a, b) => a - b);
+})();
+const layoutOf = (cells: number[]): Layout => ({ cols: 24, rows: 12, cells: [...cells], maxPort: 16, pack: 'h' });
+/** Os 4 tiles da coluna 13 (fim do braço do L). */
+const ERASE = [2 * 24 + 13, 3 * 24 + 13, 4 * 24 + 13, 2 * 24 + 12];
+const reto = brandById(catalog, 'reto').short;
+
+let root: HTMLElement;
+let storage: Storage;
+let view: { destroy(): void } | null = null;
+
+beforeEach(async () => {
+  await clear(projectStore);
+  storage = memStorage();
+  location.hash = '';
+  root = document.createElement('div');
+  document.body.append(root);
+});
+afterEach(() => {
+  view?.destroy();
+  view = null;
+  document.body.replaceChildren();
+  document.body.className = '';
+});
+
+function store(cells: number[] = ARTBOARD, name = 'IAPMEI Batalha') {
+  return createDrawStore({ layout: layoutOf(cells), brandId: 'reto', name }, storage, catalog);
+}
+
+/** Projeto feito no Draw, com tudo separado (✓). */
+async function drawProject(cells: number[] = ARTBOARD): Promise<Project> {
+  const layout = layoutOf(cells);
+  const p = newProject({ name: 'Feira', client: 'CNEMA', brandId: 'reto', layout, screens: layoutToScreens(layout), createdBy: 'draw', source: { kind: 'draw', at: '2026-12-17T10:00:00.000Z' } });
+  const done = Object.fromEntries(projectItems(p, catalog).filter((i) => !i.warn).map((i) => [i.key, { status: 'done' as const }]));
+  return saveProject({ ...p, picking: { items: done, checkedBy: null, checkedAt: null } });
+}
+
+test('folha "Enviar para o Setup": campos, resumo, Criar projeto e CSP limpa', () => {
+  void openSendToSetup(store().get(), null);
+  expect($('.sheet__title').textContent).toBe('Enviar para o Setup');
+  const labels = $$('[role="dialog"] .label').map((l) => l.textContent);
+  for (const l of ['Nome do projeto', 'Cliente', 'Data do evento', 'Montagem', 'Redundância']) expect(labels).toContain(l);
+  expect($<HTMLInputElement>('#sd-name').value).toBe('IAPMEI Batalha');
+  expect($('#sd-summary').textContent).toBe(`2 ecrãs · 76 tiles · ${reto}`);
+  expect($('[data-red="ports"]').getAttribute('aria-pressed')).toBe('true');
+  expect($('[data-mount="chao"]').getAttribute('aria-pressed')).toBe('true');
+  expect($('#sd-go').textContent).toBe('Criar projeto');
+  expect($('#sd-note')).toBeNull();
+  expect(document.body.innerHTML).not.toMatch(/ on\w+=/);
+  expect($$('.sheet-scrim [style]').length).toBe(0);
+});
+
+test('nome obrigatório; Cancelar devolve null', async () => {
+  const s = openSendToSetup(store([0, 1], '').get(), null);
+  expect($('#sd-summary').textContent).toBe(`1 ecrã · 2 tiles · ${reto}`);
+  $<HTMLButtonElement>('#sd-go').click();
+  expect($('#sd-name-err').hidden).toBe(false);
+  expect($('#sd-name-err').textContent).toBe('Indica um nome');
+  $<HTMLButtonElement>('#sd-cancel').click();
+  expect(await s).toBeNull();
+});
+
+test('criar pelo Draw: projeto com layout e ecrãs derivados, toast, #setup/<id> e rascunho limpo', async () => {
+  const st = store();
+  view = mountDraw(root, { catalog, store: st });
+  const send = root.querySelector<HTMLButtonElement>('#dw-send')!;
+  expect(send.textContent).toBe('Enviar para o Setup');
+  send.click();
+  send.click(); // duplo toque: uma folha só
+  await until(() => !!$('#sd-go'));
+  await new Promise((r) => setTimeout(r, 20));
+  expect($$('[role="dialog"]').length).toBe(1);
+  type($('#sd-client'), 'IAPMEI');
+  type($('#sd-date'), '2027-01-14');
+  $<HTMLButtonElement>('[data-mount="suspenso"]').click();
+  $<HTMLButtonElement>('#sd-go').click();
+  await until(() => location.hash.startsWith('#setup/'));
+  const id = decodeURIComponent(location.hash.slice('#setup/'.length));
+  const p = (await getProject(id))!;
+  expect(p.name).toBe('IAPMEI Batalha');
+  expect(p.client).toBe('IAPMEI');
+  expect(p.eventDate).toBe('2027-01-14');
+  expect(p.mount).toBe('suspenso');
+  expect(p.redundancy).toBe('ports');
+  expect(p.brandId).toBe('reto');
+  expect(p.controllerId).toBe(defaultController(catalog).id);
+  expect(p.layout?.cells).toEqual(ARTBOARD);
+  expect(p.screens).toEqual([
+    { wM: 6, hM: 4.5 },
+    { wM: 1, hM: 4 },
+  ]);
+  expect(p.createdBy).toBe('draw');
+  expect(p.source?.kind).toBe('draw');
+  expect($('.toast__msg').textContent).toBe('Projeto criado');
+  expect(st.get().layout.cells).toEqual([]);
+  expect(st.get().name).toBe('');
+  expect(storage.getItem(DRAW_KEY)).toBeNull();
+});
+
+test('atualizar: quantidade igual mantém ✓, quantidade nova volta a "por separar" (changed)', async () => {
+  const existing = await drawProject();
+  const cells = ARTBOARD.filter((c) => !ERASE.includes(c));
+  const s = openSendToSetup(store(cells, '').get(), existing);
+  expect($('.sheet__title').textContent).toBe('Atualizar no Setup');
+  expect($<HTMLInputElement>('#sd-name').value).toBe('Feira');
+  expect($<HTMLInputElement>('#sd-client').value).toBe('CNEMA');
+  expect($('#sd-go').textContent).toBe('Atualizar projeto');
+  expect($('#sd-note').textContent).toBe("Mantém o que já está separado; os itens cuja quantidade mudar voltam a 'por separar'.");
+  $<HTMLButtonElement>('#sd-go').click();
+  const p = (await s)!;
+  expect(p.id).toBe(existing.id);
+  expect(p.createdAt).toBe(existing.createdAt);
+  expect(p.layout?.cells.length).toBe(72);
+  expect(p.screens).toEqual(layoutToScreens(p.layout!));
+  expect(p.picking.items['scr:tiles']).toEqual({ status: 'todo', changed: true });
+  expect(Object.values(p.picking.items).some((e) => e.status === 'done')).toBe(true);
+});
+
+test('atualizar sem mudanças mantém tudo separado', async () => {
+  const existing = await drawProject();
+  const s = openSendToSetup(store().get(), existing);
+  $<HTMLButtonElement>('#sd-go').click();
+  const p = (await s)!;
+  expect(p.picking.items).toEqual(existing.picking.items);
+});
+
+test('#draw/<id>: carrega a mesa do projeto, "a editar" e "Atualizar no Setup"; o rascunho fica', async () => {
+  const existing = await drawProject();
+  const st = createDrawStore({}, storage, catalog);
+  view = mountDraw(root, { catalog, store: st, projectId: existing.id });
+  await until(() => root.querySelectorAll('.dw-cell.is-on').length === 76);
+  expect(root.querySelector('#dw-editing')!.textContent).toBe('Projeto Feira · a editar');
+  const send = root.querySelector<HTMLButtonElement>('#dw-send')!;
+  expect(send.textContent).toBe('Atualizar no Setup');
+  expect(st.get().brandId).toBe('reto');
+  expect(st.get().name).toBe('Feira');
+  // Apagar 4 tiles e atualizar.
+  for (const c of ERASE) st.paint(c, false);
+  send.click();
+  await until(() => !!$('#sd-go'));
+  $<HTMLButtonElement>('#sd-go').click();
+  await until(() => location.hash === `#setup/${existing.id}`);
+  const p = (await getProject(existing.id))!;
+  expect(p.layout?.cells.length).toBe(72);
+  expect(p.picking.items['scr:tiles']).toEqual({ status: 'todo', changed: true });
+  expect($('.toast__msg').textContent).toBe('Projeto atualizado');
+  expect(st.get().layout.cells.length).toBe(72);
+});
+
+test('#draw/<id> de um projeto sem layout: toast e volta a #draw', async () => {
+  const p = await saveProject(newProject({ name: 'Manual', screens: [{ wM: 2, hM: 2 }] }));
+  view = mountDraw(root, { catalog, store: createDrawStore({}, storage, catalog), projectId: p.id });
+  await until(() => location.hash === '#draw');
+  expect($('.toast__msg').textContent).toBe('Este projeto não foi feito no Draw');
+  expect(root.querySelector<HTMLElement>('#dw-editing')!.hidden).toBe(true);
+});
+
+test('#draw/<id> com outro rascunho na mesa: pergunta; Cancelar mantém a mesa', async () => {
+  const existing = await drawProject();
+  const st = store([0, 1, 2], 'Outro');
+  view = mountDraw(root, { catalog, store: st, projectId: existing.id });
+  await until(() => !!$('#dw-replace-go'));
+  expect($('.sheet__title').textContent).toBe('Substituir a mesa atual?');
+  expect($('[role="dialog"] .sheet__text').textContent).toBe('A mesa tem 3 tiles pintados que não foram enviados.');
+  $<HTMLButtonElement>('#dw-replace-cancel').click();
+  await until(() => location.hash === '#draw');
+  expect(st.get().layout.cells).toEqual([0, 1, 2]);
+  expect(st.get().name).toBe('Outro');
+});
+
+test('#draw/<id> com outro rascunho: Substituir carrega o projeto', async () => {
+  const existing = await drawProject();
+  const st = store([0, 1, 2], 'Outro');
+  view = mountDraw(root, { catalog, store: st, projectId: existing.id });
+  await until(() => !!$('#dw-replace-go'));
+  $<HTMLButtonElement>('#dw-replace-go').click();
+  await until(() => st.get().layout.cells.length === 76);
+  expect(root.querySelector('#dw-editing')!.textContent).toBe('Projeto Feira · a editar');
+});
+
+test('#draw/<id> com a mesma mesa não pergunta', async () => {
+  const existing = await drawProject();
+  const st = store();
+  view = mountDraw(root, { catalog, store: st, projectId: existing.id });
+  await until(() => !root.querySelector<HTMLElement>('#dw-editing')!.hidden);
+  expect($('#dw-replace-go')).toBeNull();
+});

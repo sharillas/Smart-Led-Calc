@@ -36,6 +36,19 @@
   color: var(--text2);
 }
 
+/* "Projeto X · a editar" (#draw/<id>): à esquerda, empurra o resto do cabeçalho para a direita. */
+.dw-head__edit {
+  margin: 0 auto 0 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-body), sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--accent);
+}
+
 .dw-head__inp.inp {
   width: 220px;
   height: 36px;
@@ -318,7 +331,8 @@
     flex: 1 1 0;
   }
 
-  .dw-head__lbl {
+  .dw-head__lbl,
+  .dw-head__edit {
     flex-basis: 100%;
   }
 

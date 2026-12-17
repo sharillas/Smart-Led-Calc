@@ -170,7 +170,7 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
   function header(): HTMLElement {
     const brand = catalog.brands.find((b) => b.id === p.brandId)?.short ?? '';
     const date = p.eventDate ? fmtDate(p.eventDate) : '';
-    const meta = [date || 'Sem data', plural(p.screens.length, 'ecrã', 'ecrãs'), `${fmtInt(tiles)} tiles`, brand, p.mount === 'suspenso' ? 'Suspenso' : 'Chão']
+    const meta = [date || 'Sem data', plural(p.screens.length, 'ecrã', 'ecrãs'), `${fmtInt(tiles)} tiles`, p.layout ? 'forma livre' : '', brand, p.mount === 'suspenso' ? 'Suspenso' : 'Chão']
       .filter(Boolean)
       .join(' · ');
     return el(
@@ -188,6 +188,8 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
           el('span', { class: 'pl-share__lbl' }, 'Partilhar'),
         ),
         el('button', { type: 'button', class: 'pl-edit', id: 'pl-edit', onClick: () => void onEdit() }, 'Editar'),
+        // Feito no Draw: os ecrãs mudam-se na mesa. Telemóvel: passa para o fim da lista, como "Apagar projeto".
+        ...(p.layout ? [el('button', { type: 'button', class: 'pl-edit pl-draw--head', id: 'pl-draw', onClick: () => openInDraw() }, 'Abrir no Draw')] : []),
         el(
           'button',
           { type: 'button', class: 'pl-edit pl-share pl-del pl-del--head', id: 'pl-delete', 'aria-label': 'Apagar projeto', onClick: () => onDelete() },
@@ -389,7 +391,8 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
     const body = groups.length ? groups : [el('p', { class: 'setup-none' }, 'Este projeto ainda não tem ecrãs. Usa Editar para os adicionar.')];
     // Telemóvel: o cabeçalho não tem espaço para mais um botão; "Apagar projeto" fica no fim da lista.
     const delFoot = el('button', { type: 'button', class: 'pl-del-foot', id: 'pl-delete-foot', onClick: () => onDelete() }, 'Apagar projeto');
-    const node = panel('lista', progWrap, el('div', { class: 'pl-groups' }, ...body), delFoot);
+    const drawFoot = p.layout ? [el('button', { type: 'button', class: 'pl-draw-foot', id: 'pl-draw-foot', onClick: () => openInDraw() }, 'Abrir no Draw')] : [];
+    const node = panel('lista', progWrap, el('div', { class: 'pl-groups' }, ...body), ...drawFoot, delFoot);
     refreshProgress();
     return node;
   }
@@ -607,6 +610,12 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       ],
       onClose: () => (busy = false),
     });
+  }
+
+  /** Projeto feito no Draw: volta à mesa para mudar a forma (`#draw/<id>`). */
+  function openInDraw(): void {
+    if (busy) return;
+    window.location.hash = '#draw/' + p.id;
   }
 
   async function onEdit(): Promise<void> {
