@@ -15,6 +15,8 @@
   --err-bg: #4a2328;
   --err-border: #8a3a45;
   --err-text: #ff9fb0;
+  /* Texto sobre --err (botão destrutivo). */
+  --on-err: #1f0a0c;
   /* Texto forte num cartão "em falta" (artboard Setup — picking list). */
   --err-strong: #ffc2cc;
   /* Ícones e rótulos desativados. */

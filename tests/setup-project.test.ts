@@ -419,3 +419,39 @@ test('onChange: avisa depois de gravar cada alteração (o painel largo atualiza
   await until(() => onChange.mock.calls.length === 1);
   expect((await getProject(p.id))!.picking.items['scr:tiles']).toEqual({ status: 'done' });
 });
+
+test('Apagar projeto: confirmação com o nome; Apagar apaga, avisa e volta ao Setup', async () => {
+  const p = await composite();
+  window.location.hash = '#setup/' + p.id;
+  await open(p);
+  const del = $<HTMLButtonElement>('#pl-delete');
+  expect(del.getAttribute('aria-label')).toBe('Apagar projeto');
+  del.click();
+  await until(() => !!$('[role="dialog"]'));
+  expect($('.sheet__title').textContent).toBe('Apagar «IAPMEI Batalha»?');
+  expect($('.sheet__body').textContent).toBe('Esta ação não pode ser anulada.');
+  expect($$('.sheet__act').map((b) => b.textContent)).toEqual(['Cancelar', 'Apagar']);
+  expect($('#pd-go').classList.contains('btn-danger')).toBe(true);
+  $<HTMLButtonElement>('#pd-go').click();
+  await until(() => window.location.hash === '#setup');
+  expect(await getProject(p.id)).toBeUndefined();
+  expect(document.body.textContent).toContain('Projeto apagado');
+  window.location.hash = '';
+});
+
+test('Apagar projeto: Cancelar mantém o projeto', async () => {
+  const p = await composite();
+  window.location.hash = '#setup/' + p.id;
+  await open(p);
+  $<HTMLButtonElement>('#pl-delete').click();
+  await until(() => !!$('[role="dialog"]'));
+  $<HTMLButtonElement>('#pd-cancel').click();
+  await until(() => !document.body.classList.contains('sheet-open'));
+  expect(window.location.hash).toBe('#setup/' + p.id);
+  expect((await getProject(p.id))?.name).toBe('IAPMEI Batalha');
+  // Continua a dar para marcar itens (a página não ficou presa em "ocupada").
+  btn('scr:tiles', 'done').click();
+  await view!.settled();
+  expect((await getProject(p.id))!.picking.items['scr:tiles']?.status).toBe('done');
+  window.location.hash = '';
+});

@@ -354,6 +354,55 @@ test('Setup largo 1280×800: painel dividido, selecionar um projeto sem remontar
   await expect(page.locator('.pcard[aria-current="page"]')).toHaveCount(0);
 });
 
+test('Apagar projeto 1280×800: confirmação, painel direito vazio e lista sem o cartão', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/#setup');
+  await seedProjects(page);
+  await page.reload();
+  await expect(page.locator('.pcard')).toHaveCount(3);
+  await page.locator('.pcard', { hasText: 'Gala Smartchoice — Porto' }).click();
+  await expect(page.locator('.setup-split__main .pl-title')).toHaveText('Gala Smartchoice — Porto');
+  const del = page.locator('#pl-delete');
+  expect((await del.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await del.click();
+  await expect(page.locator('.sheet__title')).toHaveText('Apagar «Gala Smartchoice — Porto»?');
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/delete-1280.png' });
+  // Cancelar: fica tudo igual.
+  await page.locator('#pd-cancel').click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator('.pcard')).toHaveCount(3);
+  await del.click();
+  await page.locator('#pd-go').click();
+  await expect(page.getByText('Projeto apagado')).toBeVisible();
+  await expect(page).toHaveURL(/#setup$/);
+  await expect(page.locator('.setup-pick__title')).toHaveText('Escolhe um projeto');
+  await expect(page.locator('.pcard')).toHaveCount(2);
+  await expect(page.locator('.pcard', { hasText: 'Gala Smartchoice — Porto' })).toHaveCount(0);
+});
+
+test('Apagar projeto 390×844: no fim da lista (o cabeçalho fica com Partilhar e Editar)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openIapmei(page);
+  await expect(page.locator('#pl-delete')).toBeHidden();
+  const foot = page.locator('#pl-delete-foot');
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(foot).toBeVisible();
+  const box = (await foot.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  // Não fica por baixo do rodapé fixo (Enviar faltas / PDF / Conferir).
+  const bar = (await page.locator('.pl-foot').boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/delete-390.png' });
+  await foot.click();
+  await expect(page.locator('.sheet__title')).toHaveText('Apagar «IAPMEI Batalha 2026»?');
+  await page.locator('#pd-cancel').click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator('.pl-title')).toHaveText('IAPMEI Batalha 2026');
+});
+
 test('Voltar com uma folha aberta fecha a folha', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#calculator');

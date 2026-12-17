@@ -3,6 +3,8 @@ import { el, svg } from './dom';
 export type SheetAction = {
   label: string;
   primary?: boolean;
+  /** Ação destrutiva (vermelha), ex.: "Apagar". */
+  danger?: boolean;
   id?: string;
   disabled?: boolean;
   onClick: () => void;
@@ -116,7 +118,7 @@ export function openSheet(opts: SheetOptions): Sheet {
       'button',
       {
         type: 'button',
-        class: a.primary ? 'btn btn-primary sheet__act' : 'btn sheet__act',
+        class: a.primary ? 'btn btn-primary sheet__act' : a.danger ? 'btn btn-danger sheet__act' : 'btn sheet__act',
         ...(a.id ? { id: a.id } : {}),
         disabled: Boolean(a.disabled),
         onClick: () => a.onClick(),

@@ -3,7 +3,7 @@ import { pickingItems } from '../../core/picking';
 import type { Catalog, PickingGroup, PickingItem, ProjectResult } from '../../core/types';
 import { getCatalog } from '../../data/catalog';
 import { checkProject, setItemStatus, setMissing } from '../../storage/picking-state';
-import { getProject, projectProgress, projectState, saveProject, type Project } from '../../storage/projects';
+import { deleteProject, getProject, projectProgress, projectState, saveProject, type Project } from '../../storage/projects';
 import { shareSummary } from '../calculator/share';
 import { cls, el, svg } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
@@ -59,6 +59,7 @@ function icon(d: string, size: number, width = '2.2'): SVGElement {
 
 const CHECK = 'M5 12l5 5 9-10';
 const SHARE = 'M12 4v11M8 8l4-4 4 4M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5';
+const TRASH = 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3';
 const WARN = 'M12 9v4M12 17h.01M10.3 3.9L2.5 18a2 2 0 001.7 3h15.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z';
 
 /** Texto de "Enviar faltas": uma linha por item em falta, `<missing> de <qty>`. */
@@ -116,6 +117,7 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
   let saving: Promise<void> = Promise.resolve();
   let busy = false;
   let sharing = false;
+  let deleted = false;
 
   const page = el('section', { class: 'pl', 'aria-labelledby': 'pl-title' });
   root.replaceChildren(page);
@@ -129,6 +131,8 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
   let conferSlot: HTMLElement | null = null;
 
   function persist(): void {
+    // Projeto apagado: um toque atrasado não o volta a criar.
+    if (deleted) return;
     const snap = p;
     saving = saving
       .then(() => saveProject(snap))
@@ -184,6 +188,12 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
           el('span', { class: 'pl-share__lbl' }, 'Partilhar'),
         ),
         el('button', { type: 'button', class: 'pl-edit', id: 'pl-edit', onClick: () => void onEdit() }, 'Editar'),
+        el(
+          'button',
+          { type: 'button', class: 'pl-edit pl-share pl-del pl-del--head', id: 'pl-delete', 'aria-label': 'Apagar projeto', onClick: () => onDelete() },
+          icon(TRASH, 20, '2'),
+          el('span', { class: 'pl-share__lbl' }, 'Apagar'),
+        ),
       ),
     );
   }
@@ -377,7 +387,9 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       return el('section', { class: 'pl-group', 'aria-labelledby': `pl-g-${g.id}` }, el('h3', { class: 'pl-group__label', id: `pl-g-${g.id}` }, g.label), ...nodes);
     }).filter((n): n is HTMLElement => !!n);
     const body = groups.length ? groups : [el('p', { class: 'setup-none' }, 'Este projeto ainda não tem ecrãs. Usa Editar para os adicionar.')];
-    const node = panel('lista', progWrap, el('div', { class: 'pl-groups' }, ...body));
+    // Telemóvel: o cabeçalho não tem espaço para mais um botão; "Apagar projeto" fica no fim da lista.
+    const delFoot = el('button', { type: 'button', class: 'pl-del-foot', id: 'pl-delete-foot', onClick: () => onDelete() }, 'Apagar projeto');
+    const node = panel('lista', progWrap, el('div', { class: 'pl-groups' }, ...body), delFoot);
     refreshProgress();
     return node;
   }
@@ -554,6 +566,47 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
     } finally {
       sharing = false;
     }
+  }
+
+  /** "Apagar projeto": confirmação com o nome; depois volta ao Setup (no painel largo, ao estado vazio). */
+  function onDelete(): void {
+    if (busy) return;
+    busy = true;
+    const name = p.name || 'Sem nome';
+    const go = async (): Promise<void> => {
+      sheet.buttons.forEach((b) => (b.disabled = true));
+      deleted = true;
+      try {
+        // Gravações pendentes primeiro: nenhuma volta a criar o projeto depois de apagado.
+        await saving;
+        await deleteProject(p.id);
+        sheet.close();
+        toast('Projeto apagado');
+        window.location.hash = '#setup';
+      } catch {
+        deleted = false;
+        sheet.close();
+        toast('Não foi possível apagar o projeto');
+      } finally {
+        busy = false;
+      }
+    };
+    const sheet = openSheet({
+      title: `Apagar «${name}»?`,
+      body: el('p', { class: 'sheet__text' }, 'Esta ação não pode ser anulada.'),
+      actions: [
+        {
+          label: 'Cancelar',
+          id: 'pd-cancel',
+          onClick: () => {
+            sheet.close();
+            busy = false;
+          },
+        },
+        { label: 'Apagar', id: 'pd-go', danger: true, onClick: () => void go() },
+      ],
+      onClose: () => (busy = false),
+    });
   }
 
   async function onEdit(): Promise<void> {

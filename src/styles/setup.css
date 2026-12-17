@@ -950,6 +950,43 @@
   gap: 6px;
 }
 
+/* Apagar projeto: ação secundária destrutiva (confirmação numa folha). */
+.pl-del {
+  color: var(--err-text);
+}
+
+.pl-del-foot {
+  display: none;
+}
+
+/* Telemóvel: o cabeçalho fica com Partilhar e Editar; "Apagar projeto" passa para o fim da lista. */
+@media (max-width: 519px) {
+  .pl-del--head {
+    display: none;
+  }
+
+  .pl-del-foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 44px;
+    margin-top: 16px;
+    border: 1px solid var(--err-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--err-text);
+    font-family: var(--font-display), sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .pl-del-foot:active {
+    transform: scale(0.98);
+  }
+}
+
 /* Telemóvel: só o ícone (44 × 44) ao lado de Editar; o nome acessível vem do aria-label. */
 @media (max-width: 519px) {
   .pl-share {
