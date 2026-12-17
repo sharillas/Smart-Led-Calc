@@ -1,0 +1,237 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { getCatalog } from '../src/data/catalog';
+import { createDrawStore } from '../src/ui/draw/store';
+import { mountDraw } from '../src/ui/draw/view';
+
+const catalog = getCatalog();
+
+function memStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}
+
+const cell = (root: HTMLElement, i: number) => root.querySelector<HTMLButtonElement>(`.dw-cell[data-i="${i}"]`)!;
+const on = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.dw-cell.is-on')].map((b) => Number(b.dataset.i));
+
+function pointer(type: string, target: EventTarget, extra: PointerEventInit = {}): void {
+  target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, button: 0, pointerType: 'mouse', ...extra }));
+}
+
+/** Arrasto simulado: `pointerdown` na primeira célula, `pointermove` sobre as seguintes (via elementFromPoint), `pointerup`. */
+function drag(root: HTMLElement, cells: number[]): void {
+  const table = root.querySelector<HTMLElement>('.dw-table')!;
+  const [first, ...rest] = cells;
+  pointer('pointerdown', cell(root, first!));
+  for (const i of rest) {
+    const spy = vi.spyOn(document, 'elementFromPoint').mockReturnValue(cell(root, i));
+    pointer('pointermove', table, { clientX: i, clientY: 1 });
+    spy.mockRestore();
+  }
+  pointer('pointerup', table);
+}
+
+let root: HTMLElement;
+beforeEach(() => {
+  root = document.createElement('div');
+  document.body.append(root);
+});
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.useRealTimers();
+});
+
+test('mesa: 12 linhas × 24 células, aria-label "Vazio · coluna C linha R"', () => {
+  mountDraw(root, { catalog, store: createDrawStore({}, null) });
+  const table = root.querySelector('.dw-table')!;
+  expect(table.getAttribute('role')).toBe('grid');
+  expect(table.getAttribute('aria-label')).toBe('Mesa 24 × 12 m');
+  expect(root.querySelectorAll('.dw-table [role="row"]').length).toBe(12);
+  expect(root.querySelectorAll('.dw-cell').length).toBe(288);
+  expect(cell(root, 26).getAttribute('aria-label')).toBe('Vazio · coluna 3 linha 2');
+  expect(root.querySelectorAll('.dw-cell[tabindex="0"]').length).toBe(1);
+  expect(root.querySelector('.dw-hint')!.textContent).toBe('Mesa vazia — escolhe Pintar e clica nos quadrados.');
+  expect(root.querySelector<HTMLButtonElement>('#dw-send')!.disabled).toBe(true);
+  expect(root.querySelector('#dw-name')!.getAttribute('placeholder')).toBe('ex.: IAPMEI Batalha 2026');
+  expect(root.querySelector('label[for="dw-name"]')!.textContent).toBe('Projeto');
+});
+
+test('arrastar pinta 3 células, uma vez cada; Sinal: c-0 e número 1 no início do circuito', () => {
+  const store = createDrawStore({}, null);
+  const fn = vi.fn();
+  store.subscribe(fn);
+  mountDraw(root, { catalog, store });
+  const cells0 = [...root.querySelectorAll('.dw-cell')];
+  drag(root, [50, 51, 51, 52]);
+  expect(on(root)).toEqual([50, 51, 52]);
+  expect(fn).toHaveBeenCalledTimes(3);
+  expect(cell(root, 51).getAttribute('aria-label')).toBe('Tile pintado · coluna 4 linha 3');
+  // Sinal (defeito): ecrã 3 × 1, coluna par de baixo para cima → início na primeira coluna.
+  expect(cell(root, 50).classList.contains('c-0')).toBe(true);
+  expect(cell(root, 50).textContent).toBe('1');
+  expect(cell(root, 51).textContent).toBe('');
+  expect(root.querySelector('.dw-hint')!.textContent).toBe(
+    '1 ecrã · 1 circuito · 1× NovaStar MCTRL 4K · cada ecrã é um conjunto de tiles ligados entre si',
+  );
+  expect(root.querySelector<HTMLButtonElement>('#dw-send')!.disabled).toBe(false);
+  // Os 288 botões são os mesmos (não se recria a mesa).
+  expect([...root.querySelectorAll('.dw-cell')].every((b, i) => b === cells0[i])).toBe(true);
+  // Mover sem botão premido não pinta.
+  const spy = vi.spyOn(document, 'elementFromPoint').mockReturnValue(cell(root, 60));
+  pointer('pointermove', root.querySelector('.dw-table')!);
+  spy.mockRestore();
+  expect(cell(root, 60).classList.contains('is-on')).toBe(false);
+});
+
+test('vistas: Power mostra L1, Plano marca acima do stock; legenda muda', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  drag(root, [50, 51, 52]);
+  (root.querySelector('[data-view="power"]') as HTMLButtonElement).click();
+  expect(store.get().view).toBe('power');
+  expect(root.querySelector('[data-view="power"]')!.getAttribute('aria-pressed')).toBe('true');
+  expect(cell(root, 51).classList.contains('ph-0')).toBe(true);
+  expect(cell(root, 51).textContent).toBe('L1');
+  expect(root.querySelector('.dw-legend')!.textContent).toBe('L1 âmbar · L2 azul · L3 verde · CE1+2 = L1, CE3+4 = L2, CE5+6 = L3');
+  (root.querySelector('[data-view="plano"]') as HTMLButtonElement).click();
+  expect(cell(root, 51).textContent).toBe('');
+  expect(root.querySelector('.dw-legend')!.textContent).toBe('branco = tile em stock · vermelho = acima do stock');
+  expect(root.querySelectorAll('.is-over').length).toBe(0);
+  // Unillumin (stock 80) com 90 tiles: 10 a vermelho.
+  for (let i = 100; i < 190; i++) store.paint(i, true);
+  for (const i of [50, 51, 52]) store.paint(i, false);
+  (root.querySelector('[data-brand="uni"]') as HTMLButtonElement).click();
+  expect(root.querySelectorAll('.dw-cell.is-on').length).toBe(90);
+  expect(root.querySelectorAll('.dw-cell.is-over').length).toBe(10);
+  (root.querySelector('[data-view="sinal"]') as HTMLButtonElement).click();
+  expect(root.querySelector('.dw-legend')!.textContent).toBe('cor + número = circuito de sinal · coluna a coluna, serpentina');
+  expect(root.querySelectorAll('.is-over').length).toBe(0);
+});
+
+test('Apagar remove por arrasto', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  drag(root, [50, 51, 52]);
+  (root.querySelector('[data-tool="erase"]') as HTMLButtonElement).click();
+  expect(store.get().tool).toBe('erase');
+  drag(root, [51, 52]);
+  expect(on(root)).toEqual([50]);
+  expect(cell(root, 51).getAttribute('aria-label')).toBe('Vazio · coluna 4 linha 3');
+});
+
+test('teclado: setas movem o foco (roving tabindex), Espaço e Enter alternam', () => {
+  mountDraw(root, { catalog, store: createDrawStore({}, null) });
+  const first = cell(root, 0);
+  expect(first.tabIndex).toBe(0);
+  first.focus();
+  first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  expect(document.activeElement).toBe(cell(root, 1));
+  expect(cell(root, 1).tabIndex).toBe(0);
+  expect(first.tabIndex).toBe(-1);
+  cell(root, 1).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+  expect(document.activeElement).toBe(cell(root, 25));
+  cell(root, 25).dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+  expect(on(root)).toEqual([25]);
+  cell(root, 25).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  expect(on(root)).toEqual([]);
+  // Nas margens não sai da mesa.
+  cell(root, 25).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  cell(root, 24).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+  expect(document.activeElement).toBe(cell(root, 24));
+});
+
+test('tiles por porta: − / + entre 4 e 16', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  const less = root.querySelector<HTMLButtonElement>('[data-step="max-"]')!;
+  const more = root.querySelector<HTMLButtonElement>('[data-step="max+"]')!;
+  expect(root.querySelector('#dw-maxport')!.textContent).toBe('16');
+  expect(more.disabled).toBe(true);
+  less.click();
+  expect(root.querySelector('#dw-maxport')!.textContent).toBe('15');
+  for (let k = 0; k < 20; k++) less.click();
+  expect(store.get().layout.maxPort).toBe(4);
+  expect(less.disabled).toBe(true);
+});
+
+test('nome do projeto vai para o store', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  const inp = root.querySelector<HTMLInputElement>('#dw-name')!;
+  inp.value = 'Batalha';
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
+  expect(store.get().name).toBe('Batalha');
+});
+
+test('Limpar mesa: sem folha com a mesa vazia; com tiles pede confirmação e, confirmada, zera', async () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  const clear = root.querySelector<HTMLButtonElement>('#dw-clear')!;
+  clear.click();
+  expect(document.querySelector('.sheet')).toBeNull();
+  drag(root, [50, 51]);
+  clear.click();
+  expect(document.querySelector('.sheet__title')!.textContent).toBe('Limpar a mesa?');
+  expect(document.querySelector('.sheet__text')!.textContent).toBe('Os 2 tiles pintados são apagados.');
+  (document.querySelector('#dw-clear-cancel') as HTMLButtonElement).click();
+  expect(store.get().layout.cells).toEqual([50, 51]);
+  clear.click();
+  (document.querySelector('#dw-clear-go') as HTMLButtonElement).click();
+  expect(store.get().layout.cells).toEqual([]);
+  expect(on(root)).toEqual([]);
+});
+
+test('recarregar: mountDraw novo com o mesmo Storage devolve a mesa igual (Review Focus 3)', () => {
+  vi.useFakeTimers();
+  const storage = memStorage();
+  const a = mountDraw(root, { catalog, store: createDrawStore({}, storage) });
+  drag(root, [50, 51, 52]);
+  (root.querySelector('[data-view="power"]') as HTMLButtonElement).click();
+  (root.querySelector('[data-brand="omega"]') as HTMLButtonElement).click();
+  root.querySelector<HTMLButtonElement>('[data-step="max-"]')!.click();
+  vi.advanceTimersByTime(200);
+  a.destroy();
+  const root2 = document.createElement('div');
+  document.body.append(root2);
+  mountDraw(root2, { catalog, store: createDrawStore({}, storage) });
+  expect(on(root2)).toEqual([50, 51, 52]);
+  expect(root2.querySelector('[data-view="power"]')!.getAttribute('aria-pressed')).toBe('true');
+  expect(root2.querySelector('[data-brand="omega"]')!.getAttribute('aria-pressed')).toBe('true');
+  expect(root2.querySelector('#dw-maxport')!.textContent).toBe('15');
+  expect(cell(root2, 50).textContent).toBe('L1');
+});
+
+test('dois ecrãs e uma ponte → um ecrã (Review Focus 1)', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  drag(root, [50, 74]);
+  drag(root, [52, 76]);
+  expect(root.querySelector('.dw-hint')!.textContent).toMatch(/^2 ecrãs · 2 circuitos/);
+  drag(root, [51]);
+  expect(root.querySelector('.dw-hint')!.textContent).toMatch(/^1 ecrã · 1 circuito ·/);
+});
+
+test('CSP: sem handlers inline nem style escrito', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  drag(root, [50, 51, 52]);
+  expect(root.innerHTML).not.toMatch(/ on\w+=/);
+  for (const n of root.querySelectorAll('[style]')) expect(n.getAttribute('style')).toMatch(/^(\s*--[\w-]+:\s*[^;]+;?)*\s*$/);
+  expect(root.querySelector('aside.dw-panel')).not.toBeNull();
+});
+
+test('destroy tira as subscrições', () => {
+  const store = createDrawStore({}, null);
+  const m = mountDraw(root, { catalog, store });
+  m.destroy();
+  store.paint(0, true);
+  expect(cell(root, 0)?.classList.contains('is-on') ?? false).toBe(false);
+});

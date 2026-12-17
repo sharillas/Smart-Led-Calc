@@ -1,0 +1,175 @@
+import { detectScreens } from '../../core/layout';
+import { circuitOffsets, circuitPaths } from '../../core/plan-geometry';
+import { LAYOUT_COLS, LAYOUT_ROWS } from '../../core/types';
+import type { ProjectResult } from '../../core/types';
+import { el } from '../shared/dom';
+import type { DrawState, DrawStore } from './store';
+
+const N = LAYOUT_COLS * LAYOUT_ROWS;
+/** Cores de circuito (`.c-0…c-7` em draw.css, iguais a `DIAG_PAL`). */
+const PAL_N = 8;
+
+type CellInfo = { circuit: number; start: boolean; phase: number; order: number };
+
+/** Por célula da mesa: circuito global, se é o início do circuito, fase e ordem global de cablagem. */
+export function cellInfo(state: DrawState, r: ProjectResult): (CellInfo | undefined)[] {
+  const out: (CellInfo | undefined)[] = new Array(N);
+  const boxes = detectScreens(state.layout);
+  const offs = circuitOffsets(r.screens);
+  r.screens.forEach((s, si) => {
+    const box = boxes[si];
+    if (!box) return;
+    const order = r.stockOrder?.[si];
+    circuitPaths(s).forEach((path, ci) => {
+      const g = (offs[si] ?? 0) + ci;
+      const phase = r.electrical.phases[g] ?? 0;
+      path.forEach((t, k) => {
+        const i = (box.minRow + t.row) * LAYOUT_COLS + box.minCol + t.col;
+        out[i] = { circuit: g, start: k === 0, phase, order: order?.[t.row * s.tw + t.col] ?? 0 };
+      });
+    });
+  });
+  return out;
+}
+
+function label(i: number, on: boolean): string {
+  return `${on ? 'Tile pintado' : 'Vazio'} · coluna ${(i % LAYOUT_COLS) + 1} linha ${Math.floor(i / LAYOUT_COLS) + 1}`;
+}
+
+/**
+ * Mesa 24 × 12: 288 `<button>` criados uma vez. Pinta por `pointerdown` + arrasto (`pointermove` com
+ * captura e `elementFromPoint`, funciona com toque); teclado com foco itinerante (setas) e Espaço/Enter.
+ */
+export function createTable(store: DrawStore) {
+  const cells: HTMLButtonElement[] = [];
+  const nums: HTMLSpanElement[] = [];
+  // Chave "classes|número" por célula; todas começam vazias.
+  const cache: string[] = new Array<string>(N).fill('dw-cell|');
+  const rows: HTMLElement[] = [];
+  let focusI = 0;
+
+  for (let r = 0; r < LAYOUT_ROWS; r++) {
+    const row = el('div', { role: 'row', class: 'dw-row' });
+    for (let c = 0; c < LAYOUT_COLS; c++) {
+      const i = r * LAYOUT_COLS + c;
+      const n = el('span', { class: 'dw-cell__n', 'aria-hidden': 'true' });
+      const b = el('button', { type: 'button', role: 'gridcell', class: 'dw-cell', 'data-i': String(i), tabindex: i === 0 ? '0' : '-1', 'aria-label': label(i, false) }, n);
+      cells.push(b);
+      nums.push(n);
+      row.append(b);
+    }
+    rows.push(row);
+  }
+  const node = el('div', { class: 'dw-table', role: 'grid', 'aria-label': `Mesa ${LAYOUT_COLS} × ${LAYOUT_ROWS} m` }, ...rows);
+
+  const indexOf = (t: EventTarget | null): number => {
+    const b = t instanceof Element ? t.closest<HTMLElement>('.dw-cell') : null;
+    if (!b || !node.contains(b)) return -1;
+    const i = Number(b.dataset.i);
+    return Number.isInteger(i) ? i : -1;
+  };
+
+  function moveFocus(i: number, focus = true): void {
+    if (i < 0 || i >= N) return;
+    const prev = cells[focusI];
+    if (prev && focusI !== i) prev.tabIndex = -1;
+    focusI = i;
+    const b = cells[i];
+    if (!b) return;
+    b.tabIndex = 0;
+    if (focus) b.focus({ preventScroll: false });
+  }
+
+  // ---- Ponteiro: um traço pinta (ou apaga) cada célula uma só vez.
+  let stroke: { pointerId: number; on: boolean; done: Set<number> } | null = null;
+  const apply = (i: number): void => {
+    if (!stroke || i < 0 || stroke.done.has(i)) return;
+    stroke.done.add(i);
+    store.paint(i, stroke.on);
+  };
+  const onDown = (e: PointerEvent): void => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const i = indexOf(e.target);
+    if (i < 0) return;
+    e.preventDefault();
+    stroke = { pointerId: e.pointerId, on: store.get().tool === 'paint', done: new Set() };
+    try {
+      node.setPointerCapture(e.pointerId);
+    } catch {
+      // Sem captura (ponteiro já solto): o traço acaba no pointerup.
+    }
+    moveFocus(i);
+    apply(i);
+  };
+  const onMove = (e: PointerEvent): void => {
+    if (!stroke || e.pointerId !== stroke.pointerId) return;
+    apply(indexOf(document.elementFromPoint(e.clientX, e.clientY)));
+  };
+  const onEnd = (e: PointerEvent): void => {
+    if (stroke && e.pointerId === stroke.pointerId) stroke = null;
+  };
+  node.addEventListener('pointerdown', onDown);
+  node.addEventListener('pointermove', onMove);
+  node.addEventListener('pointerup', onEnd);
+  node.addEventListener('pointercancel', onEnd);
+  node.addEventListener('lostpointercapture', onEnd);
+
+  // ---- Teclado
+  node.addEventListener('keydown', (e) => {
+    const i = indexOf(e.target);
+    if (i < 0) return;
+    const c = i % LAYOUT_COLS;
+    const r = Math.floor(i / LAYOUT_COLS);
+    let next = -1;
+    if (e.key === 'ArrowRight' && c < LAYOUT_COLS - 1) next = i + 1;
+    else if (e.key === 'ArrowLeft' && c > 0) next = i - 1;
+    else if (e.key === 'ArrowDown' && r < LAYOUT_ROWS - 1) next = i + LAYOUT_COLS;
+    else if (e.key === 'ArrowUp' && r > 0) next = i - LAYOUT_COLS;
+    else if (e.key === 'Home') next = r * LAYOUT_COLS;
+    else if (e.key === 'End') next = r * LAYOUT_COLS + LAYOUT_COLS - 1;
+    else if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      store.paint(i, !store.get().layout.cells.includes(i));
+      return;
+    } else if (e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      return;
+    } else return;
+    e.preventDefault();
+    moveFocus(next);
+  });
+
+  /** Atualiza só as células cujo estado (classe/número) mudou. */
+  function render(state: DrawState, r: ProjectResult, stock: number): void {
+    const info = cellInfo(state, r);
+    for (let i = 0; i < N; i++) {
+      const x = info[i];
+      let klass = 'dw-cell';
+      let n = '';
+      if (x) {
+        klass += ' is-on';
+        if (state.view === 'plano') {
+          if (x.order > stock) klass += ' is-over';
+        } else if (state.view === 'sinal') {
+          klass += ` c-${x.circuit % PAL_N}`;
+          if (x.start) n = String(x.circuit + 1);
+        } else {
+          klass += ` ph-${x.phase}`;
+          n = `L${x.phase + 1}`;
+        }
+      }
+      const key = `${klass}|${n}`;
+      if (cache[i] === key) continue;
+      const b = cells[i];
+      const span = nums[i];
+      if (!b || !span) continue;
+      const wasOn = (cache[i] ?? '').includes(' is-on');
+      cache[i] = key;
+      b.className = klass;
+      span.textContent = n;
+      if (wasOn !== Boolean(x)) b.setAttribute('aria-label', label(i, Boolean(x)));
+    }
+  }
+
+  return { node, render };
+}

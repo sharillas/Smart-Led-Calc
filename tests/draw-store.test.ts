@@ -1,0 +1,143 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createDrawStore, DRAW_KEY } from '../src/ui/draw/store';
+
+/** Storage falso em memória (o mesmo objeto simula "recarregar a página"). */
+function memStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+test('defeitos: mesa vazia 24 × 12, 16 por porta, primeira marca, Pintar, vista Sinal', () => {
+  const s = createDrawStore({}, null);
+  const st = s.get();
+  expect(st.layout).toEqual({ cols: 24, rows: 12, cells: [], maxPort: 16, pack: 'h' });
+  expect(st.brandId).toBe('reto');
+  expect(st.tool).toBe('paint');
+  expect(st.view).toBe('sinal');
+  expect(st.name).toBe('');
+  expect(s.result().tt).toBe(0);
+});
+
+test('paint e clear; notifica os subscritores e ignora pinturas sem mudança', () => {
+  const s = createDrawStore({}, null);
+  const fn = vi.fn();
+  s.subscribe(fn);
+  s.paint(5, true);
+  s.paint(3, true);
+  expect(s.get().layout.cells).toEqual([3, 5]);
+  expect(fn).toHaveBeenCalledTimes(2);
+  const before = s.get().layout;
+  s.paint(3, true);
+  expect(s.get().layout).toBe(before);
+  expect(fn).toHaveBeenCalledTimes(2);
+  s.paint(3, false);
+  expect(s.get().layout.cells).toEqual([5]);
+  s.clear();
+  expect(s.get().layout.cells).toEqual([]);
+  expect(fn).toHaveBeenCalledTimes(4);
+});
+
+test('result() memoizado por layout + marca', () => {
+  const s = createDrawStore({}, null);
+  s.paint(0, true);
+  const r1 = s.result();
+  expect(r1.tt).toBe(1);
+  expect(s.result()).toBe(r1);
+  s.set({ view: 'power', tool: 'erase', name: 'X' });
+  expect(s.result()).toBe(r1);
+  s.setBrand('uni');
+  const r2 = s.result();
+  expect(r2).not.toBe(r1);
+  expect(r2.stock.brand.id).toBe('uni');
+  s.paint(1, true);
+  expect(s.result()).not.toBe(r2);
+  expect(s.result().tt).toBe(2);
+});
+
+test('maxPort limitado a 4–16; pack h/v', () => {
+  const s = createDrawStore({}, null);
+  s.setMaxPort(2);
+  expect(s.get().layout.maxPort).toBe(4);
+  s.setMaxPort(99);
+  expect(s.get().layout.maxPort).toBe(16);
+  s.setMaxPort(9.6);
+  expect(s.get().layout.maxPort).toBe(10);
+  s.setPack('v');
+  expect(s.get().layout.pack).toBe('v');
+  // Marca desconhecida é ignorada.
+  s.setBrand('nada');
+  expect(s.get().brandId).toBe('reto');
+});
+
+test('rascunho: grava (debounce 150 ms) e relê do mesmo Storage', () => {
+  const storage = memStorage();
+  const a = createDrawStore({}, storage);
+  a.paint(30, true);
+  a.paint(31, true);
+  a.setMaxPort(8);
+  a.setPack('v');
+  a.setBrand('omega');
+  a.set({ view: 'plano', tool: 'erase', name: 'IAPMEI Batalha 2026' });
+  expect(storage.getItem(DRAW_KEY)).toBeNull();
+  vi.advanceTimersByTime(150);
+  expect(storage.getItem(DRAW_KEY)).not.toBeNull();
+  const b = createDrawStore({}, storage);
+  expect(b.get()).toEqual(a.get());
+  expect(b.result().tt).toBe(2);
+});
+
+test('flush grava logo', () => {
+  const storage = memStorage();
+  const a = createDrawStore({}, storage);
+  a.paint(7, true);
+  a.flush();
+  expect(JSON.parse(storage.getItem(DRAW_KEY) as string).layout.cells).toEqual([7]);
+});
+
+test('rascunho inválido é ignorado', () => {
+  const storage = memStorage();
+  storage.setItem(DRAW_KEY, '{nada');
+  expect(createDrawStore({}, storage).get().layout.cells).toEqual([]);
+  storage.setItem(DRAW_KEY, JSON.stringify({ layout: { cols: 10, rows: 12, cells: [1], maxPort: 16, pack: 'h' }, brandId: 'uni' }));
+  const s = createDrawStore({}, storage);
+  expect(s.get().layout.cells).toEqual([]);
+  expect(s.get().brandId).toBe('reto');
+  storage.setItem(DRAW_KEY, JSON.stringify({ layout: { cols: 24, rows: 12, cells: [400], maxPort: 16, pack: 'h' } }));
+  expect(createDrawStore({}, storage).get().layout.cells).toEqual([]);
+  // Campos soltos inválidos caem para o defeito sem perder a mesa.
+  storage.setItem(
+    DRAW_KEY,
+    JSON.stringify({ layout: { cols: 24, rows: 12, cells: [2, 1], maxPort: 6, pack: 'v' }, brandId: 'nada', tool: 'x', view: 'y', name: 4 }),
+  );
+  const t = createDrawStore({}, storage).get();
+  expect(t.layout).toEqual({ cols: 24, rows: 12, cells: [1, 2], maxPort: 6, pack: 'v' });
+  expect(t.brandId).toBe('reto');
+  expect(t.tool).toBe('paint');
+  expect(t.view).toBe('sinal');
+  expect(t.name).toBe('');
+});
+
+test('Storage que falha não rebenta', () => {
+  const bad = memStorage();
+  bad.getItem = () => {
+    throw new Error('x');
+  };
+  bad.setItem = () => {
+    throw new Error('quota');
+  };
+  const s = createDrawStore({}, bad);
+  s.paint(1, true);
+  expect(() => s.flush()).not.toThrow();
+});

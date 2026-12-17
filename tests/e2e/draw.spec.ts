@@ -1,0 +1,174 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const cell = (page: Page, i: number) => page.locator(`.dw-cell[data-i="${i}"]`);
+const idx = (row: number, col: number) => row * 24 + col;
+
+async function center(page: Page, i: number): Promise<{ x: number; y: number }> {
+  const loc = cell(page, i);
+  await loc.scrollIntoViewIfNeeded();
+  const b = await loc.boundingBox();
+  if (!b) throw new Error(`célula ${i} sem caixa`);
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+}
+
+/** Arrasto real com o rato entre duas células (passa por todas as do caminho). */
+async function drag(page: Page, from: number, to: number): Promise<void> {
+  const a = await center(page, from);
+  const b = await center(page, to);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(b.x, b.y, { steps: 16 });
+  await page.mouse.up();
+}
+
+async function freshDraw(page: Page): Promise<void> {
+  // Fora do Draw (ao sair, o Draw gravaria o rascunho dele por cima).
+  await page.goto('/#calculator');
+  await page.evaluate(() => localStorage.removeItem('slc.draw'));
+  await page.reload();
+  await page.goto('/#draw');
+  await expect(page.locator('.dw-cell')).toHaveCount(288);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+const SIZES = [
+  { name: '1280', width: 1280, height: 820 },
+  { name: '390', width: 390, height: 844 },
+];
+
+for (const s of SIZES) {
+  test(`pintar por arrasto, trocar vistas e recarregar (${s.width}×${s.height})`, async ({ page }) => {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await freshDraw(page);
+    await expect(page.locator('.dw-hint')).toHaveText('Mesa vazia — escolhe Pintar e clica nos quadrados.');
+    await expect(page.locator('#dw-send')).toBeDisabled();
+
+    // Retângulo 8 × 4: uma passagem por linha.
+    for (let r = 2; r < 6; r++) await drag(page, idx(r, 2), idx(r, 9));
+    await expect(page.locator('.dw-cell.is-on')).toHaveCount(32);
+    await expect(page.locator('.dw-hint')).toHaveText(
+      '1 ecrã · 2 circuitos · 1× NovaStar MCTRL 4K · cada ecrã é um conjunto de tiles ligados entre si',
+    );
+    await expect(page.locator('#dw-send')).toBeEnabled();
+    await expect(cell(page, idx(5, 2))).toHaveText('1');
+    await expect(cell(page, idx(5, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 6');
+
+    await page.locator('[data-view="power"]').click();
+    await expect(cell(page, idx(2, 2))).toHaveText('L1');
+    await page.locator('[data-view="plano"]').click();
+    await expect(page.locator('.dw-legend')).toHaveText('branco = tile em stock · vermelho = acima do stock');
+    await page.locator('[data-brand="uni"]').click();
+    await page.locator('[data-step="max-"]').click();
+    await page.locator('#dw-name').fill('IAPMEI Batalha 2026');
+
+    // Apagar por arrasto.
+    await page.locator('[data-tool="erase"]').click();
+    await drag(page, idx(2, 9), idx(5, 9));
+    await expect(page.locator('.dw-cell.is-on')).toHaveCount(28);
+
+    // Recarregar a meio: tudo volta igual (Review Focus 3).
+    await page.waitForTimeout(300);
+    await page.reload();
+    await expect(page.locator('.dw-cell.is-on')).toHaveCount(28);
+    await expect(page.locator('[data-view="plano"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-brand="uni"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-tool="erase"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#dw-maxport')).toHaveText('15');
+    await expect(page.locator('#dw-name')).toHaveValue('IAPMEI Batalha 2026');
+
+    // Limpar mesa com confirmação.
+    await page.locator('#dw-clear').click();
+    await expect(page.locator('.sheet__title')).toHaveText('Limpar a mesa?');
+    await expect(page.locator('.sheet__text')).toHaveText('Os 28 tiles pintados são apagados.');
+    await page.locator('#dw-clear-go').click();
+    await expect(page.locator('.dw-cell.is-on')).toHaveCount(0);
+
+    if (s.width < 900) {
+      // Telemóvel: a mesa desliza na horizontal e a página não.
+      const wrap = await page.locator('.dw-wrap').evaluate((n) => ({ sw: n.scrollWidth, cw: n.clientWidth }));
+      expect(wrap.sw).toBeGreaterThan(wrap.cw);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(s.width);
+    }
+  });
+}
+
+test('dois ecrãs e uma ponte → um ecrã (Review Focus 1)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await freshDraw(page);
+  // Duas colunas de 4 tiles separadas por uma coluna vazia.
+  await drag(page, idx(3, 2), idx(6, 2));
+  await drag(page, idx(3, 4), idx(6, 4));
+  await expect(page.locator('.dw-hint')).toHaveText(/^2 ecrãs · 2 circuitos ·/);
+  // Ponte: um clique no meio junta-os num só ecrã (E2 desaparece).
+  await cell(page, idx(6, 3)).click();
+  await expect(page.locator('.dw-hint')).toHaveText(/^1 ecrã · 1 circuito ·/);
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(9);
+  // Tile só na diagonal: ecrã à parte.
+  await cell(page, idx(7, 5)).click();
+  await expect(page.locator('.dw-hint')).toHaveText(/^2 ecrãs ·/);
+});
+
+/** Forma do artboard (L + pilar) gravada como rascunho, para as capturas. */
+const ARTBOARD: number[] = (() => {
+  const on: number[] = [];
+  for (let r = 2; r < 5; r++) for (let c = 2; c < 14; c++) on.push(r * 24 + c);
+  for (let r = 5; r < 11; r++) for (let c = 2; c < 6; c++) on.push(r * 24 + c);
+  for (let r = 3; r < 11; r++) for (let c = 18; c < 20; c++) on.push(r * 24 + c);
+  return on.sort((a, b) => a - b);
+})();
+
+async function seed(page: Page, view: string): Promise<void> {
+  // Fora do Draw: ao sair, o Draw grava o rascunho dele (pagehide) e apagaria o que se semeia aqui.
+  await page.goto('/#calculator');
+  await page.evaluate(
+    ([cells, v]) =>
+      localStorage.setItem(
+        'slc.draw',
+        JSON.stringify({ layout: { cols: 24, rows: 12, cells, maxPort: 16, pack: 'h' }, brandId: 'reto', tool: 'paint', view: v, name: '' }),
+      ),
+    [ARTBOARD, view] as const,
+  );
+  await page.reload();
+  await page.goto('/#draw');
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(ARTBOARD.length);
+  await page.evaluate(() => document.fonts.ready);
+}
+
+test('capturas 1280 (Plano e Sinal) e 390', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await seed(page, 'plano');
+  await expect(page.locator('.dw-hint')).toContainText('2 ecrãs ·');
+  // Células quadradas.
+  const box = await cell(page, 0).boundingBox();
+  expect(box && Math.abs(box.width - box.height)).toBeLessThan(1);
+  await page.screenshot({ path: 'tmp/screens/draw-1280.png' });
+  await page.locator('[data-view="sinal"]').click();
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: 'tmp/screens/draw-sinal-1280.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(100);
+  await page.locator('.dw-board').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'tmp/screens/draw-390.png' });
+});
+
+// CSP real: build de produção (vite preview, com o <meta> da CSP).
+test.describe('CSP (build de produção)', () => {
+  test.use({ baseURL: 'http://localhost:4173', serviceWorkers: 'allow' });
+
+  test('Draw sem violações de CSP', async ({ page }) => {
+    const messages: string[] = [];
+    page.on('console', (m) => messages.push(`[${m.type()}] ${m.text()}`));
+    page.on('pageerror', (e) => messages.push(`[pageerror] ${e.message}`));
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await freshDraw(page);
+    await drag(page, idx(2, 2), idx(2, 9));
+    await drag(page, idx(3, 2), idx(3, 9));
+    for (const v of ['plano', 'power', 'sinal']) await page.locator(`[data-view="${v}"]`).click();
+    await page.locator('[data-brand="omega"]').click();
+    await page.locator('#dw-clear').click();
+    await page.locator('#dw-clear-go').click();
+    await expect(page.locator('.dw-cell.is-on')).toHaveCount(0);
+    const bad = messages.filter((m) => /Content Security Policy|Refused to/i.test(m));
+    expect(bad).toEqual([]);
+  });
+});

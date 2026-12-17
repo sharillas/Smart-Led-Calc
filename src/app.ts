@@ -10,10 +10,12 @@ import './styles/nav.css';
 import './styles/calculator.css';
 import './styles/sheet.css';
 import './styles/setup.css';
+import './styles/draw.css';
 import { getCatalog } from './data/catalog';
 import { createCalcStore } from './ui/calculator/store';
 import { mountCalculator } from './ui/calculator/view';
-import { mountPlaceholder } from './ui/placeholder';
+import { createDrawStore } from './ui/draw/store';
+import { mountDraw } from './ui/draw/view';
 import { mountSetupList } from './ui/setup/list';
 import { mountSetupProject } from './ui/setup/project';
 import { mountSetupSplit, type SetupSplit } from './ui/setup/split';
@@ -76,6 +78,8 @@ if (root) {
   const tabs = ROUTES.map((r) => el('a', { class: 'tabs__item', href: r.hash }, tabIcon(r.icon), r.label));
   const catalog = getCatalog();
   const calcStore = createCalcStore();
+  // Rascunho do Draw: vive entre mudanças de separador e volta do localStorage ao recarregar.
+  const drawStore = createDrawStore();
   let mounted: { destroy(): void } | null = null;
   let split: SetupSplit | null = null;
   const wideMq = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 900px)') : null;
@@ -125,7 +129,7 @@ if (root) {
       // Telemóvel: `#setup/<id>` é a página do projeto (picking list e separadores).
       else if (setupId !== null) mounted = mountSetupProject(view, setupId, { catalog });
       else mounted = mountSetupList(view, { catalog });
-    } else mountPlaceholder(view, 'Draw');
+    } else mounted = mountDraw(view, { catalog, store: drawStore });
   };
   // Atravessar os 900 px no Setup troca entre página única e painel dividido.
   // Com uma folha aberta (Editar, Conferir…) a troca espera que ela feche: a edição nunca se perde.
