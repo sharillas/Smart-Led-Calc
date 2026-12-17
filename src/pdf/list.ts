@@ -72,7 +72,7 @@ export function drawPickingListPdf(
     `Projeto: ${head}`,
     `Controladora: ${ctrlQty}× ${k.ctrl.name}${redun}${k.unitsNeeded > k.unitsMain ? ` · ${k.unitsNeeded} necessárias pela capacidade` : ''}`,
     `Sinal: ${k.portsMain} portas main + ${k.portsBackup} backup · Power: ${r.circuits.length} circuitos CE · ${r.socapex} socapex · ${r.polvos} polvos`,
-    `Ficha: ${ficha} · L1 ${fmt(e.loads[0], 1)} / L2 ${fmt(e.loads[1], 1)} / L3 ${fmt(e.loads[2], 1)} A`,
+    `${ficha.charAt(0).toUpperCase()}${ficha.slice(1)} · L1 ${fmt(e.loads[0], 1)} / L2 ${fmt(e.loads[1], 1)} / L3 ${fmt(e.loads[2], 1)} A`,
     `Total: ${fmtInt(r.tt)} tiles · ${fmt(totalWm, 1)} m largura · ${fmt(maxHm, 1)} m altura máx. · Peso ${fmtInt(r.weightKg)} kg (${fmt(r.weightKg / 1000, 2)} t) · ${r.mount === 'suspenso' ? 'Suspenso' : 'Chão'}`,
   ];
   pdf.setDrawColor(...INK);
@@ -184,6 +184,7 @@ export function drawPickingListPdf(
   }
 
   for (const w of items.filter((i) => i.warn)) {
+    if (y > 270) novaPagina();
     y += 2;
     pdf.setTextColor(...ALERT);
     fitText(pdf, warnText(w, r), M, y, cw, 8.5);

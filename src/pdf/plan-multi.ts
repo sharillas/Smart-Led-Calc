@@ -1,7 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import { planGeometry, SOFT_PAPER } from '../core/plan-geometry';
 import type { ProjectResult } from '../core/types';
-import { BODY, DIM, FAINT, fmtM, INK, MUTED, pdfCopyright, pdfFrame } from './draw';
+import { BODY, DIM, FAINT, fitText, fmtM, INK, MUTED, pdfCopyright, pdfFrame } from './draw';
 import { pdfHeader, pdfTitleBlock } from './header';
 import type { Logos } from './logos';
 
@@ -11,6 +11,45 @@ const TILE_MM = 500;
 const MIN_GAP_MM = 28;
 
 const gapTxt = (m: number): string => m.toFixed(3).replace('.', ',') + ' m';
+
+/** Área do desenho do plano (mm): linha de chão a 125 mm, como na v1.6.0. */
+export const PLAN_AREA = { left: 20, right: 297 - 21, groundY: 125, top: 125 - 34 };
+
+export type PlanMultiLayout = {
+  tile: number;
+  gapMM: number;
+  ox: number;
+  totalW: number;
+  scaleTxt: string;
+  /** Posição absoluta (mm) de cada ecrã. */
+  screens: { x: number; y: number; w: number; h: number }[];
+};
+
+/**
+ * Escala e posições do plano: duas passagens como na v1.6.0 (gap ≥ 28 mm ou o espaçamento real à escala),
+ * mas o gap encolhe com o número de ecrãs para que ecrãs + gaps caibam sempre na largura útil.
+ */
+export function planMultiLayout(r: Pick<ProjectResult, 'screens' | 'gapM'>): PlanMultiLayout {
+  const n = r.screens.length;
+  const areaW = PLAN_AREA.right - PLAN_AREA.left;
+  const box = { w: areaW, h: PLAN_AREA.groundY - 34 };
+  // Teto do gap: até 30 % da largura (mín. 6 mm), e nunca mais de metade da largura no total.
+  const gapCap = n > 1 ? Math.min(Math.max(6, (areaW * 0.3) / (n - 1)), (areaW * 0.5) / (n - 1)) : MIN_GAP_MM;
+  const minGap = Math.min(MIN_GAP_MM, gapCap);
+  const first = planGeometry(r, box, { gapPx: minGap, maxScale: Infinity });
+  const gapMM = Math.min(gapCap, Math.max(minGap, r.gapM * 2 * first.scale));
+  const g = planGeometry(r, box, { gapPx: gapMM, maxScale: Infinity });
+  const ox = PLAN_AREA.left + (areaW - g.totalW) / 2;
+  const top = PLAN_AREA.groundY - g.groundY;
+  return {
+    tile: g.scale,
+    gapMM,
+    ox,
+    totalW: g.totalW,
+    scaleTxt: '1:' + Math.round(TILE_MM / g.scale),
+    screens: g.screens.map((s) => ({ x: ox + s.x, y: top + s.y, w: s.w, h: s.h })),
+  };
+}
 
 /**
  * Plano multi-ecrã numa página A4 paisagem — porta de `drawPlanPDF` da v1.6.0:
@@ -37,30 +76,19 @@ export function drawPlanMultiPdf(
   pdfHeader(pdf, 'Smart Led Calc', `Plano de Ecrãs — LED Wall (vista frontal, espaçamento entre ecrãs: ${gapTxt(r.gapM)})`, W);
 
   // ---- área de desenho (linha de chão em y = 125)
-  const groundY = 125;
-  const leftX = 20;
-  const rightX = W - 21;
-  const areaW = rightX - leftX;
-  const maxH = groundY - 34;
-  const box = { w: areaW, h: maxH };
-  // Duas passagens como na v1.6.0: escala com o gap mínimo, depois o gap real (nunca abaixo de 28 mm).
-  const first = planGeometry(r, box, { gapPx: MIN_GAP_MM, maxScale: Infinity });
-  const gapMM = Math.max(MIN_GAP_MM, r.gapM * 2 * first.scale);
-  const g = planGeometry(r, box, { gapPx: gapMM, maxScale: Infinity });
-  const tile = g.scale;
-  const scaleTxt = '1:' + Math.round(TILE_MM / tile);
-  const ox = leftX + (areaW - g.totalW) / 2;
-  const top = groundY - g.groundY;
+  const { groundY, left: leftX, right: rightX } = PLAN_AREA;
+  const L = planMultiLayout(r);
+  const { tile, gapMM, ox, scaleTxt } = L;
+  const g = { totalW: L.totalW, screens: L.screens.map((s, i) => ({ ...s, tw: secs[i]!.tw, th: secs[i]!.th })) };
 
   pdf.setDrawColor(...DIM);
   pdf.setLineWidth(0.7);
   pdf.line(leftX, groundY, rightX, groundY);
 
-  // ---- ecrãs (cor suave por ecrã, texto centrado no interior)
+  // ---- ecrãs (cor suave por ecrã; texto no interior se couber, senão só "E<n>" por cima)
   g.screens.forEach((s, i) => {
     const sc = secs[i]!;
-    const x = ox + s.x;
-    const y = top + s.y;
+    const { x, y } = s;
     const c = SOFT_PAPER[i % SOFT_PAPER.length]!;
     pdf.setFillColor(c[0], c[1], c[2]);
     pdf.rect(x, y, s.w, s.h, 'F');
@@ -77,11 +105,24 @@ export function drawPlanMultiPdf(
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(9.6);
     pdf.setTextColor(...INK);
+    const pxTxt = `${sc.tw * PX_PER_TILE} × ${sc.th * PX_PER_TILE} px`;
+    const nameW = pdf.getTextWidth(`ECRAN ${i + 1}`);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(7.4);
+    const pxW = pdf.getTextWidth(pxTxt);
+    pdf.setFont('helvetica', 'bold');
+    const inside = nameW + 2 <= s.w && pxW + 2 <= s.w && s.h >= 14;
+    if (!inside) {
+      pdf.setFontSize(7.4);
+      fitText(pdf, `E${i + 1}`, cx, y - 1.5, s.w + gapMM - 1, 7.4, { align: 'center' }, 3.5);
+      return;
+    }
+    pdf.setFontSize(9.6);
     pdf.text(`ECRAN ${i + 1}`, cx, y + s.h * 0.4, { align: 'center' });
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.4);
     pdf.setTextColor(...BODY);
-    pdf.text(`${sc.tw * PX_PER_TILE} × ${sc.th * PX_PER_TILE} px`, cx, y + s.h * 0.57, { align: 'center' });
+    pdf.text(pxTxt, cx, y + s.h * 0.57, { align: 'center' });
     pdf.setFontSize(6.8);
     pdf.setTextColor(...MUTED);
     pdf.text(`${sc.tt} tiles (${sc.tw}×${sc.th})`, cx, y + s.h * 0.74, { align: 'center' });
@@ -115,19 +156,19 @@ export function drawPlanMultiPdf(
   const dimY1 = groundY + 8;
   g.screens.forEach((s, i) => {
     const sc = secs[i]!;
-    const x = ox + s.x;
-    const y = top + s.y;
+    const { x, y } = s;
     extLine(x, groundY, dimY1);
     extLine(x + s.w, groundY, dimY1);
     arrowH(x, x + s.w, dimY1);
     pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(7.4);
     pdf.setTextColor(...DIM);
-    pdf.text(fmtM(sc.wM), x + s.w / 2, dimY1 - 1.2, { align: 'center' });
+    fitText(pdf, fmtM(sc.wM), x + s.w / 2, dimY1 - 1.2, s.w - 1, 7.4, { align: 'center' }, 3.5);
     if (i < n - 1) {
       extLine(x + s.w + gapMM, groundY, dimY1);
       arrowH(x + s.w, x + s.w + gapMM, dimY1);
-      pdf.text(gapTxt(r.gapM), x + s.w + gapMM / 2, dimY1 - 1.2, { align: 'center' });
+      // Vão estreito (muitos ecrãs): a medida do espaçamento fica só nas notas e no subtítulo.
+      pdf.setFontSize(7.4);
+      if (pdf.getTextWidth(gapTxt(r.gapM)) + 1 <= gapMM) pdf.text(gapTxt(r.gapM), x + s.w + gapMM / 2, dimY1 - 1.2, { align: 'center' });
     }
     // Altura no vão à direita do ecrã.
     const vx = x + s.w + (i < n - 1 ? gapMM / 2 : 6);

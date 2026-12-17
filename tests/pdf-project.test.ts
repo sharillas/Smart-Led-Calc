@@ -1,14 +1,15 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
+import { writeFileSync } from 'node:fs';
 import { jsPDF } from 'jspdf';
 import { expect, test } from 'vitest';
 import { compute } from '../src/core/compute';
 import { pickingItems } from '../src/core/picking';
 import { getCatalog } from '../src/data/catalog';
 import { drawPickingListPdf } from '../src/pdf/list';
-import { drawPlanMultiPdf } from '../src/pdf/plan-multi';
+import { drawPlanMultiPdf, PLAN_AREA, planMultiLayout } from '../src/pdf/plan-multi';
 import { buildProjectPdf, projectPdfFileName } from '../src/pdf/project';
-import { drawSignalPowerPdf } from '../src/pdf/signal-power';
+import { DIAG_AREA, diagLayout, drawSignalPowerPdf, powerRows, signalRows, TABLE_CONT, TABLE_MAIN, TABLE_TOP, tableLayout } from '../src/pdf/signal-power';
 import { newProject, type Project } from '../src/storage/projects';
 import { qrDataUrl } from '../src/ui/shared/qr';
 
@@ -42,6 +43,7 @@ test('projeto composto no chão: 4 páginas e > 20 kB', async () => {
   expect(t).not.toContain('Spens de truss 2m');
   expect(t).toContain('Abrir na app');
   expect(t).toContain('Folha 4 / 4');
+  expect(t).toContain('Ficha 63 A trifásica · L1');
 });
 
 test('suspenso: 4 páginas, Spens em vez de Stacks e tamanho diferente do chão', () => {
@@ -98,4 +100,79 @@ test('um só ecrã pequeno (0,5 × 0,5 m) não lança', () => {
 test('nome do ficheiro: Smart-Led-Calc_Project_<slug>.pdf', () => {
   expect(projectPdfFileName(project({ name: 'Concerto São João 2027' }))).toBe('Smart-Led-Calc_Project_concerto-sao-joao-2027.pdf');
   expect(projectPdfFileName(project({ name: '' }))).toBe('Smart-Led-Calc_Project_projeto.pdf');
+});
+
+// ---- Projetos grandes: nada sai da área de desenho nem da página
+const twelve = (partial: Partial<Project> = {}) => project({ name: 'Doze ecrãs', screens: Array.from({ length: 12 }, () => ({ wM: 5, hM: 3 })), ...partial });
+
+test('plano com 12 ecrãs: ecrãs e cotas dentro da moldura; o composto mantém o gap de 28 mm', () => {
+  const L = planMultiLayout(resultOf(twelve()));
+  expect(L.ox).toBeGreaterThanOrEqual(PLAN_AREA.left - 1e-6);
+  expect(L.ox + L.totalW).toBeLessThanOrEqual(PLAN_AREA.right + 1e-6);
+  for (const s of L.screens) {
+    expect(s.x).toBeGreaterThanOrEqual(PLAN_AREA.left - 1e-6);
+    expect(s.x + s.w).toBeLessThanOrEqual(PLAN_AREA.right + 1e-6);
+    expect(s.y).toBeGreaterThanOrEqual(34 - 1e-6);
+  }
+  expect(L.gapMM).toBeGreaterThanOrEqual(6);
+  // 40 ecrãs: continua dentro da moldura.
+  const many = planMultiLayout(resultOf(project({ screens: Array.from({ length: 40 }, () => ({ wM: 1, hM: 1 })) })));
+  expect(many.ox).toBeGreaterThanOrEqual(PLAN_AREA.left - 1e-6);
+  expect(many.ox + many.totalW).toBeLessThanOrEqual(PLAN_AREA.right + 1e-6);
+  expect(planMultiLayout(resultOf(project())).gapMM).toBe(28);
+});
+
+test('sinal/power com 12 ecrãs: ecrãs em linhas dentro da área do desenho e tiles maiores do que numa só linha', () => {
+  const D = diagLayout(resultOf(twelve()));
+  expect(D.scale).toBeGreaterThan(3);
+  D.screens.forEach((s, i) => {
+    expect(s.x).toBeGreaterThanOrEqual(DIAG_AREA.x - 1e-6);
+    expect(s.x + s.w).toBeLessThanOrEqual(DIAG_AREA.x + DIAG_AREA.w + 1e-6);
+    expect(s.y - 5).toBeGreaterThanOrEqual(DIAG_AREA.y - 1e-6);
+    expect(D.groundY[i]! + 6).toBeLessThanOrEqual(DIAG_AREA.y + DIAG_AREA.h + 1e-6);
+  });
+});
+
+function assertInside(L: ReturnType<typeof tableLayout>): void {
+  for (const col of L.cols) {
+    const area = col.page === 0 ? TABLE_MAIN : TABLE_CONT;
+    expect(col.x).toBeGreaterThanOrEqual(area.x - 1e-6);
+    expect(col.x + col.w).toBeLessThanOrEqual(area.right + 1e-6);
+    for (const it of col.items) {
+      expect(it.y).toBeGreaterThanOrEqual(col.top - 1e-6);
+      expect(it.y + it.h).toBeLessThanOrEqual(area.bottom + 1e-6);
+    }
+  }
+}
+
+test('tabelas com ~60 circuitos: todas as linhas dentro da área (2 colunas e/ou folha de continuação)', () => {
+  for (const redundancy of ['none', 'ports', 'unit'] as const) {
+    const r = resultOf(twelve({ redundancy }));
+    expect(r.circuits.length).toBeGreaterThanOrEqual(46);
+    const sig = tableLayout(signalRows(r), TABLE_TOP);
+    const pwr = tableLayout(powerRows(r), TABLE_TOP);
+    assertInside(sig);
+    assertInside(pwr);
+    expect(sig.rowH).toBeGreaterThanOrEqual(2.8);
+    // Nenhuma linha se perde.
+    const rows = (L: typeof sig) => L.cols.flatMap((c) => c.items).filter((i) => i.row.kind === 'row').length;
+    expect(rows(pwr)).toBe(r.circuits.length + 3);
+    expect(rows(sig)).toBe(signalRows(r).filter((x) => x.kind === 'row').length);
+  }
+  // ~150 circuitos: a tabela continua noutra folha, dentro da página.
+  const big = resultOf(project({ screens: Array.from({ length: 30 }, () => ({ wM: 5, hM: 3 })) }));
+  const pwr = tableLayout(powerRows(big), TABLE_TOP);
+  expect(pwr.pages).toBeGreaterThanOrEqual(1);
+  assertInside(pwr);
+});
+
+test('projeto com 12 ecrãs: PDF completo com ≥ 4 folhas e "Folha n / n" certa', () => {
+  const p = twelve();
+  const pdf = buildProjectPdf(p, resultOf(p), { logos: noLogos, qr: null });
+  const n = pdf.getNumberOfPages();
+  expect(n).toBeGreaterThanOrEqual(4);
+  const t = text(pdf);
+  expect(t).toContain(`Folha ${n} / ${n}`);
+  expect(t).not.toContain('Ficha: ficha');
+  if (process.env.PDF_OUT) writeFileSync(process.env.PDF_OUT, new Uint8Array(pdf.output('arraybuffer')));
 });

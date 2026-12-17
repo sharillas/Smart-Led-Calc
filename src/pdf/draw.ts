@@ -37,11 +37,20 @@ export function pdfCopyright(pdf: jsPDF, W: number, y: number): void {
   pdf.text(`Smart Led Calc v${__APP_VERSION__} — Copyright©2026 — All Rights Reserved — Nelson Teixeira`, W / 2, y, { align: 'center' });
 }
 
-/** Escreve `t` em `size` pt, a encolher até caber em `maxW` mm (mínimo 5 pt). */
-export function fitText(pdf: jsPDF, t: string, x: number, y: number, maxW: number, size: number, opts?: { align?: 'left' | 'right' | 'center' }): void {
+/** Escreve `t` em `size` pt, a encolher até caber em `maxW` mm (mínimo `minSize`, 5 pt por omissão). */
+export function fitText(
+  pdf: jsPDF,
+  t: string,
+  x: number,
+  y: number,
+  maxW: number,
+  size: number,
+  opts?: { align?: 'left' | 'right' | 'center' },
+  minSize = 5,
+): void {
   let s = size;
   pdf.setFontSize(s);
-  while (s > 5 && pdf.getTextWidth(t) > maxW) {
+  while (s > minSize && pdf.getTextWidth(t) > maxW) {
     s -= 0.25;
     pdf.setFontSize(s);
   }

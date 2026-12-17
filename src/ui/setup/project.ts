@@ -521,9 +521,9 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       // Import dinâmico: o jsPDF fica num chunk à parte e só é carregado ao carregar no botão.
       const { saveProjectPdf } = await import('../../pdf/project');
       await saveProjectPdf(p, result);
-      toast('PDF gerado');
+      if (alive) toast('PDF gerado');
     } catch {
-      toast('Não foi possível gerar o PDF');
+      if (alive) toast('Não foi possível gerar o PDF');
     } finally {
       busy = false;
     }
