@@ -14,7 +14,7 @@ A 2.1 (em pré-lançamento, `2.1.0-beta.1`) está organizada em três modos:
 
 Canais:
 
-- **Web (PWA):** https://led.smartvideo.tech — a 2.0 em produção; o Draw ainda não foi publicado (a antiga `/beta/` redireciona para aqui).
+- **Web (PWA):** https://led.smartvideo.tech — versão em produção. `/beta/` serve a versão em teste quando existe uma; caso contrário redireciona para a produção.
   Ao abrir a 2.0 pela primeira vez, as caches da 1.6.0 (`led-calc-*`) são apagadas.
 - **Desktop:** [Releases](https://github.com/sharillas/Smart-Led-Calc/releases) (Tauri 2; Windows e macOS,
   com atualização automática).
@@ -49,15 +49,20 @@ Canais:
 ## Draw
 
 - **A mesa** — 24 × 12 m, 1 quadrado = 1 tile (500 × 500 mm). Pinta-se e apaga-se com clique, arrasto ou
-  toque. Pensado para portátil; no telemóvel funciona, com scroll lateral da mesa.
+  toque. Pensado para portátil; no telemóvel usa a ferramenta **Mover** para deslocar a mesa (com *Pintar*
+  e *Apagar* o dedo pinta/apaga).
 - **Ecrãs** — um ecrã é um conjunto de tiles ligados pelos lados (4-vizinhança): dois tiles só tocados na
   diagonal contam como ecrãs separados. Pintar um tile que junta dois ecrãs faz deles um só e renumera-os
   (`E1…`, por coluna e depois por linha).
 - **Circuitos** — escolhe-se quantos tiles por porta (4–16, defeito 16). Em cada ecrã o cabo vai coluna a
   coluna, em serpentina, em troços desse tamanho (o último leva o resto). Fases, ficha, stock e
-  controladoras seguem as regras de sempre do cálculo.
-- **Vistas** — *Plano* (tiles a vermelho a partir do que ultrapassa o stock da marca), *Sinal* (ordem dos
-  cabos por porta) e *Power* (circuitos por fase). O painel mostra os totais e a ficha.
+  controladoras seguem as regras de sempre do cálculo. Numa forma não retangular a serpentina pode saltar
+  entre tiles que não são vizinhos (ex.: do fundo da perna de um L para o braço): esse salto aparece a
+  tracejado em *Sinal*/*Power* e a picking list junta **Cabos rede 5m (saltos)** e **Cabos link power 5m
+  (saltos)**, um por salto.
+- **Vistas** — *Plano* (os tiles além do stock da marca — a partir do tile stock + 1, pela ordem de
+  cablagem — ficam a vermelho), *Sinal* (ordem dos cabos por porta) e *Power* (circuitos por fase).
+  O painel mostra os totais e a ficha.
 - **Pixel map** — *Horizontal* (ecrãs lado a lado) ou *Vertical* (empilhados), pela ordem `E1…`, a 192 px
   por tile, com a forma real de cada ecrã (os tiles vazios ficam vazios). **Copiar para Resolume / Pixera**
   copia texto simples: uma linha de cabeçalho com o modo e o canvas em px e uma linha por ecrã com
@@ -66,11 +71,15 @@ Canais:
   dispositivo; recarregar a página não a perde.
 - **Enviar para o Setup** — cria um projeto com a mesa (nome, cliente, data, montagem, redundância). Se a
   mesa veio de um projeto (*Abrir no Draw*), o botão passa a **Atualizar no Setup**: o projeto mantém o
-  id e o que já estava separado; os itens cuja quantidade mudou voltam a *por separar*.
+  id e o que já estava separado; os itens cuja quantidade mudou voltam a *por separar*. Depois de
+  **Enviar** (projeto novo), a mesa fica vazia e o rascunho é apagado.
 - **Projetos do Draw no Setup** — a picking list, o Plano/Sinal/Power e o PDF usam os tiles reais
   pintados. No formulário os ecrãs são só de leitura ("Abrir no Draw" para os mudar). Os ecrãs gravados no
   projeto são as caixas envolventes e, **nas formas não retangulares, a estrutura de chão é calculada pela
   caixa envolvente**, não pelos tiles pintados.
+- **Compatibilidade** — projetos do Draw usam `schema 2`; a versão 2.0 não os abre (mostra "Versão de
+  projeto não suportada"). Os projetos sem desenho (ecrãs medidos no Setup ou na Calculator) continuam
+  `schema 1` e abrem na 2.0.
 
 ## Stack
 
