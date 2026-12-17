@@ -4,6 +4,7 @@ import type { PickingItem, ProjectResult } from '../core/types';
 import { getCatalog } from '../data/catalog';
 import type { Project } from '../storage/projects';
 import { encodeShareLink, ledcalcFileName } from '../storage/share';
+import { shareBaseUrl } from '../ui/shared/origin';
 import { qrDataUrl } from '../ui/shared/qr';
 import { FAINT, MUTED } from './draw';
 import { pdfTitleBlock } from './header';
@@ -62,7 +63,7 @@ export async function saveProjectPdf(p: Project, r: ProjectResult): Promise<void
   const logos = await loadLogos();
   let qr: string | null = null;
   try {
-    const link = await encodeShareLink(p, location.origin + import.meta.env.BASE_URL);
+    const link = await encodeShareLink(p, shareBaseUrl());
     if (link.ok) qr = await qrDataUrl(link.url, 512);
   } catch {
     qr = null;

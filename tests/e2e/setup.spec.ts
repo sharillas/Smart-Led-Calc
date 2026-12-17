@@ -521,8 +521,10 @@ test('partilhar 390×844: copiar link, QR e abrir o link noutro dispositivo', as
 
   await page.locator('#sh-copy').click();
   await expect(page.getByText('Link copiado')).toBeVisible();
-  const url = await page.evaluate(() => navigator.clipboard.readText());
-  expect(url).toMatch(/^http:\/\/localhost:5173\/#p=[A-Za-z0-9_-]+$/);
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  // Fora de https (dev em localhost) o link aponta para o endereço de produção; aqui abre-se o mesmo hash no servidor local.
+  expect(copied).toMatch(/^https:\/\/led\.smartvideo\.tech\/#p=[A-Za-z0-9_-]+$/);
+  const url = copied.replace('https://led.smartvideo.tech/', 'http://localhost:5173/');
   const id = page.url().split('#setup/')[1]!;
 
   // Outro dispositivo (contexto novo, sem projetos): abrir o link → folha → Guardar → projeto.
@@ -632,8 +634,9 @@ test.describe('CSP (build de produção)', () => {
     await expect(page.locator('img.sh-qr__img')).toBeVisible();
     await page.locator('#sh-copy').click();
     await expect(page.getByText('Link copiado')).toBeVisible();
-    const link = await page.evaluate(() => navigator.clipboard.readText());
-    expect(link).toMatch(/^http:\/\/localhost:4173\/#p=/);
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copied).toMatch(/^https:\/\/led\.smartvideo\.tech\/#p=/);
+    const link = copied.replace('https://led.smartvideo.tech/', 'http://localhost:4173/');
     await page.locator('#sh-close').click();
     await expect(dialog(page)).toHaveCount(0);
     await page.goto(link);

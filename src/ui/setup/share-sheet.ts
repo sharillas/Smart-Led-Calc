@@ -4,11 +4,12 @@ import { shareSummary } from '../calculator/share';
 import { el, svg } from '../shared/dom';
 import { fmtInt } from '../shared/format';
 import { qrDataUrl } from '../shared/qr';
+import { shareBaseUrl } from '../shared/origin';
 import { openSheet } from '../shared/sheet';
 import { toast } from '../shared/toast';
 
 export type ShareSheetDeps = {
-  /** Base do link (`location.origin + BASE_URL`); na beta inclui `/beta/`. */
+  /** Base do link (por omissão `shareBaseUrl()`; na beta inclui `/beta/`). */
   baseUrl?: string;
   nav?: Pick<Navigator, 'share' | 'clipboard'>;
 };
@@ -40,7 +41,7 @@ export function downloadLedcalc(p: Project): void {
 
 /** Folha "Partilhar projeto": copiar link, mostrar QR e guardar `.ledcalc`. */
 export function openShareSheet(p: Project, deps: ShareSheetDeps = {}): { ready: Promise<void> } {
-  const baseUrl = deps.baseUrl ?? window.location.origin + import.meta.env.BASE_URL;
+  const baseUrl = deps.baseUrl ?? shareBaseUrl();
   const nav = deps.nav ?? navigator;
   const link = encodeShareLink(p, baseUrl);
   const warnSlot = el('div', { class: 'sh-warnslot', 'aria-live': 'polite' });
