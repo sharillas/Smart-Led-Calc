@@ -207,7 +207,8 @@ test('picking list 390×844: lista, falta com 2, persistência e rodapé acima d
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   // Alvos de toque ≥ 44 px.
-  for (const b of await page.locator('.item__check, .item__warn, .pl-tab, .pl-back, .pl-edit, .pl-foot__btn').all()) {
+  // (No telemóvel o "Apagar" do cabeçalho está escondido; conta o do fim da lista.)
+  for (const b of await page.locator('.item__check, .item__warn, .pl-tab, .pl-back, .pl-edit:visible, .pl-del-foot, .pl-foot__btn').all()) {
     const box = (await b.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
