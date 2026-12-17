@@ -105,13 +105,21 @@
 }
 
 @media (min-width: 900px) {
+  /* Cabeçalho fixo em cima: a navegação (fixed) fica sempre por cima dele e nunca por cima do conteúdo. */
   .hdr {
-    padding: 14px 28px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: var(--hdr-h);
+    padding: 0 28px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
   }
 
   .tabs {
     position: fixed;
-    top: 14px;
+    z-index: 21;
+    top: calc((var(--hdr-h) - 36px) / 2);
     left: 50%;
     bottom: auto;
     transform: translateX(-50%);

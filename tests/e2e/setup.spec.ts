@@ -282,6 +282,91 @@ async function openIapmei(page: Page): Promise<void> {
   await expect(page.locator('.pl-title')).toHaveText('IAPMEI Batalha 2026');
 }
 
+test('Setup largo 1280×800: painel dividido, selecionar um projeto sem remontar a lista', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/#setup');
+  await expect(page.locator('.setup-empty')).toBeVisible();
+  await seedProjects(page);
+  await page.reload();
+  await expect(page.locator('.pcard')).toHaveCount(3);
+  await expect(page.locator('.setup-pick__title')).toHaveText('Escolhe um projeto');
+  await expect(page.locator('.setup-pick__text')).toHaveText('Seleciona um projeto na lista ou cria um novo.');
+  await expect(page.locator('.pcard[aria-current="page"]')).toHaveCount(0);
+
+  // Lista de 360 px à esquerda, alinhada com o cabeçalho; os dois painéis começam por baixo dele.
+  const hdr = (await page.locator('.hdr').boundingBox())!;
+  const nav = (await page.locator('nav.tabs').boundingBox())!;
+  const listPane = (await page.locator('.setup-split__list').boundingBox())!;
+  const mainPane = (await page.locator('.setup-split__main').boundingBox())!;
+  expect(listPane.width).toBeCloseTo(360, 0);
+  expect(listPane.x).toBeCloseTo(28, 0);
+  expect(listPane.y).toBeCloseTo(hdr.y + hdr.height, 0);
+  expect(mainPane.y).toBeCloseTo(listPane.y, 0);
+  expect(mainPane.x + mainPane.width).toBeCloseTo(1280 - 28, 0);
+  expect(nav.y + nav.height).toBeLessThanOrEqual(hdr.y + hdr.height);
+  // A página não desloca: cada painel tem o seu scroll.
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(800);
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-1280.png' });
+
+  const cardsBefore = await page.locator('.pcard').evaluateAll((ns) => ns.map((n) => n.getBoundingClientRect().toJSON()));
+  await page.locator('.setup-split__list .setup').evaluate((n) => n.setAttribute('data-mark', '1'));
+  await page.locator('.pcard', { hasText: 'IAPMEI Batalha 2026' }).click();
+  await expect(page).toHaveURL(/#setup\/[0-9a-f-]{36}$/);
+  const id = page.url().split('#setup/')[1]!;
+  await expect(page.locator('.setup-split__main .pl-title')).toHaveText('IAPMEI Batalha 2026');
+  await expect(page.locator('.setup-pick')).toHaveCount(0);
+  // A lista continua montada (o mesmo nó) e o cartão aberto fica marcado.
+  await expect(page.locator('.setup-split__list .setup[data-mark="1"]')).toHaveCount(1);
+  await expect(page.locator('.pcard[aria-current="page"]')).toHaveAttribute('data-id', id);
+  // Sem saltos na lista ao selecionar.
+  const cardsAfter = await page.locator('.pcard').evaluateAll((ns) => ns.map((n) => n.getBoundingClientRect().toJSON()));
+  expect(cardsAfter).toEqual(cardsBefore);
+  // Rodapé dentro do painel direito, colado ao fundo.
+  const foot = (await page.locator('.pl-foot').boundingBox())!;
+  expect(foot.x).toBeGreaterThanOrEqual(mainPane.x);
+  expect(foot.x + foot.width).toBeLessThanOrEqual(mainPane.x + mainPane.width + 1);
+  expect(Math.abs(foot.y + foot.height - (mainPane.y + mainPane.height))).toBeLessThanOrEqual(1);
+  // Marcar um item atualiza o cartão na lista sem a remontar.
+  await page.locator('.item:not(.item--warn):not(.item--done):not(.item--falta) [data-act="done"]').first().click();
+  await expect(page.locator(`.pcard[data-id="${id}"] .pcard__done`)).toHaveText('Separado 9 / 14');
+  await expect(page.locator('.setup-split__list .setup[data-mark="1"]')).toHaveCount(1);
+  await expect(page.locator('.pcard[aria-current="page"]')).toHaveAttribute('data-id', id);
+  // Pesquisa com 44 px de altura na lista estreita.
+  expect((await page.locator('.setup-search').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.locator('.setup-split__main').evaluate((n) => n.scrollTo(0, 0));
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-1280-selected.png' });
+
+  // O painel direito desloca sozinho; o cabeçalho e a navegação não tapam o conteúdo.
+  await page.locator('.setup-split__main').evaluate((n) => n.scrollTo(0, n.scrollHeight));
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect((await page.locator('.hdr').boundingBox())!.y).toBe(0);
+
+  // Outro projeto: a lista continua a mesma; Voltar → "Escolhe um projeto".
+  await page.locator('.pcard', { hasText: 'Gala Smartchoice — Porto' }).click();
+  await expect(page.locator('.setup-split__main .pl-title')).toHaveText('Gala Smartchoice — Porto');
+  await expect(page.locator('.setup-split__list .setup[data-mark="1"]')).toHaveCount(1);
+  await page.goBack();
+  await expect(page.locator('.setup-split__main .pl-title')).toHaveText('IAPMEI Batalha 2026');
+  await page.goBack();
+  await expect(page.locator('.setup-pick__title')).toHaveText('Escolhe um projeto');
+  await expect(page.locator('.pcard[aria-current="page"]')).toHaveCount(0);
+});
+
+test('Voltar com uma folha aberta fecha a folha', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#calculator');
+  await page.goto('/#setup');
+  await page.locator('#setup-new').click();
+  await expect(dialog(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/#calculator$/);
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
+  await expect(page.locator('#calc-tiles')).toHaveText('60');
+});
+
 test('plano, sinal e power 390×844', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openIapmei(page);

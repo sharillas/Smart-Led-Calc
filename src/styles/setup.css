@@ -1111,3 +1111,165 @@
 .imp-video[hidden] {
   display: none;
 }
+
+/* ============================================================
+   Aviso iOS · cartão ativo · painel dividido (≥ 900 px, §4.1)
+   ============================================================ */
+
+/* Safari do iPhone/iPad sem instalar: aviso fixo no topo da lista. */
+.setup-ios {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  background: var(--warn-bg);
+}
+
+.setup-ios__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--warn-text);
+}
+
+.setup-ios__ok {
+  flex-shrink: 0;
+}
+
+/* Cartão do projeto aberto no painel direito: mesmas larguras de borda (sem saltos). */
+.pcard[aria-current='page'] {
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  border-bottom-color: var(--accent);
+  background: var(--panel2);
+}
+
+/* Cartões redesenhados depois de uma alteração: sem a entrada em cascata outra vez. */
+.pcard--still {
+  animation: none;
+}
+
+/* Painel direito sem projeto (painel L1). */
+.setup-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  text-align: center;
+}
+
+.setup-pick__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.setup-pick__text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+@media (min-width: 900px) {
+  /* A página não desloca: cada painel tem o seu scroll, abaixo do cabeçalho. */
+  #view[data-route='setup'] {
+    height: calc(100vh - var(--hdr-h));
+    height: calc(100dvh - var(--hdr-h));
+    /* Altura fixa: sem isto o item flex cresce até ao conteúdo e os painéis deixam de deslocar. */
+    flex: none;
+    min-height: 0;
+    padding: 0 28px;
+    overflow: hidden;
+  }
+
+  .setup-split {
+    display: grid;
+    grid-template-columns: var(--split-list) minmax(0, 1fr);
+    /* Linha com a altura do painel (não do conteúdo): é o que dá a cada painel o seu scroll. */
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+  }
+
+  .setup-split__list,
+  .setup-split__main {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .setup-split__list {
+    padding: 18px 20px 28px 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .setup-split__main {
+    padding: 18px 0 0 28px;
+  }
+
+  /* Uma coluna de cartões na lista de 360 px. */
+  .setup-split .setup {
+    max-width: none;
+  }
+
+  .setup-split .setup-tools {
+    flex-direction: column;
+  }
+
+  /* Em coluna, `flex: 1` encolhia a pesquisa abaixo dos 44 px. */
+  .setup-split .setup-search,
+  .setup-split .setup-filters {
+    flex: none;
+  }
+
+  .setup-split .setup-list {
+    display: flex;
+  }
+
+  .setup-split .setup-empty {
+    padding: 24px 0;
+  }
+
+  .setup-split .setup-empty__acts {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Rodapé colado ao fundo do painel direito. */
+  .setup-split .pl-foot {
+    margin: 4px 0 0;
+    padding: 12px 0 18px;
+  }
+
+  /* No painel dividido a lista está ao lado: sem "‹ Setup". */
+  .setup-split .pl-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .setup-split .pl-back,
+  .setup-split .pl-head__spacer {
+    display: none;
+  }
+
+  /* Título à esquerda, como o "Setup" da lista ao lado. */
+  .setup-split .pl-head__txt {
+    text-align: left;
+  }
+
+  .setup-split .pl-title {
+    font-size: 24px;
+  }
+
+  .setup-split .setup-pick {
+    margin-top: 0;
+  }
+}

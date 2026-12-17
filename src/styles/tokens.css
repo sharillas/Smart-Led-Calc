@@ -30,6 +30,10 @@
   --muted: #67727f;
   --font-display: 'Rajdhani';
   --font-body: 'Manrope';
+  /* Altura do cabeçalho a ≥ 900 px (a navegação vai lá dentro). */
+  --hdr-h: 64px;
+  /* Largura da lista no painel dividido do Setup (≥ 900 px). */
+  --split-list: 360px;
   --m150: 150ms;
   --m200: 200ms;
   --m300: 300ms;

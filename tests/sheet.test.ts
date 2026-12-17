@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { el } from '../src/ui/shared/dom';
-import { openSheet } from '../src/ui/shared/sheet';
+import { closeAllSheets, openSheet } from '../src/ui/shared/sheet';
 
 const wait = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 
@@ -122,4 +122,30 @@ test('clicar no fundo fecha como Esc', () => {
   const scrim = document.querySelector('.sheet-scrim') as HTMLElement;
   scrim.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+test('foco inicial: sem controlos no conteúdo vai para a ação principal; sem ações vai para o X', () => {
+  openSheet({ title: 'Só texto', body: el('p', {}, 'Olá'), actions: [{ label: 'Cancelar', onClick: () => {} }, { label: 'Abrir', primary: true, id: 'go', onClick: () => {} }] });
+  expect(document.activeElement).toBe(document.getElementById('go'));
+  closeAllSheets();
+  openSheet({ title: 'Sem ações', body: el('p', {}, 'Olá'), actions: [] });
+  expect((document.activeElement as HTMLElement).getAttribute('aria-label')).toBe('Fechar');
+});
+
+test('closeAllSheets fecha todas as folhas (mudança de página) e chama onClose de cada uma', async () => {
+  const app = el('div', { id: 'app' });
+  document.body.append(app);
+  const first = setup();
+  const onClose2 = vi.fn();
+  openSheet({ title: 'Topo', body: el('input', { id: 'c' }), actions: [], onClose: onClose2 });
+  closeAllSheets();
+  expect(first.onClose).toHaveBeenCalledTimes(1);
+  expect(onClose2).toHaveBeenCalledTimes(1);
+  expect(app.hasAttribute('inert')).toBe(false);
+  expect(document.body.classList.contains('sheet-open')).toBe(false);
+  // Esc depois já não faz nada; uma segunda chamada também não.
+  closeAllSheets();
+  expect(first.onClose).toHaveBeenCalledTimes(1);
+  await wait();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });

@@ -95,7 +95,9 @@ export function projectProgress(p: Project, items: PickingItem[]): { done: numbe
   };
 }
 
+/** Pronto = `checkedBy` preenchido E tudo separado sem faltas (um `checkedBy` antigo/importado sozinho não chega). */
 export function projectState(p: Project, items: PickingItem[]): ProjectState {
-  if (p.picking.checkedBy) return 'pronto';
+  const { done, total, faltas } = projectProgress(p, items);
+  if (p.picking.checkedBy && total > 0 && done === total && faltas === 0) return 'pronto';
   return pickingRows(items).some((i) => statusOf(p, i.key) !== 'todo') ? 'em-curso' : 'por-separar';
 }

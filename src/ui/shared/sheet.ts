@@ -28,13 +28,21 @@ const EXIT_MS = 180;
 let seq = 0;
 /** Folhas abertas, da mais antiga para a do topo. */
 const stack: HTMLElement[] = [];
+/** Como dispensar cada folha aberta (para `closeAllSheets`). */
+const dismissers = new Map<HTMLElement, () => void>();
 
 /**
  * Com folhas abertas: scroll do body preso e a app por trás `inert` (nem foco nem cliques).
  * Ignora folhas que já saíram do DOM sem `close()` (ex.: testes que limpam o body).
  */
 function syncPage(): void {
-  for (let i = stack.length - 1; i >= 0; i--) if (!stack[i]?.isConnected) stack.splice(i, 1);
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const s = stack[i];
+    if (s && !s.isConnected) {
+      stack.splice(i, 1);
+      dismissers.delete(s);
+    }
+  }
   const open = stack.length > 0;
   document.body.classList.toggle('sheet-open', open);
   const app = document.getElementById('app');
@@ -128,7 +136,9 @@ export function openSheet(opts: SheetOptions): Sheet {
   requestAnimationFrame(() => scrim.classList.add('sheet-scrim--on'));
 
   const body = dialog.querySelector<HTMLElement>('.sheet__body');
-  const firstControl = (body && focusables(body)[0]) ?? focusables(dialog)[0];
+  // Foco inicial: primeiro controlo do conteúdo; senão a ação principal; senão o X.
+  const primary = buttons.find((b, i) => opts.actions[i]?.primary && !b.disabled);
+  const firstControl = (body && focusables(body)[0]) ?? primary ?? dialog.querySelector<HTMLElement>('.sheet__x');
   firstControl?.focus();
 
   function close(): void {
@@ -140,6 +150,7 @@ export function openSheet(opts: SheetOptions): Sheet {
     document.removeEventListener('keydown', onKey);
     const i = stack.indexOf(scrim);
     if (i >= 0) stack.splice(i, 1);
+    dismissers.delete(scrim);
     // Primeiro tira o `inert` à página, depois devolve o foco a quem abriu.
     syncPage();
     if (opener?.isConnected) opener.focus();
@@ -152,5 +163,15 @@ export function openSheet(opts: SheetOptions): Sheet {
     opts.onClose?.();
   }
 
+  dismissers.set(scrim, dismiss);
   return { close, buttons };
+}
+
+/**
+ * Dispensa todas as folhas abertas, do topo para baixo, como Esc (chama o `onClose` de cada uma:
+ * promessas pendentes resolvem `null`). Usado quando a página muda (hashchange / Voltar).
+ */
+export function closeAllSheets(): void {
+  syncPage();
+  for (const s of [...stack].reverse()) dismissers.get(s)?.();
 }

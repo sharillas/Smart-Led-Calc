@@ -3,7 +3,7 @@ import { pickingItems } from '../../core/picking';
 import type { Catalog, PickingGroup, PickingItem, ProjectResult } from '../../core/types';
 import { getCatalog } from '../../data/catalog';
 import { checkProject, setItemStatus, setMissing } from '../../storage/picking-state';
-import { getProject, projectProgress, saveProject, type Project } from '../../storage/projects';
+import { getProject, projectProgress, projectState, saveProject, type Project } from '../../storage/projects';
 import { shareSummary } from '../calculator/share';
 import { cls, el, svg } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
@@ -14,7 +14,13 @@ import { fmtDate } from './cards';
 import type { ShareSheetDeps } from './share-sheet';
 
 export type ShareFn = (text: string) => Promise<'shared' | 'copied' | 'cancelled' | 'failed'>;
-export type SetupProjectDeps = { catalog?: Catalog; share?: ShareFn; shareSheet?: ShareSheetDeps };
+export type SetupProjectDeps = {
+  catalog?: Catalog;
+  share?: ShareFn;
+  shareSheet?: ShareSheetDeps;
+  /** Chamado depois de cada gravação bem-sucedida (o painel largo atualiza o cartão na lista). */
+  onChange?: () => void;
+};
 export type SetupProject = {
   destroy(): void;
   /** Resolve quando o projeto foi lido do IndexedDB e desenhado. */
@@ -60,7 +66,7 @@ export function faltasText(p: Project, items: PickingItem[]): string {
   const lines = items
     .filter((i) => !i.warn && p.picking.items[i.key]?.status === 'falta')
     .map((i) => `- ${i.name}: ${p.picking.items[i.key]?.missing ?? 0} de ${i.qty}`);
-  return [`Faltas — ${p.name}`, ...lines].join('\n');
+  return [`Faltas — ${p.name || 'Sem nome'}`, ...lines].join('\n');
 }
 
 /** Lista do projeto; `null` se o registo estiver danificado (picking ou medidas inválidas). */
@@ -126,7 +132,9 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
     saving = saving
       .then(() => saveProject(snap))
       .then(
-        () => undefined,
+        () => {
+          if (alive) deps.onChange?.();
+        },
         () => {
           if (alive) toast('Não foi possível guardar');
         },
@@ -348,7 +356,7 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
     const { done, total, faltas } = projectProgress(p, items);
     bar.style.setProperty('--p', String(total ? done / total : 0));
     cls(progWrap, 'pl-prog--falta', faltas > 0);
-    cls(progWrap, 'pl-prog--ok', !!p.picking.checkedBy);
+    cls(progWrap, 'pl-prog--ok', !!confirmedBy());
     progText.replaceChildren(`separados ${done} de ${total}`, ...(faltas ? [el('span', { class: 'pl-prog__falta' }, ` · ${faltas} em falta`)] : []));
   }
 
@@ -373,13 +381,19 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
     return node;
   }
 
+  /** Quem conferiu, só se o projeto ainda está Pronto (um `checkedBy` antigo com itens por separar não conta). */
+  function confirmedBy(): string | null {
+    const by = p.picking.checkedBy;
+    return by && projectState(p, items) === 'pronto' ? by : null;
+  }
+
   // ---- Rodapé
   function refreshFooter(): void {
     if (!faltasBtn || !conferSlot) return;
     const { done, total, faltas } = projectProgress(p, items);
     faltasBtn.disabled = faltas === 0;
     cls(faltasBtn, 'pl-foot__btn--falta', faltas > 0);
-    const checked = p.picking.checkedBy;
+    const checked = confirmedBy();
     if (checked) {
       if (conferSlot.querySelector('.pl-confirmed')) return;
       conferSlot.replaceChildren(

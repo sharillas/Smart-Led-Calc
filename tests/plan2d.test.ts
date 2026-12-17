@@ -3,7 +3,7 @@ import { compute } from '../src/core/compute';
 import { tileCircuitMap } from '../src/core/routing';
 import type { ProjectInput } from '../src/core/types';
 import { getCatalog } from '../src/data/catalog';
-import { planGeometry, renderPlan2d } from '../src/ui/shared/plan2d';
+import { MIN_TILE_PX, planGeometry, renderPlan2d } from '../src/ui/shared/plan2d';
 
 const catalog = getCatalog();
 
@@ -138,4 +138,35 @@ test('renderPlan2d substitui o conteúdo anterior (re-render depois de Editar)',
   renderPlan2d(host, single, 'signal');
   expect(host.querySelectorAll('.plan2d')).toHaveLength(1);
   expect(host.querySelectorAll('rect.tile')).toHaveLength(60);
+});
+
+/** 12 ecrãs de 8 × 3 m (16 tiles de largura cada): não cabem a ≥ 4 px num telemóvel. */
+const many = compute({ ...base, redundancy: 'none', screens: Array.from({ length: 12 }, () => ({ wM: 8, hM: 3 })) }, catalog);
+
+test('planGeometry com minScale: não desce abaixo do mínimo e o total passa a largura da caixa', () => {
+  const free = planGeometry(many, { w: 300, h: 140 }, {});
+  expect(free.scale).toBeLessThan(4);
+  const g = planGeometry(many, { w: 300, h: 140 }, { minScale: MIN_TILE_PX });
+  expect(MIN_TILE_PX).toBeGreaterThanOrEqual(4);
+  expect(g.scale).toBe(MIN_TILE_PX);
+  expect(g.totalW).toBeGreaterThan(300);
+});
+
+test('muitos ecrãs: tiles ≥ 4 px e o desenho fica mais largo do que o painel (desloca na horizontal)', () => {
+  Object.defineProperty(host, 'clientWidth', { configurable: true, value: 340 });
+  for (const mode of ['plan', 'signal'] as const) {
+    renderPlan2d(host, many, mode);
+    const svgEl = host.querySelector('svg.plan2d__svg')!;
+    const w = Number(svgEl.getAttribute('width'));
+    if (mode === 'plan') {
+      const scr = host.querySelector('rect.scr')!;
+      expect(Number(scr.getAttribute('width')) / 16).toBeGreaterThanOrEqual(4);
+      expect(w).toBeGreaterThan(340);
+      // Largura natural via custom property (CSP: só custom properties).
+      expect((host.querySelector('.plan2d') as HTMLElement).style.getPropertyValue('--natw')).toBe(`${w}px`);
+    } else {
+      const tile = host.querySelector('rect.tile')!;
+      expect(Number(tile.getAttribute('width')) + 1.5).toBeGreaterThanOrEqual(4);
+    }
+  }
 });

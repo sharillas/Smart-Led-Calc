@@ -1,10 +1,10 @@
 import '../../styles/plan2d.css';
-import { circuitOffsets, circuitPaths, DIAG_PAL, PHASE_COLORS, planGeometry, SOFT_PAPER, type RGB } from '../../core/plan-geometry';
+import { circuitOffsets, circuitPaths, DIAG_PAL, MIN_TILE_PX, PHASE_COLORS, planGeometry, SOFT_PAPER, type RGB } from '../../core/plan-geometry';
 import type { ProjectResult } from '../../core/types';
 import { el, svg } from './dom';
 import { fmt, fmtInt, plural } from './format';
 
-export { circuitOffsets, DIAG_PAL, MAX_TILE_PX, PHASE_COLORS, planGeometry } from '../../core/plan-geometry';
+export { circuitOffsets, DIAG_PAL, MAX_TILE_PX, MIN_TILE_PX, PHASE_COLORS, planGeometry } from '../../core/plan-geometry';
 export type { PlanBox, PlanGeometry, PlanScreenGeom } from '../../core/plan-geometry';
 
 export type Plan2dMode = 'plan' | 'signal' | 'power';
@@ -44,11 +44,15 @@ function key(sw: SVGElement, label: string): HTMLElement {
 const tt = (r: ProjectResult): number => r.screens.reduce((a, s) => a + s.tt, 0);
 
 // ---- Plano
-function drawPlan(r: ProjectResult, W: number): { root: SVGElement; keys: HTMLElement[]; note: string; label: string } {
+type Drawn = { root: SVGElement; keys: HTMLElement[]; note: string; label: string; width: number };
+
+function drawPlan(r: ProjectResult, fitW: number): Drawn {
   const PAD = 10;
   const TOP = 22;
-  const boxH = Math.max(140, Math.min(320, W * 0.55));
-  const g = planGeometry(r, { w: W - 2 * PAD, h: boxH }, {});
+  const boxH = Math.max(140, Math.min(320, fitW * 0.55));
+  // Tiles nunca abaixo de MIN_TILE_PX: com muitos ecrãs o desenho fica mais largo e o painel desloca.
+  const g = planGeometry(r, { w: fitW - 2 * PAD, h: boxH }, { minScale: MIN_TILE_PX });
+  const W = Math.max(fitW, Math.ceil(g.totalW + 2 * PAD));
   const ox = PAD + (W - 2 * PAD - g.totalW) / 2;
   const ground = TOP + g.groundY;
   const H = ground + 50;
@@ -86,16 +90,17 @@ function drawPlan(r: ProjectResult, W: number): { root: SVGElement; keys: HTMLEl
   const keys = r.screens.map((s, i) => key(swatch(SOFT[i % SOFT.length]!, SOFT_EDGE[i % SOFT_EDGE.length]), `E${i + 1} · ${metres(s.wM)} × ${metres(s.hM)} m`));
   const note = `${fmtInt(tt(r))} tiles · vista frontal · espaçamento ${metres(r.gapM)} m · alinhados pela base · 1 quadrado = 1 tile`;
   const label = `Plano frontal: ${plural(r.screens.length, 'ecrã', 'ecrãs')} lado a lado, ${metres(totalM)} m de largura total`;
-  return { root, keys, note, label };
+  return { root, keys, note, label, width: W };
 }
 
 // ---- Sinal / Power: um ecrã por linha, tiles coloridos por circuito ou fase
-function drawDiag(r: ProjectResult, W: number, mode: 'signal' | 'power'): { root: SVGElement; keys: HTMLElement[]; note: string; label: string } {
+function drawDiag(r: ProjectResult, fitW: number, mode: 'signal' | 'power'): Drawn {
   const PAD = 10;
   const HEAD = 20;
   const GAP = 14;
   const maxTw = r.screens.reduce((a, s) => Math.max(a, s.tw), 1);
-  const s0 = Math.min(MAX_DIAG_PX, (W - 2 * PAD) / maxTw);
+  const s0 = Math.max(MIN_TILE_PX, Math.min(MAX_DIAG_PX, (fitW - 2 * PAD) / maxTw));
+  const W = Math.max(fitW, Math.ceil(maxTw * s0 + 2 * PAD));
   const offsets = circuitOffsets(r.screens);
   const phases = r.electrical.phases;
   const H = PAD + r.screens.reduce((a, s) => a + HEAD + s.th * s0 + GAP, 0);
@@ -172,11 +177,11 @@ function drawDiag(r: ProjectResult, W: number, mode: 'signal' | 'power'): { root
     const units = redundant ? `${k.unitsMain}× ${k.ctrl.name} main + ${k.units - k.unitsMain} backup` : `${k.unitsMain}× ${k.ctrl.name}`;
     const marksTxt = redundant ? '● início (main) · ▲ fim (backup)' : '● início · ▲ fim do circuito';
     const note = `${plural(nC, 'circuito', 'circuitos')} de sinal · ${marksTxt} · ${units}`;
-    return { root, keys, note, label: `Sinal: ${plural(nC, 'circuito', 'circuitos')}, cada cor e número é um circuito` };
+    return { root, keys, note, label: `Sinal: ${plural(nC, 'circuito', 'circuitos')}, cada cor e número é um circuito`, width: W };
   }
   const keys = r.electrical.loads.map((a, p) => key(swatch(PHASE_COLORS[p]!), `L${p + 1} · ${fmt(a, 1)} A`));
   const note = `${r.plug.label} · CE1+2 = L1, CE3+4 = L2, CE5+6 = L3 · ${plural(r.socapex, 'socapex', 'socapex')}`;
-  return { root, keys, note, label: `Power: ${plural(nC, 'circuito', 'circuitos')} por fase, L1 âmbar, L2 azul, L3 verde` };
+  return { root, keys, note, label: `Power: ${plural(nC, 'circuito', 'circuitos')} por fase, L1 âmbar, L2 azul, L3 verde`, width: W };
 }
 
 const ZMIN = 0.5;
@@ -191,6 +196,8 @@ export function renderPlan2d(container: HTMLElement, r: ProjectResult, mode: Pla
   const W = Math.max(260, Math.round(container.clientWidth || 340) - 2);
   const d = mode === 'plan' ? drawPlan(r, W) : drawDiag(r, W, mode);
   const box = el('div', { class: `plan2d plan2d--${mode}` });
+  // Mais largo do que o painel: a largura natural vai numa custom property e o painel desloca na horizontal.
+  if (d.width > W) box.style.setProperty('--natw', `${d.width}px`);
   let zoom = 1;
   const out = el('span', { class: 'plan2d__zval', 'aria-live': 'polite' }, '100 %');
   const zbtn = (act: string, label: string, aria: string) => el('button', { type: 'button', class: 'plan2d__zbtn', 'data-zoom': act, 'aria-label': aria, onClick: () => setZoom(act) }, label);

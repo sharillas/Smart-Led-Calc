@@ -8,6 +8,8 @@ export type PlanGeometry = { scale: number; screens: PlanScreenGeom[]; groundY: 
 
 /** Máximo de px por tile no plano (o composto cabe em 330×140 a ≤ 26 px). */
 export const MAX_TILE_PX = 26;
+/** Mínimo de px por tile no ecrã: abaixo disto o plano fica ilegível e passa a deslocar na horizontal. */
+export const MIN_TILE_PX = 4;
 
 export type RGB = [number, number, number];
 /** `SOFT` da v1.6.0: cor suave por ecrã no plano (papel branco). */
@@ -24,14 +26,16 @@ export const PHASE_COLORS = ['#D97706', '#2563EB', '#16A34A'];
 export function planGeometry(
   r: Pick<ProjectResult, 'screens'>,
   box: PlanBox,
-  opts: { gapPx?: number; maxScale?: number } = {},
+  opts: { gapPx?: number; maxScale?: number; minScale?: number } = {},
 ): PlanGeometry {
   const gap = opts.gapPx ?? 12;
   const n = r.screens.length;
   const sumTw = r.screens.reduce((a, s) => a + s.tw, 0);
   const maxTh = r.screens.reduce((a, s) => Math.max(a, s.th), 0);
   const avail = Math.max(1, box.w - gap * Math.max(0, n - 1));
-  const scale = Math.min(opts.maxScale ?? MAX_TILE_PX, avail / Math.max(1, sumTw), box.h / Math.max(1, maxTh));
+  const fit = Math.min(opts.maxScale ?? MAX_TILE_PX, avail / Math.max(1, sumTw), box.h / Math.max(1, maxTh));
+  // `minScale` (só no ecrã): com muitos ecrãs o total passa a largura da caixa em vez de encolher mais.
+  const scale = Math.max(opts.minScale ?? 0, fit);
   const groundY = maxTh * scale;
   let x = 0;
   const screens = r.screens.map((s) => {

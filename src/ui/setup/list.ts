@@ -3,6 +3,7 @@ import { getCatalog } from '../../data/catalog';
 import { listProjects, saveProject } from '../../storage/projects';
 import { el, svg } from '../shared/dom';
 import { plural } from '../shared/format';
+import { currentPlatform, isIosBrowser, type Platform } from '../shared/platform';
 import { toast } from '../shared/toast';
 import { fold, projectCard, summarize, type ProjectSummary } from './cards';
 
@@ -14,8 +15,54 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'prontos', label: 'Prontos' },
 ];
 
-export type SetupListDeps = { catalog?: Catalog };
-export type SetupList = { destroy(): void; ready: Promise<void> };
+export type SetupListDeps = { catalog?: Catalog; platform?: Platform };
+export type SetupList = {
+  destroy(): void;
+  ready: Promise<void>;
+  /** Volta a ler os projetos e redesenha os cartões sem remontar a lista (painel largo). */
+  refresh(): Promise<void>;
+  /** Marca o cartão do projeto aberto no painel direito (`aria-current="page"`). */
+  setActive(id: string | null): void;
+};
+
+const IOS_KEY = 'slc.iosNoticeDismissed';
+
+function iosDismissed(): boolean {
+  try {
+    return localStorage.getItem(IOS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Aviso fixo no Safari do iPhone/iPad: sem instalar, o iOS pode apagar os dados do site. */
+function iosNotice(): HTMLElement {
+  const node = el(
+    'div',
+    { class: 'setup-ios', id: 'setup-ios', role: 'note' },
+    el('p', { class: 'setup-ios__text' }, 'Adiciona ao ecrã principal para não perderes a separação'),
+    el(
+      'button',
+      {
+        type: 'button',
+        class: 'btn setup-btn setup-btn--sec setup-ios__ok',
+        id: 'setup-ios-ok',
+        onClick: () => {
+          try {
+            localStorage.setItem(IOS_KEY, '1');
+          } catch {
+            /* sem armazenamento: esconde só agora */
+          }
+          node.remove();
+          // O foco não fica perdido no <body>.
+          document.getElementById('setup-new')?.focus();
+        },
+      },
+      'Já instalei',
+    ),
+  );
+  return node;
+}
 
 function icon(paths: string[], size = 16): SVGElement {
   return svg(
@@ -112,7 +159,8 @@ export function mountSetupList(root: HTMLElement, deps: SetupListDeps = {}): Set
   const list = el('div', { class: 'setup-list', 'aria-live': 'polite' });
   const tools = el('div', { class: 'setup-tools' }, search, filters);
 
-  root.replaceChildren(el('section', { class: 'setup', 'aria-labelledby': 'setup-title' }, head, tools, list));
+  const ios = isIosBrowser(deps.platform ?? currentPlatform()) && !iosDismissed() ? [iosNotice()] : [];
+  root.replaceChildren(el('section', { class: 'setup', 'aria-labelledby': 'setup-title' }, head, ...ios, tools, list));
   head.querySelector('h2')?.setAttribute('id', 'setup-title');
 
   function setFilter(f: Filter): void {
@@ -156,33 +204,88 @@ export function mountSetupList(root: HTMLElement, deps: SetupListDeps = {}): Set
     tools.hidden = false;
     if (!acts.firstChild) acts.append(importBtn('setup-import'), newBtn('setup-new'));
     const shown = visible();
-    list.replaceChildren(
-      ...(shown.length
-        ? shown.map((s, i) => {
-            const card = projectCard(s);
-            // Entrada em cascata (40 ms por cartão) como no artboard; só via custom property.
-            card.style.setProperty('--i', String(Math.min(i, 10)));
-            return card;
-          })
-        : [el('p', { class: 'setup-none' }, 'Nenhum projeto encontrado. Experimenta outro nome ou filtro.')]),
-    );
+    if (!shown.length) {
+      list.replaceChildren(el('p', { class: 'setup-none' }, 'Nenhum projeto encontrado. Experimenta outro nome ou filtro.'));
+      return;
+    }
+    const cards = shown.map((s, i) => {
+      const card = projectCard(s);
+      if (s.project.id === active) card.setAttribute('aria-current', 'page');
+      // Entrada em cascata (40 ms por cartão) como no artboard; só via custom property.
+      if (still) card.classList.add('pcard--still');
+      else card.style.setProperty('--i', String(Math.min(i, 10)));
+      return card;
+    });
+    const old = [...list.querySelectorAll<HTMLElement>(':scope > .pcard')];
+    if (still && old.length === cards.length && old.every((n, i) => n.dataset.id === cards[i]?.dataset.id)) {
+      // Mesmos cartões pela mesma ordem: troca só os que mudaram (sem saltos nem anúncios a mais).
+      old.forEach((n, i) => {
+        const c = cards[i]!;
+        if (n.outerHTML !== c.outerHTML) n.replaceWith(c);
+      });
+      return;
+    }
+    list.replaceChildren(...cards);
+  }
+
+  let active: string | null = null;
+  let still = false;
+
+  function setActive(id: string | null): void {
+    active = id;
+    list.querySelectorAll<HTMLElement>('.pcard').forEach((n) => {
+      if (id !== null && n.dataset.id === id) n.setAttribute('aria-current', 'page');
+      else n.removeAttribute('aria-current');
+    });
   }
 
   setFilter('todos');
 
-  const ready = listProjects()
-    .then((projects) => {
-      if (!alive) return;
-      all = projects.map((p) => summarize(p, catalog));
-      loaded = true;
-      renderList();
-    })
-    .catch(() => {
-      if (alive) toast('Não foi possível abrir os projetos');
-    });
+  const load = (): Promise<void> =>
+    listProjects()
+      .then((projects) => {
+        if (!alive) return;
+        const next = projects.map((p) => summarize(p, catalog));
+        if (loaded) {
+          // Atualização (painel largo): os cartões já mostrados ficam no mesmo sítio; os novos entram no topo.
+          const pos = new Map(all.map((s, i) => [s.project.id, i]));
+          const fresh = next.filter((s) => !pos.has(s.project.id));
+          const known = next.filter((s) => pos.has(s.project.id)).sort((a, b) => pos.get(a.project.id)! - pos.get(b.project.id)!);
+          all = [...fresh, ...known];
+          still = true;
+        } else all = next;
+        loaded = true;
+        renderList();
+        still = false;
+      })
+      .catch(() => {
+        if (alive) toast('Não foi possível abrir os projetos');
+      });
+
+  const ready = load();
+  let pending: Promise<void> | null = null;
+  let again = false;
 
   return {
     ready,
+    refresh() {
+      // Pedidos durante uma leitura juntam-se numa só leitura a seguir (vários toques seguidos).
+      if (pending) {
+        again = true;
+        return pending;
+      }
+      pending = ready
+        .then(load)
+        .then(async () => {
+          while (again && alive) {
+            again = false;
+            await load();
+          }
+        })
+        .finally(() => (pending = null));
+      return pending;
+    },
+    setActive,
     destroy() {
       alive = false;
     },

@@ -68,8 +68,9 @@
 
 .plan2d__svg {
   display: block;
-  width: calc(100% * var(--zoom));
-  min-width: calc(100% * var(--zoom));
+  /* --natw: largura natural quando os tiles no mínimo (4 px) não cabem; o .plan2d__view desloca. */
+  width: calc(max(100%, var(--natw, 0px)) * var(--zoom));
+  min-width: calc(max(100%, var(--natw, 0px)) * var(--zoom));
   height: auto;
   margin: 0 auto;
 }

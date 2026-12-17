@@ -391,3 +391,31 @@ test('PDF projeto: desativado num projeto sem ecrãs', async () => {
   await open(p);
   expect($<HTMLButtonElement>('#pl-pdf').disabled).toBe(true);
 });
+
+test('faltasText: projeto sem nome usa "Sem nome"', () => {
+  const p0 = newProject({ name: '', screens: [{ wM: 5, hM: 3 }] });
+  const items = itemsOf(p0);
+  const p = { ...p0, picking: { ...p0.picking, items: { 'scr:tiles': { status: 'falta' as const, missing: 2 } } } };
+  expect(faltasText(p, items).split('\n')[0]).toBe('Faltas — Sem nome');
+});
+
+test('Conferido só aparece com checkedBy E o projeto ainda Pronto', async () => {
+  // checkedBy gravado mas com itens por separar (registo antigo/importado): não mostra "Conferido".
+  const p0 = newProject({ name: 'Meio', screens: [{ wM: 5, hM: 3 }] });
+  const p = await saveProject({ ...p0, picking: { items: {}, checkedBy: 'Ana', checkedAt: '2026-12-16T10:00:00.000Z' } });
+  await open(p);
+  expect($('.pl-confirmed')).toBeNull();
+  expect($<HTMLButtonElement>('#pl-conferir').disabled).toBe(true);
+  expect($('.pl-prog').classList.contains('pl-prog--ok')).toBe(false);
+});
+
+test('onChange: avisa depois de gravar cada alteração (o painel largo atualiza a lista)', async () => {
+  const p = await composite();
+  const onChange = vi.fn();
+  view = mountSetupProject(root, p.id, { catalog, onChange });
+  await view.ready;
+  btn('scr:tiles', 'done').click();
+  await view.settled();
+  await until(() => onChange.mock.calls.length === 1);
+  expect((await getProject(p.id))!.picking.items['scr:tiles']).toEqual({ status: 'done' });
+});

@@ -18,7 +18,8 @@ for (const s of SIZES) {
 
 test('rotas setup e draw', async ({ page }) => {
   await page.goto('/#setup');
-  await expect(page.locator('#view')).toContainText('Setup chega na fase 1b.');
+  await expect(page.locator('.setup-head__title')).toHaveText('Setup');
+  await expect(page.locator('.tabs__item--on')).toHaveText('Setup');
   await page.goto('/#draw');
   await expect(page.locator('#view')).toContainText('Draw chega na fase 2.');
 });

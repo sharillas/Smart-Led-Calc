@@ -102,16 +102,13 @@ button {
   color: var(--text2);
 }
 
-.card__action {
-  margin-top: 14px;
-}
-
 .toast {
   position: fixed;
   /* Por cima das folhas (.sheet-scrim z-index 50): erros de importação aparecem com a folha aberta. */
   z-index: 60;
   left: 50%;
-  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  /* Telemóvel: por cima da navegação (64 px) com 12 px de folga. */
+  bottom: calc(64px + 12px + env(safe-area-inset-bottom, 0px));
   max-width: calc(100vw - 36px);
   padding: 10px 16px;
   border: 1px solid var(--border2);
@@ -126,6 +123,21 @@ button {
   transition:
     opacity var(--m200) var(--ease),
     transform var(--m200) var(--ease);
+}
+
+/* Página do projeto: também por cima do rodapé fixo (Enviar faltas / PDF / Conferir, 73 px). */
+body:has(.pl-foot) .toast {
+  bottom: calc(64px + 73px + 12px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 900px) {
+  .toast {
+    bottom: 24px;
+  }
+
+  body:has(.pl-foot) .toast {
+    bottom: calc(80px + 12px);
+  }
 }
 
 .toast--on {

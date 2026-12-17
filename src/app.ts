@@ -16,7 +16,10 @@ import { mountCalculator } from './ui/calculator/view';
 import { mountPlaceholder } from './ui/placeholder';
 import { mountSetupList } from './ui/setup/list';
 import { mountSetupProject } from './ui/setup/project';
+import { mountSetupSplit, type SetupSplit } from './ui/setup/split';
 import { cls, el, svg } from './ui/shared/dom';
+import { requestPersistence } from './ui/shared/platform';
+import { closeAllSheets } from './ui/shared/sheet';
 import { checkForUpdates, isTauri } from './ui/shared/tauri';
 import { toast } from './ui/shared/toast';
 import { registerSW } from 'virtual:pwa-register';
@@ -72,6 +75,8 @@ if (root) {
   const catalog = getCatalog();
   const calcStore = createCalcStore();
   let mounted: { destroy(): void } | null = null;
+  let split: SetupSplit | null = null;
+  const wideMq = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 900px)') : null;
 
   const render = (): void => {
     // Link recebido `#p=…` (antes das rotas normais, também no arranque a frio): tira o payload do URL
@@ -95,16 +100,29 @@ if (root) {
       else tab.removeAttribute('aria-current');
     });
     view.dataset.route = route.hash.slice(1);
+    const setupId = h.startsWith('#setup/') ? decodeURIComponent(h.slice('#setup/'.length)) : null;
+    const wide = wideMq?.matches ?? false;
+    // Largo: `#setup` e `#setup/<id>` partilham o painel dividido; mudar de projeto não remonta a lista.
+    if (route.hash === '#setup' && wide && split && mounted === split) {
+      void split.select(setupId);
+      return;
+    }
     mounted?.destroy();
     mounted = null;
+    split = null;
     if (route.hash === '#calculator') mounted = mountCalculator(view, { catalog, store: calcStore });
     else if (route.hash === '#setup') {
-      // `#setup/<id>`: página do projeto (picking list e separadores).
-      const h = window.location.hash;
-      if (h.startsWith('#setup/')) mounted = mountSetupProject(view, decodeURIComponent(h.slice('#setup/'.length)), { catalog });
+      void requestPersistence();
+      if (wide) mounted = split = mountSetupSplit(view, setupId, { catalog });
+      // Telemóvel: `#setup/<id>` é a página do projeto (picking list e separadores).
+      else if (setupId !== null) mounted = mountSetupProject(view, setupId, { catalog });
       else mounted = mountSetupList(view, { catalog });
     } else mountPlaceholder(view, 'Draw');
   };
+  // Atravessar os 900 px no Setup troca entre página única e painel dividido.
+  wideMq?.addEventListener('change', () => {
+    if (currentRoute().hash === '#setup') render();
+  });
 
   const chip = el('div', { class: 'chip' }, 'P2.6 · 500 × 500 mm');
   // "Atualizações" só existe na app Tauri; na web o SW trata das versões novas.
@@ -133,7 +151,11 @@ if (root) {
     el('nav', { class: 'tabs', 'aria-label': 'Modos' }, ...tabs),
   );
 
-  window.addEventListener('hashchange', render);
+  // Mudar de página (link, Voltar) fecha as folhas abertas: as promessas pendentes resolvem `null`.
+  window.addEventListener('hashchange', () => {
+    closeAllSheets();
+    render();
+  });
   render();
 
   // PWA: um SW novo fica à espera; o utilizador decide quando atualizar (não se perde o que está a fazer).

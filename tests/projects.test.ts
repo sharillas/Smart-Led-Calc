@@ -76,7 +76,12 @@ test('projectState: por-separar, em-curso, pronto', () => {
   expect(projectState(p, items)).toBe('por-separar');
   const cur = { ...p, picking: { ...p.picking, items: { a: { status: 'done' as const } } } };
   expect(projectState(cur, items)).toBe('em-curso');
-  const pronto = { ...cur, picking: { ...cur.picking, checkedBy: 'Rui' } };
+  // Pronto = todos separados, zero faltas E checkedBy (um checkedBy sozinho não chega).
+  const stale = { ...cur, picking: { ...cur.picking, checkedBy: 'Rui' } };
+  expect(projectState(stale, items)).toBe('em-curso');
+  const all = { ...p, picking: { ...p.picking, items: { a: { status: 'done' as const }, b: { status: 'done' as const } } } };
+  expect(projectState(all, items)).toBe('em-curso');
+  const pronto = { ...all, picking: { ...all.picking, checkedBy: 'Rui' } };
   expect(projectState(pronto, items)).toBe('pronto');
 });
 
