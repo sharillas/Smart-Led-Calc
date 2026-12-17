@@ -316,6 +316,16 @@ test('Enviar para o Setup → Abrir no Draw → apagar 4 tiles → Atualizar no 
   await expect(tiles.locator('.item__changed')).toHaveText('quantidade alterada');
   // A mesa continua no Draw (o rascunho fica depois de atualizar).
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('slc.draw') ?? '{}').layout?.cells?.length)).toBe(72);
+  // `#draw` sem id: o rascunho repõe o projeto em edição.
+  await page.goto('/#draw');
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(72);
+  await expect(page.locator('#dw-editing')).toHaveText('Projeto IAPMEI Batalha 2026 · a editar');
+  await expect(page.locator('#dw-send')).toHaveText('Atualizar no Setup');
+  await page.reload();
+  await expect(page.locator('#dw-editing')).toHaveText('Projeto IAPMEI Batalha 2026 · a editar');
+  await expect(page.locator('#dw-send')).toHaveText('Atualizar no Setup');
+  await page.goto(`/#setup/${id}`);
+  await expect(tiles.locator('.item__qty')).toHaveText('72 un');
 
   // Telemóvel: "Abrir no Draw" no fim da lista, alvo de 44 px.
   await page.setViewportSize({ width: 390, height: 844 });

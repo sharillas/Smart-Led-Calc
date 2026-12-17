@@ -235,3 +235,68 @@ test('#draw/<id> com a mesma mesa não pergunta', async () => {
   await until(() => !root.querySelector<HTMLElement>('#dw-editing')!.hidden);
   expect($('#dw-replace-go')).toBeNull();
 });
+
+test('depois de Atualizar, #draw (sem id) repõe "a editar" e "Atualizar no Setup" a partir do rascunho', async () => {
+  const existing = await drawProject();
+  const st = createDrawStore({}, storage, catalog);
+  view = mountDraw(root, { catalog, store: st, projectId: existing.id });
+  await until(() => root.querySelectorAll('.dw-cell.is-on').length === 76);
+  expect(st.get().editing).toEqual({ id: existing.id, name: 'Feira' });
+  for (const c of ERASE) st.paint(c, false);
+  root.querySelector<HTMLButtonElement>('#dw-send')!.click();
+  await until(() => !!$('#sd-go'));
+  type($('#sd-name'), 'Feira 2027');
+  $<HTMLButtonElement>('#sd-go').click();
+  await until(() => location.hash === `#setup/${existing.id}`);
+  view.destroy();
+  view = null;
+  root.replaceChildren();
+  document.body.querySelectorAll('.sheet-scrim').forEach((n) => n.remove());
+
+  // Recarregar e ir a #draw: o rascunho traz a mesa e o projeto em edição (com o nome atualizado).
+  const again = createDrawStore({}, storage, catalog);
+  expect(again.get().editing).toEqual({ id: existing.id, name: 'Feira 2027' });
+  view = mountDraw(root, { catalog, store: again });
+  expect(root.querySelectorAll('.dw-cell.is-on')).toHaveLength(72);
+  expect(root.querySelector<HTMLElement>('#dw-editing')!.hidden).toBe(false);
+  expect(root.querySelector('#dw-editing')!.textContent).toBe('Projeto Feira 2027 · a editar');
+  const send = root.querySelector<HTMLButtonElement>('#dw-send')!;
+  expect(send.textContent).toBe('Atualizar no Setup');
+  // O botão continua a atualizar o mesmo projeto.
+  send.click();
+  await until(() => !!$('#sd-go'));
+  expect($('.sheet__title').textContent).toBe('Atualizar no Setup');
+});
+
+test('Limpar mesa apaga o contexto de edição (volta a "Enviar para o Setup")', async () => {
+  const existing = await drawProject();
+  const st = createDrawStore({ layout: layoutOf(ARTBOARD), brandId: 'reto', name: 'Feira', editing: { id: existing.id, name: 'Feira' } }, storage, catalog);
+  view = mountDraw(root, { catalog, store: st });
+  expect(root.querySelector('#dw-send')!.textContent).toBe('Atualizar no Setup');
+  root.querySelector<HTMLButtonElement>('#dw-clear')!.click();
+  $<HTMLButtonElement>('#dw-clear-go').click();
+  expect(st.get().editing).toBeNull();
+  expect(root.querySelector<HTMLElement>('#dw-editing')!.hidden).toBe(true);
+  expect(root.querySelector('#dw-send')!.textContent).toBe('Enviar para o Setup');
+});
+
+test('#draw/<id> de outro projeto que o do rascunho pergunta, mesmo com a mesma mesa', async () => {
+  const a = await drawProject();
+  const b = await drawProject();
+  const st = createDrawStore({ layout: layoutOf(ARTBOARD), brandId: 'reto', name: 'Feira', editing: { id: a.id, name: 'Feira' } }, storage, catalog);
+  view = mountDraw(root, { catalog, store: st, projectId: b.id });
+  await until(() => !!$('#dw-replace-go'));
+  $<HTMLButtonElement>('#dw-replace-cancel').click();
+  await until(() => location.hash === '#draw');
+  // Cancelar: fica a mesa e o projeto do rascunho.
+  expect(st.get().editing).toEqual({ id: a.id, name: 'Feira' });
+});
+
+test('projeto em edição apagado no Setup: Enviar cria um novo e limpa o contexto', async () => {
+  const st = createDrawStore({ layout: layoutOf(ARTBOARD), brandId: 'reto', name: 'Feira', editing: { id: 'nao-existe', name: 'Feira' } }, storage, catalog);
+  view = mountDraw(root, { catalog, store: st });
+  root.querySelector<HTMLButtonElement>('#dw-send')!.click();
+  await until(() => !!$('#sd-go'));
+  expect($('.sheet__title').textContent).toBe('Enviar para o Setup');
+  expect(st.get().editing).toBeNull();
+});

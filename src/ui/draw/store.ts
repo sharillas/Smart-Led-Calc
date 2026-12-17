@@ -6,7 +6,16 @@ import { defaultController, getCatalog } from '../../data/catalog';
 
 export type DrawTool = 'paint' | 'erase';
 export type DrawView = 'plano' | 'sinal' | 'power';
-export type DrawState = { layout: Layout; brandId: string; tool: DrawTool; view: DrawView; name: string };
+/** Projeto do Setup que esta mesa edita (`#draw/<id>` ou depois de "Atualizar no Setup"). */
+export type DrawEditing = { id: string; name: string };
+export type DrawState = { layout: Layout; brandId: string; tool: DrawTool; view: DrawView; name: string; editing: DrawEditing | null };
+
+function readEditing(v: unknown): DrawEditing | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.id !== 'string' || !o.id || typeof o.name !== 'string') return null;
+  return { id: o.id, name: o.name.slice(0, NAME_MAX) };
+}
 
 /** Rascunho do Draw no `localStorage` (a mesa volta igual ao recarregar). */
 export const DRAW_KEY = 'slc.draw';
@@ -47,6 +56,7 @@ function readDraft(storage: Storage | null, hasBrand: (id: unknown) => id is str
     if (TOOLS.includes(o.tool as DrawTool)) out.tool = o.tool as DrawTool;
     if (VIEWS.includes(o.view as DrawView)) out.view = o.view as DrawView;
     if (typeof o.name === 'string') out.name = o.name.slice(0, NAME_MAX);
+    out.editing = readEditing(o.editing);
     return out;
   } catch {
     return {};
@@ -68,6 +78,7 @@ export function createDrawStore(
     tool: 'paint',
     view: 'sinal',
     name: '',
+    editing: null,
     ...draft,
     ...initial,
   };
@@ -128,12 +139,20 @@ export function createDrawStore(
       if (cells.includes(i) === on) return;
       setLayout({ cells: on ? [...cells, i].sort((a, b) => a - b) : cells.filter((c) => c !== i) });
     },
+    /** Limpar mesa: apaga os tiles e o projeto em edição (a mesa seguinte é um projeto novo). */
     clear(): void {
-      if (state.layout.cells.length) setLayout({ cells: [] });
+      if (state.layout.cells.length || state.editing) set({ layout: { ...state.layout, cells: [] }, editing: null });
     },
-    /** Depois de criar o projeto no Setup: mesa vazia, sem nome, e o rascunho apagado do `localStorage`. */
+    /** Projeto do Setup que esta mesa edita; fica no rascunho (`#draw` volta a "a editar"). */
+    setEditing(editing: DrawEditing | null): void {
+      const e = editing ? readEditing(editing) : null;
+      const cur = state.editing;
+      if (e?.id === cur?.id && e?.name === cur?.name) return;
+      set({ editing: e });
+    },
+    /** Depois de criar o projeto no Setup: mesa vazia, sem nome nem projeto em edição, e o rascunho apagado do `localStorage`. */
     discardDraft(): void {
-      set({ layout: { ...state.layout, cells: [] }, name: '' });
+      set({ layout: { ...state.layout, cells: [] }, name: '', editing: null });
       if (timer !== null) {
         clearTimeout(timer);
         timer = null;

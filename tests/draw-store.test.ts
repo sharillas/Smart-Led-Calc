@@ -141,3 +141,32 @@ test('Storage que falha não rebenta', () => {
   s.paint(1, true);
   expect(() => s.flush()).not.toThrow();
 });
+
+test('contexto de edição: persiste no rascunho e volta ao recarregar; Limpar e discardDraft apagam-no', () => {
+  const storage = memStorage();
+  const s = createDrawStore({}, storage);
+  expect(s.get().editing).toBeNull();
+  s.paint(5, true);
+  s.setEditing({ id: 'p-1', name: 'Feira' });
+  vi.runAllTimers();
+  expect(JSON.parse(storage.getItem(DRAW_KEY)!).editing).toEqual({ id: 'p-1', name: 'Feira' });
+  // Recarregar: o mesmo storage devolve a mesa e o projeto em edição.
+  const again = createDrawStore({}, storage);
+  expect(again.get().editing).toEqual({ id: 'p-1', name: 'Feira' });
+  again.clear();
+  expect(again.get().editing).toBeNull();
+  again.paint(1, true);
+  again.setEditing({ id: 'p-2', name: 'Outra' });
+  again.discardDraft();
+  expect(again.get().editing).toBeNull();
+});
+
+test('contexto de edição inválido no rascunho é ignorado (fica a mesa)', () => {
+  const storage = memStorage();
+  for (const editing of [{ id: 3, name: 'x' }, 'p-1', { id: '', name: 'x' }, { id: 'p-1' }]) {
+    storage.setItem(DRAW_KEY, JSON.stringify({ layout: { cols: 24, rows: 12, cells: [1], maxPort: 16, pack: 'h' }, editing }));
+    const s = createDrawStore({}, storage);
+    expect(s.get().layout.cells).toEqual([1]);
+    expect(s.get().editing).toBeNull();
+  }
+});

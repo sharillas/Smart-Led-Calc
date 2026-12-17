@@ -33,8 +33,7 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
   const { catalog } = deps;
   const store = deps.store ?? createDrawStore({}, undefined, catalog);
   let alive = true;
-  /** Projeto em edição (`#draw/<id>`); `null` = mesa livre. */
-  let editing: Project | null = null;
+  // Projeto em edição: `store.get().editing` (fica no rascunho; `null` = mesa livre).
   let sending = false;
   /** A abrir o projeto de `#draw/<id>`: o botão principal espera (não cria um projeto novo por engano). */
   let loading = Boolean(deps.projectId);
@@ -119,6 +118,7 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
       tt === 0
         ? 'Mesa vazia — escolhe Pintar e clica nos quadrados.'
         : `${plural(r.screens.length, 'ecrã', 'ecrãs')} · ${plural(r.circuits.length, 'circuito', 'circuitos')} · ${fmtInt(r.controller.unitsNeeded)}× ${r.controller.ctrl.name} · cada ecrã é um conjunto de tiles ligados entre si`;
+    const editing = s.editing;
     send.disabled = tt === 0 || loading;
     send.textContent = editing ? 'Atualizar no Setup' : 'Enviar para o Setup';
     editTag.hidden = !editing;
@@ -135,12 +135,12 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
       const [{ getProject, saveProject }, { openSendToSetup }] = await Promise.all([import('../../storage/projects'), import('./send-sheet')]);
       // Estado atual do projeto (o picking pode ter mudado no Setup desde que a mesa foi aberta).
       let existing: Project | null = null;
+      const editing = store.get().editing;
       if (editing) {
         existing = (await getProject(editing.id)) ?? null;
         if (!existing) {
           toast('Este projeto já não existe; vai ser criado um novo');
-          editing = null;
-          render(store.get());
+          store.setEditing(null);
         }
       }
       if (!alive) return;
@@ -148,8 +148,11 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
       if (!out) return;
       const saved = await saveProject(out);
       toast(existing ? 'Projeto atualizado' : 'Projeto criado');
-      // Criar limpa o rascunho; atualizar mantém a mesa (continua a mesma que está no projeto).
-      if (!existing) store.discardDraft();
+      // Criar limpa o rascunho; atualizar mantém a mesa e o projeto em edição (com o nome que ficou gravado).
+      if (existing) {
+        store.setEditing({ id: saved.id, name: saved.name });
+        store.flush();
+      } else store.discardDraft();
       window.location.hash = '#setup/' + saved.id;
     } catch {
       toast('Não foi possível guardar o projeto');
@@ -224,17 +227,19 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
       return;
     }
     const cur = store.get();
-    if (cur.layout.cells.length > 0 && !sameTable(cur, layout, p.brandId)) {
+    // Pergunta se a mesa tem tiles e é outra (ou é de outro projeto em edição no rascunho).
+    const other = !sameTable(cur, layout, p.brandId) || (cur.editing !== null && cur.editing.id !== p.id);
+    if (cur.layout.cells.length > 0 && other) {
       const ok = await askReplace(cur.layout.cells.length);
       if (!alive) return;
       if (!ok) {
-        // Cancelar: fica a mesa que estava, sem contexto de edição.
+        // Cancelar: fica a mesa que estava, com o contexto de edição do rascunho (se havia).
         window.location.hash = '#draw';
         return;
       }
     }
-    editing = p;
-    store.set({ layout, brandId: p.brandId, name: p.name });
+    store.set({ layout, brandId: p.brandId, name: p.name, editing: { id: p.id, name: p.name } });
+    store.flush();
     render(store.get());
   }
 
