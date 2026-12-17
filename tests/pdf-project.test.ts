@@ -75,7 +75,16 @@ test('lista: estado do picking impresso (falta N) e Conferido por preenchido', (
   drawPickingListPdf(pdf, r, pickingItems(r, catalog), p, noLogos, null);
   const t = text(pdf);
   expect(t).toContain('falta 2');
-  expect(t).toContain('Rui');
+  // Com uma falta o projeto não está Pronto: um `checkedBy` antigo não se imprime.
+  expect(t).not.toContain('Rui');
+
+  // Tudo separado e conferido: "Conferido por" preenchido.
+  const items = pickingItems(r, catalog);
+  const all = Object.fromEntries(items.filter((i) => !i.warn).map((i) => [i.key, { status: 'done' as const }]));
+  const ok: Project = { ...p0, picking: { items: all, checkedBy: 'Rui', checkedAt: null } };
+  const pdf2 = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  drawPickingListPdf(pdf2, r, items, ok, noLogos, null);
+  expect(text(pdf2)).toContain('Rui');
 });
 
 test('plano multi-ecrã e sinal/power isolados: escala 1:N e duas páginas novas', () => {

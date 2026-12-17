@@ -5,7 +5,7 @@ import type { Mount } from '../../core/types';
 import { normalizeProjectInput } from '../../core/validate';
 import { brandById, getCatalog } from '../../data/catalog';
 import { revalidatePicking } from '../../storage/picking-state';
-import { newProject, type Project } from '../../storage/projects';
+import { newProject, projectState, type Project } from '../../storage/projects';
 import type { CalcState } from '../calculator/store';
 import { el } from '../shared/dom';
 import { fmt, fmtInt, plural } from '../shared/format';
@@ -30,6 +30,17 @@ function appendScreen(p: Project, wM: number, hM: number): Project {
   return revalidatePicking(next, prevItems, nextItems);
 }
 
+/** Pronto pela regra comum (`projectState`); um projeto que não se consegue calcular conta como aberto. */
+function isPronto(p: Project): boolean {
+  try {
+    const catalog = getCatalog();
+    const items = p.screens.length > 0 ? pickingItems(compute(p, catalog), catalog) : [];
+    return projectState(p, items) === 'pronto';
+  } catch {
+    return false;
+  }
+}
+
 function projectMeta(p: Project): string {
   const catalog = getCatalog();
   const tiles = p.screens.reduce((a, s) => a + tilesFor(s.wM, s.hM, catalog.tile).tt, 0);
@@ -43,7 +54,8 @@ function projectMeta(p: Project): string {
  */
 export function openSaveFromCalculator(state: CalcState, projects: Project[]): Promise<SaveResult | null> {
   const catalog = getCatalog();
-  const open = projects.filter((p) => !p.picking.checkedBy);
+  // Abertos = não Pronto (mesma regra da lista e dos cartões; um `checkedBy` sozinho não chega).
+  const open = projects.filter((p) => !isPronto(p));
   const { screens } = normalizeProjectInput({ brandId: state.brandId, controllerId: '', mount: 'chao', redundancy: 'none', gapM: 0.5, screens: [{ wM: state.wM, hM: state.hM }] });
   const screen = screens[0]!;
   const t = tilesFor(screen.wM, screen.hM, catalog.tile);

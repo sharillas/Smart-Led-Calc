@@ -1,7 +1,7 @@
 import type { jsPDF } from 'jspdf';
 import { fmt, fmtInt } from '../core/format';
 import type { PickingGroup, PickingItem, ProjectResult } from '../core/types';
-import type { Project } from '../storage/projects';
+import { projectState, type Project } from '../storage/projects';
 import { ALERT, BODY, FAINT, fitText, INK, MUTED, pdfCopyright, pdfFrame } from './draw';
 import { pdfHeader } from './header';
 import type { Logos } from './logos';
@@ -218,7 +218,8 @@ export function drawPickingListPdf(
     }
   };
   sign('Preparado por:', M, null);
-  sign('Conferido por:', M + colW, p.picking.checkedBy);
+  // Só se o projeto ainda está Pronto (mesma regra da app: um `checkedBy` antigo não conta).
+  sign('Conferido por:', M + colW, projectState(p, items) === 'pronto' ? p.picking.checkedBy : null);
   sign('Carregado por:', M + 2 * colW, null);
   pdfCopyright(pdf, W, H - 14);
 }

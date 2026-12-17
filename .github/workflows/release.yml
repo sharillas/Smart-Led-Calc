@@ -111,7 +111,7 @@ jobs:
   # se a release não existir, o upload falha sem bloquear (continue-on-error).
   android:
     needs: [check, desktop]
-    if: always() && needs.check.result == 'success'
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
     continue-on-error: true
     permissions:
       contents: write
@@ -162,8 +162,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.check.outputs.version }}
         run: |
-          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)
-          if [ -z "$APK" ]; then echo "nenhum APK gerado"; exit 1; fi
+          # APK universal (todas as ABIs) do build release; sem assinatura (pré-visualização).
+          shopt -s globstar nullglob
+          APKS=(src-tauri/gen/android/app/build/outputs/apk/**/universal/release/*.apk)
+          if [ ${#APKS[@]} -eq 0 ]; then
+            echo "::error::APK universal não encontrado em apk/**/universal/release/"
+            find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' || true
+            exit 1
+          fi
+          APK="${APKS[0]}"
           OUT="Smart-Led-Calc_${VERSION}_android.apk"
           cp "$APK" "$OUT"
           gh release upload "v${VERSION}" "$OUT" --clobber --repo "$GITHUB_REPOSITORY"

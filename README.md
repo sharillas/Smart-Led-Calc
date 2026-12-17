@@ -16,6 +16,7 @@ Canais:
 - **Web (PWA) beta 2.0:** https://led.smartvideo.tech/beta/
 - **Web produção:** https://led.smartvideo.tech — continua na **1.6.0** até sair a 2.0.0 final.
 - **Desktop / Android:** [Releases](https://github.com/sharillas/Smart-Led-Calc/releases) (Tauri 2).
+  O APK Android anexado às pré-releases é uma pré-visualização sem assinatura: o Android não o instala tal como está.
 
 ## Setup
 
@@ -126,7 +127,8 @@ Sem JS/CSS inline em lado nenhum. A política é
 2. `git tag vX.Y.Z` e `git push origin vX.Y.Z` — a tag tem de ser igual à versão do `package.json`.
 3. O workflow `release` corre primeiro testes + build (job `check`) e só depois gera os instaladores
    (Windows NSIS, macOS ARM/Intel), assina os artefactos do updater e publica a release. O job `android`
-   corre depois do desktop e anexa o APK à mesma release; se falhar, não bloqueia a release.
+   corre depois do desktop e anexa o APK universal à mesma release; se falhar, não bloqueia a release.
+   **Atenção:** o APK ainda não é assinado — é uma pré-visualização que o Android não instala tal como está.
    Requer os secrets `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 4. Tags com `-` (ex.: `v2.0.0-beta.1`) saem como **pré-release**: o updater de produção lê
    `releases/latest/download/latest.json`, que aponta só para a última release final, por isso não as vê.

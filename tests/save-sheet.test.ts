@@ -64,7 +64,8 @@ test('novo: nome obrigatório, depois devolve o projeto da Calculator', async ()
 
 test('lista só projetos abertos (não Pronto)', () => {
   const a = newProject({ name: 'Aberto', screens: [{ wM: 2, hM: 2 }] });
-  const b = { ...newProject({ name: 'Pronto', screens: [{ wM: 2, hM: 2 }] }), picking: { items: {}, checkedBy: 'Rui', checkedAt: 'x' } };
+  const done = withPicking(newProject({ name: 'Pronto', screens: [{ wM: 2, hM: 2 }] }));
+  const b = { ...done, picking: { ...done.picking, checkedBy: 'Rui', checkedAt: 'x' } };
   void openSaveFromCalculator(state, [a, b]);
   expect($('#ss-choice').hidden).toBe(false);
   expect($$('[data-mode]').map((x) => x.textContent)).toEqual(['Novo projeto', 'Adicionar como ecrã a…']);
@@ -104,4 +105,14 @@ test('Cancelar devolve null', async () => {
   const s = openSaveFromCalculator(state, []);
   $<HTMLButtonElement>('#ss-cancel').click();
   expect(await s).toBeNull();
+});
+
+test('"Adicionar como ecrã a…": um `checkedBy` antigo sem tudo separado conta como aberto (regra do Pronto)', () => {
+  const base = newProject({ name: 'Antigo', screens: [{ wM: 5, hM: 3 }] });
+  const stale: Project = { ...base, picking: { items: {}, checkedBy: 'Rui', checkedAt: '2026-12-16T10:00:00.000Z' } };
+  const done = withPicking(newProject({ name: 'Pronto', screens: [{ wM: 3, hM: 2 }] }));
+  const pronto: Project = { ...done, picking: { ...done.picking, checkedBy: 'Ana', checkedAt: '2026-12-16T10:00:00.000Z' } };
+  void openSaveFromCalculator(state, [stale, pronto]);
+  expect($('#ss-choice').hidden).toBe(false);
+  expect($$('.ss-proj__name').map((x) => x.textContent)).toEqual(['Antigo']);
 });
