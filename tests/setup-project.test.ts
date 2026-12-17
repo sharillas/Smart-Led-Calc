@@ -343,3 +343,21 @@ test('projeto inexistente: aviso e Voltar', async () => {
   expect($('.pl-notice__title').textContent).toBe('Projeto não encontrado');
   expect($('.pl-notice a').getAttribute('href')).toBe('#setup');
 });
+
+test('Partilhar no cabeçalho abre a folha "Partilhar projeto"; link grande não copia', async () => {
+  const p = await composite({ name: 'X'.repeat(10) });
+  const writeText = async (_t: string) => {
+    shared.push(_t);
+  };
+  view = mountSetupProject(root, p.id, { catalog, shareSheet: { baseUrl: 'https://led.smartvideo.tech/', nav: { clipboard: { writeText } as unknown as Clipboard } as Pick<Navigator, 'share' | 'clipboard'> } });
+  await view.ready;
+  const btn = $<HTMLButtonElement>('#pl-share');
+  expect(btn.getAttribute('aria-label')).toBe('Partilhar');
+  expect(btn.closest('.pl-head')).not.toBeNull();
+  btn.click();
+  await until(() => !!document.querySelector('#sh-copy'));
+  expect($('.sheet__title').textContent).toBe('Partilhar projeto');
+  $<HTMLButtonElement>('#sh-copy').click();
+  await until(() => shared.length === 1);
+  expect(shared[0]!.startsWith('https://led.smartvideo.tech/#p=')).toBe(true);
+});

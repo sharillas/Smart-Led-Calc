@@ -11,9 +11,10 @@ import { renderPlan2d, type Plan2dMode } from '../shared/plan2d';
 import { openSheet } from '../shared/sheet';
 import { toast } from '../shared/toast';
 import { fmtDate } from './cards';
+import type { ShareSheetDeps } from './share-sheet';
 
 export type ShareFn = (text: string) => Promise<'shared' | 'copied' | 'cancelled' | 'failed'>;
-export type SetupProjectDeps = { catalog?: Catalog; share?: ShareFn };
+export type SetupProjectDeps = { catalog?: Catalog; share?: ShareFn; shareSheet?: ShareSheetDeps };
 export type SetupProject = {
   destroy(): void;
   /** Resolve quando o projeto foi lido do IndexedDB e desenhado. */
@@ -51,6 +52,7 @@ function icon(d: string, size: number, width = '2.2'): SVGElement {
 }
 
 const CHECK = 'M5 12l5 5 9-10';
+const SHARE = 'M12 4v11M8 8l4-4 4 4M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5';
 const WARN = 'M12 9v4M12 17h.01M10.3 3.9L2.5 18a2 2 0 001.7 3h15.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z';
 
 /** Texto de "Enviar faltas": uma linha por item em falta, `<missing> de <qty>`. */
@@ -163,7 +165,17 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       { class: 'pl-head' },
       el('a', { class: 'pl-back', href: '#setup' }, '‹ Setup'),
       el('div', { class: 'pl-head__txt' }, el('h2', { class: 'pl-title', id: 'pl-title' }, p.name || 'Sem nome'), el('p', { class: 'pl-meta' }, meta)),
-      el('button', { type: 'button', class: 'pl-edit', id: 'pl-edit', onClick: () => void onEdit() }, 'Editar'),
+      el(
+        'div',
+        { class: 'pl-head__acts' },
+        el(
+          'button',
+          { type: 'button', class: 'pl-edit pl-share', id: 'pl-share', 'aria-label': 'Partilhar', onClick: () => void onShare() },
+          icon(SHARE, 20, '2'),
+          el('span', { class: 'pl-share__lbl' }, 'Partilhar'),
+        ),
+        el('button', { type: 'button', class: 'pl-edit', id: 'pl-edit', onClick: () => void onEdit() }, 'Editar'),
+      ),
     );
   }
 
@@ -500,6 +512,12 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       ],
       onClose: () => (busy = false),
     });
+  }
+
+  async function onShare(): Promise<void> {
+    if (busy) return;
+    const { openShareSheet } = await import('./share-sheet');
+    if (alive) openShareSheet(p, deps.shareSheet ?? {});
   }
 
   async function onEdit(): Promise<void> {

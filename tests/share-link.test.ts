@@ -213,9 +213,14 @@ describe('.ledcalc com picking danificado', () => {
     expect(stored).toEqual(r.project);
   });
 
-  test('marca desconhecida: lança e não grava', async () => {
-    const p = { ...composite(), brandId: 'nao-existe' };
-    await expect(upsertImported(fromLedcalc(JSON.stringify(p)))).rejects.toThrow();
-    expect(await getProject(p.id)).toBeUndefined();
+  test('marca/controladora desconhecidas: caem nas predefinidas e o projeto grava', async () => {
+    const catalog = getCatalog();
+    const p = { ...composite(), brandId: 'nao-existe', controllerId: 'nao-existe' };
+    const incoming = fromLedcalc(JSON.stringify(p));
+    expect(incoming.brandId).toBe(catalog.brands[0]!.id);
+    expect(incoming.controllerId).toBe((catalog.controllers.find((c) => c.default) ?? catalog.controllers[0])!.id);
+    const r = await upsertImported(incoming);
+    expect(r.action).toBe('created');
+    expect((await getProject(p.id))?.brandId).toBe(catalog.brands[0]!.id);
   });
 });

@@ -50,6 +50,8 @@ export async function decodeShareLink(hashOrUrl: string): Promise<Project> {
   const hash = s.indexOf('#');
   if (hash >= 0) s = s.slice(hash + 1);
   if (s.startsWith('p=')) s = s.slice(2);
+  // Colado de apps de mensagens: quebras de linha a meio e parâmetros acrescentados (`&utm_…`).
+  s = (s.split('&')[0] ?? '').replace(/\s+/g, '');
   let parsed: Partial<Project>;
   try {
     const json = new TextDecoder().decode(await pipe(fromBase64Url(s), new DecompressionStream('deflate-raw')));
@@ -89,9 +91,13 @@ function buildImported(parsed: Partial<Project>, kind: 'link' | 'file'): Project
   if (!parsed || typeof parsed !== 'object' || parsed.schema !== 1) throw new Error('Versão de projeto não suportada');
   if (!Array.isArray(parsed.screens)) throw new RangeError('medida inválida');
   const base = newProject();
-  const { screens } = normalizeProjectInput({ ...inputOf({ ...base, ...parsed } as Project), screens: parsed.screens });
+  // Marca/controladora que este catálogo não conhece (ex. criada numa versão mais nova): usa as predefinidas.
+  const catalog = getCatalog();
+  const brandId = catalog.brands.some((b) => b.id === parsed.brandId) ? (parsed.brandId as string) : base.brandId;
+  const controllerId = catalog.controllers.some((c) => c.id === parsed.controllerId) ? (parsed.controllerId as string) : base.controllerId;
+  const { screens } = normalizeProjectInput({ ...inputOf({ ...base, ...parsed, brandId, controllerId } as Project), screens: parsed.screens });
   const picking = kind === 'file' && parsed.picking != null ? validPicking(parsed.picking) : emptyPicking();
-  return { ...base, ...parsed, schema: 1, screens, picking, source: { kind, at: new Date().toISOString() } };
+  return { ...base, ...parsed, schema: 1, brandId, controllerId, screens, picking, source: { kind, at: new Date().toISOString() } };
 }
 
 /** Slug do nome para o ficheiro: minúsculas, sem acentos, não alfanuméricos → `-`. */

@@ -389,10 +389,104 @@ test('lista de projetos 1280×800 e importar por link', async ({ page }) => {
   await expect(page.locator('.pcard').first().locator('.pcard__note')).toHaveText(/^recebido por link em \d{2}\/\d{2}\/\d{4}$/);
 });
 
+test('partilhar 390×844: copiar link, QR e abrir o link noutro dispositivo', async ({ page, context, browser }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  // Sem a folha de partilha do sistema: o link vai para a área de transferência.
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: undefined }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openIapmei(page);
+
+  // Partilhar fica ao lado de Editar, 44 × 44, sem empurrar o título para fora.
+  const share = page.locator('#pl-share');
+  const box = (await share.boundingBox())!;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await share.click();
+  await expect(dialog(page)).toBeVisible();
+  await expect(page.locator('.sheet__title')).toHaveText('Partilhar projeto');
+  await page.locator('#sh-qr').click();
+  await expect(page.locator('img.sh-qr__img')).toBeVisible();
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/share-sheet-390.png' });
+
+  await page.locator('#sh-copy').click();
+  await expect(page.getByText('Link copiado')).toBeVisible();
+  const url = await page.evaluate(() => navigator.clipboard.readText());
+  expect(url).toMatch(/^http:\/\/localhost:5173\/#p=[A-Za-z0-9_-]+$/);
+  const id = page.url().split('#setup/')[1]!;
+
+  // Outro dispositivo (contexto novo, sem projetos): abrir o link → folha → Guardar → projeto.
+  const other = await browser.newContext({ locale: 'pt-PT', viewport: { width: 390, height: 844 } });
+  const phone = await other.newPage();
+  await phone.goto(url);
+  await expect(dialog(phone)).toBeVisible();
+  await expect(phone.locator('.sheet__title')).toHaveText('Guardar nos meus projetos');
+  await expect(phone.locator('.ol-sum')).toContainText('IAPMEI Batalha 2026');
+  await expect(phone.locator('.ol-sum')).toContainText('3 ecrãs · 6 × 3,5 m, 3 × 2 m, 3 × 2 m');
+  await expect(phone.locator('#ol-go')).toHaveText('Guardar');
+  // O payload sai do URL logo à entrada (recarregar não volta a abrir a folha).
+  await expect(phone).toHaveURL(/\/#setup$/);
+  await settle(phone);
+  await phone.screenshot({ path: 'tmp/screens/open-link-390.png' });
+  await phone.locator('#ol-go').click();
+  await expect(phone.getByText('Projeto guardado')).toBeVisible();
+  await expect(phone).toHaveURL(new RegExp(`#setup/${id}$`));
+  await expect(phone.locator('.pl-title')).toHaveText('IAPMEI Batalha 2026');
+  await phone.reload();
+  await expect(phone.locator('.pl-title')).toHaveText('IAPMEI Batalha 2026');
+  await expect(dialog(phone)).toHaveCount(0);
+
+  // Mesmo link outra vez: atualizar (mantém o que já está separado).
+  await phone.goto(url);
+  await expect(phone.locator('.ol-intro')).toHaveText('Atualizar o projeto IAPMEI Batalha 2026 (mantém o que já está separado)');
+  await expect(phone.locator('#ol-go')).toHaveText('Atualizar');
+  await phone.locator('#ol-cancel').click();
+  await expect(phone).toHaveURL(/\/#setup$/);
+
+  // Link estragado: aviso e lista de projetos.
+  await phone.goto(url.replace('#p=', '#p=xx'));
+  await expect(phone.getByText('Link inválido')).toBeVisible();
+  await expect(phone).toHaveURL(/\/#setup$/);
+  await expect(dialog(phone)).toHaveCount(0);
+  await other.close();
+});
+
+test('partilhar: link acima de 2 000 caracteres não é copiado', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: undefined }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#setup');
+  const id = await page.evaluate(async () => {
+    const imp = (p: string) => import(/* @vite-ignore */ p);
+    const { newProject, saveProject } = await imp('/src/storage/projects.ts');
+    let seed = 3;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff);
+    const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    const noise = (n: number) => Array.from({ length: n }, () => chars[rnd() % chars.length]).join('');
+    const p = newProject({ name: noise(1200), client: noise(1200), screens: Array.from({ length: 12 }, (_, i) => ({ wM: 2 + i * 0.5, hM: 3 })) });
+    await saveProject(p);
+    await navigator.clipboard.writeText('antes');
+    return p.id as string;
+  });
+  await page.goto('/#setup/' + id);
+  await page.locator('#pl-share').click();
+  await expect(page.locator('.sh-warn')).toContainText('limite de 2 000');
+  await page.locator('#sh-copy').click();
+  await expect(page.getByText('Link demasiado grande — use o ficheiro .ledcalc')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('antes');
+  await page.screenshot({ path: 'tmp/screens/share-too-long-390.png' });
+  // O .ledcalc continua disponível.
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#sh-file').click()]);
+  expect(dl.suggestedFilename()).toMatch(/\.ledcalc$/);
+});
+
 test.describe('CSP (build de produção)', () => {
   test.use({ baseURL: 'http://localhost:4173', serviceWorkers: 'block' });
 
-  test('folhas sem violações de CSP', async ({ page }) => {
+  test('folhas sem violações de CSP', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'share', { configurable: true, value: undefined }));
     const messages: string[] = [];
     page.on('console', (m) => messages.push(`[${m.type()}] ${m.text()}`));
     page.on('pageerror', (e) => messages.push(`[pageerror] ${e.message}`));
@@ -419,6 +513,21 @@ test.describe('CSP (build de produção)', () => {
       await expect(page.locator(`#pl-panel-${t} .plan2d`)).toBeVisible();
       await page.locator(`#pl-panel-${t} [data-zoom="in"]`).click();
     }
+    // Partilhar: QR em data: URL (img-src 'self' data: blob:) e abrir o link recebido.
+    await page.locator('#pl-share').click();
+    await page.locator('#sh-qr').click();
+    await expect(page.locator('img.sh-qr__img')).toBeVisible();
+    await page.locator('#sh-copy').click();
+    await expect(page.getByText('Link copiado')).toBeVisible();
+    const link = await page.evaluate(() => navigator.clipboard.readText());
+    expect(link).toMatch(/^http:\/\/localhost:4173\/#p=/);
+    await page.locator('#sh-close').click();
+    await expect(dialog(page)).toHaveCount(0);
+    await page.goto(link);
+    await expect(page.locator('.sheet__title')).toHaveText('Guardar nos meus projetos');
+    await expect(page.locator('#ol-go')).toHaveText('Atualizar');
+    await page.locator('#ol-cancel').click();
+    await expect(dialog(page)).toHaveCount(0);
     // Lista com cartões (barra via custom property) e folha Importar.
     await page.goto('/#setup');
     await expect(page.locator('.pcard').first()).toBeVisible();

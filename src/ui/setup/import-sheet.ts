@@ -1,6 +1,7 @@
 import type { Project } from '../../storage/projects';
 import { decodeShareLink, fromLedcalc, upsertImported } from '../../storage/share';
 import { el } from '../shared/dom';
+import { canScanQr, scanQr } from '../shared/qr';
 import { openSheet } from '../shared/sheet';
 import { toast } from '../shared/toast';
 
@@ -43,11 +44,14 @@ export function importLinkText(text: string): Promise<boolean> {
 
 type Tab = { id: string; label: string; panel: HTMLElement; ready(): boolean; run(): Promise<boolean> };
 
-/**
- * Folha "Importar projeto": separadores Ficheiro e Colar link.
- * Task 7 acrescenta "Ler QR" (só com `BarcodeDetector`) como mais um `Tab` nesta lista.
- */
-export function openImport(): Promise<void> {
+export type ImportDeps = {
+  /** Mostrar "Ler QR" (por omissão: só com `BarcodeDetector` e câmara). */
+  qr?: boolean;
+  scan?: typeof scanQr;
+};
+
+/** Folha "Importar projeto": separadores Ficheiro, Colar link e (se houver leitor nativo) Ler QR. */
+export function openImport(deps: ImportDeps = {}): Promise<void> {
   return new Promise((resolve) => {
     let busy = false;
 
@@ -81,7 +85,60 @@ export function openImport(): Promise<void> {
       run: () => importLinkText(link.value),
     };
 
-    const tabs: Tab[] = [fileTab, linkTab];
+    // "Ler QR": só com leitor nativo (BarcodeDetector) e câmara; o resultado segue o mesmo caminho do link colado.
+    const qrOn = deps.qr ?? canScanQr();
+    const scan = deps.scan ?? scanQr;
+    let scanner: { stop(): void } | null = null;
+    const video = el('video', { class: 'imp-video', muted: true, playsinline: true, 'aria-label': 'Imagem da câmara' });
+    video.hidden = true;
+    const qrHint = el('p', { class: 'imp-hint', 'aria-live': 'polite' }, 'Aponta a câmara para o QR do projeto.');
+    const qrBtn = el('button', { type: 'button', class: 'btn imp-qr__btn', id: 'imp-qr-toggle', onClick: () => (scanner ? stopScan() : startScan()) }, 'Ligar câmara');
+
+    function stopScan(): void {
+      scanner?.stop();
+      scanner = null;
+      video.hidden = true;
+      qrBtn.textContent = 'Ligar câmara';
+    }
+
+    function startScan(): void {
+      if (scanner) return;
+      video.hidden = false;
+      qrBtn.textContent = 'Parar';
+      qrHint.textContent = 'Aponta a câmara para o QR do projeto.';
+      scanner = scan(
+        video,
+        (text) => {
+          scanner = null;
+          stopScan();
+          void (async () => {
+            if (busy) return;
+            busy = true;
+            sync();
+            try {
+              if (await importLinkText(text)) done();
+            } finally {
+              busy = false;
+              sync();
+            }
+          })();
+        },
+        () => {
+          stopScan();
+          qrHint.textContent = 'Não foi possível ligar a câmara. Cola o link no separador "Colar link".';
+        },
+      );
+    }
+
+    const qrTab: Tab = {
+      id: 'qr',
+      label: 'Ler QR',
+      panel: el('div', { class: 'imp-qr' }, video, qrHint, qrBtn),
+      ready: () => false,
+      run: async () => false,
+    };
+
+    const tabs: Tab[] = qrOn ? [fileTab, linkTab, qrTab] : [fileTab, linkTab];
     let current: Tab = fileTab;
 
     const tabBtns = tabs.map((t) =>
@@ -97,7 +154,10 @@ export function openImport(): Promise<void> {
         { label: 'Cancelar', id: 'imp-cancel', onClick: () => done() },
         { label: 'Importar', id: 'imp-go', primary: true, onClick: () => void go() },
       ],
-      onClose: () => resolve(),
+      onClose: () => {
+        stopScan();
+        resolve();
+      },
     });
     const goBtn = sheet.buttons[1];
 
@@ -106,6 +166,7 @@ export function openImport(): Promise<void> {
     }
 
     function select(t: Tab): void {
+      if (t !== qrTab) stopScan();
       current = t;
       tabs.forEach((x, i) => {
         const on = x === t;
@@ -118,6 +179,7 @@ export function openImport(): Promise<void> {
     }
 
     function done(): void {
+      stopScan();
       sheet.close();
       resolve();
     }

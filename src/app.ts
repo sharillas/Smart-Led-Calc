@@ -74,6 +74,18 @@ if (root) {
   let mounted: { destroy(): void } | null = null;
 
   const render = (): void => {
+    // Link recebido `#p=…` (antes das rotas normais, também no arranque a frio): tira o payload do URL
+    // sem criar entrada no histórico nem disparar hashchange (sem ciclos ao recarregar), mostra o Setup
+    // por trás e abre a folha "Guardar nos meus projetos".
+    const h = window.location.hash;
+    if (h.startsWith('#p=')) {
+      history.replaceState(history.state, '', window.location.pathname + window.location.search + '#setup');
+      render();
+      import('./ui/setup/open-link')
+        .then(({ openReceivedLink }) => openReceivedLink(h))
+        .catch(() => toast('Não foi possível abrir o link'));
+      return;
+    }
     const route = currentRoute();
     ROUTES.forEach((r, i) => {
       const tab = tabs[i];

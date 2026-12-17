@@ -22,6 +22,7 @@
     "@fontsource/rajdhani": "^5.3.1",
     "@playwright/test": "^1.66.0",
     "@tauri-apps/cli": "^2.13.1",
+    "@types/qrcode": "^1.5.6",
     "ajv": "^8.20.0",
     "fake-indexeddb": "^6.2.9",
     "happy-dom": "^21.0.4",
@@ -33,6 +34,7 @@
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",
-    "jspdf": "^4.2.1"
+    "jspdf": "^4.2.1",
+    "qrcode": "^1.5.4"
   }
 }

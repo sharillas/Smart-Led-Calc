@@ -937,3 +937,177 @@
     padding: 12px 0 18px;
   }
 }
+
+/* ============================================================
+   Partilhar (cabeçalho do projeto e folha) · abrir link · ler QR
+   ============================================================ */
+.pl-head__acts {
+  display: flex;
+  gap: 8px;
+}
+
+.pl-share {
+  gap: 6px;
+}
+
+/* Telemóvel: só o ícone (44 × 44) ao lado de Editar; o nome acessível vem do aria-label. */
+@media (max-width: 519px) {
+  .pl-share {
+    width: 44px;
+    padding: 0;
+  }
+
+  .pl-share__lbl {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.sh {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sh-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel2);
+  color: var(--text);
+  text-align: left;
+  font-family: var(--font-body), sans-serif;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+.sh-opt:active {
+  transform: scale(0.98);
+}
+
+.sh-opt__icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.sh-opt__txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sh-opt__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.sh-opt__hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.sh-warn {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sh-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.sh-qr[hidden] {
+  display: none;
+}
+
+.sh-qr__img {
+  width: min(256px, 70vw);
+  height: auto;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.sh-qr__hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  text-align: center;
+}
+
+.ol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ol-intro {
+  font-size: 14px;
+  color: var(--text2);
+}
+
+.ol-intro--upd {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.ol-sum {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel2);
+  font-size: 14px;
+}
+
+.ol-sum__k {
+  color: var(--text3);
+  font-weight: 600;
+}
+
+.ol-sum__v {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.imp-qr {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.imp-video {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  background: var(--stage);
+  object-fit: cover;
+}
+
+.imp-video[hidden] {
+  display: none;
+}

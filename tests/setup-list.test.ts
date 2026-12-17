@@ -180,10 +180,11 @@ test('.ledcalc com picking danificado: toast e nada gravado', async () => {
     expect(await importLedcalcText(JSON.stringify({ ...p, picking }))).toBe(false);
     expect($('.toast__msg').textContent).toBe('Ficheiro inválido');
   }
-  // Marca desconhecida: o cálculo falha antes de gravar.
-  expect(await importLedcalcText(JSON.stringify({ ...p, brandId: 'nao-existe' }))).toBe(false);
   expect(await listProjects()).toEqual([]);
   expect(location.hash).toBe('#setup');
+  // Marca desconhecida (Task 7): cai na marca predefinida e importa.
+  expect(await importLedcalcText(JSON.stringify({ ...p, brandId: 'nao-existe' }))).toBe(true);
+  expect((await listProjects()).map((x) => x.brandId)).toEqual([newProject().brandId]);
 });
 
 test('um registo danificado em IndexedDB não apaga a lista', async () => {
