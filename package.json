@@ -1,6 +1,6 @@
 {
   "name": "smart-led-calc",
-  "version": "2.0.0",
+  "version": "2.1.0-beta.1",
   "description": "Smart Led Calc - calculadora e preparacao de ecrans LED",
   "private": true,
   "type": "module",
