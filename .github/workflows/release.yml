@@ -155,8 +155,10 @@ jobs:
           args: '--apk'
           uploadWorkflowArtifacts: true
 
+      # O APK (sem assinatura) só vai para as pré-releases (versão com `-`); a release final sai sem APK.
+      # O build e o artefacto do workflow continuam a existir em todas as tags.
       - name: attach APK to release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: startsWith(github.ref, 'refs/tags/') && contains(needs.check.outputs.version, '-')
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

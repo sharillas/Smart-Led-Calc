@@ -19,6 +19,7 @@ import { mountSetupProject } from './ui/setup/project';
 import { mountSetupSplit, type SetupSplit } from './ui/setup/split';
 import { watchBreakpoint } from './ui/shared/breakpoint';
 import { cls, el, svg } from './ui/shared/dom';
+import { scheduleLegacyCacheCleanup } from './ui/shared/legacy-caches';
 import { requestPersistence } from './ui/shared/platform';
 import { closeAllSheets } from './ui/shared/sheet';
 import { checkForUpdates, isTauri } from './ui/shared/tauri';
@@ -179,5 +180,10 @@ if (root) {
         /* nada a mostrar */
       },
     });
+    // Quem vem da 1.6.0: apagar as caches `led-calc-*` do SW antigo, só quando o SW novo controla a página.
+    if ('serviceWorker' in navigator && typeof caches !== 'undefined') {
+      const swUrl = new URL(`${import.meta.env.BASE_URL}sw.js`, location.href).href;
+      scheduleLegacyCacheCleanup(navigator.serviceWorker, caches, swUrl);
+    }
   }
 }

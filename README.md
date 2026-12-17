@@ -13,10 +13,12 @@ A 2.0 está organizada em três modos:
 
 Canais:
 
-- **Web (PWA) beta 2.0:** https://led.smartvideo.tech/beta/
-- **Web produção:** https://led.smartvideo.tech — continua na **1.6.0** até sair a 2.0.0 final.
-- **Desktop / Android:** [Releases](https://github.com/sharillas/Smart-Led-Calc/releases) (Tauri 2).
-  O APK Android anexado às pré-releases é uma pré-visualização sem assinatura: o Android não o instala tal como está.
+- **Web (PWA):** https://led.smartvideo.tech — a 2.0 (a antiga `/beta/` redireciona para aqui).
+  Ao abrir a 2.0 pela primeira vez, as caches da 1.6.0 (`led-calc-*`) são apagadas.
+- **Desktop:** [Releases](https://github.com/sharillas/Smart-Led-Calc/releases) (Tauri 2; Windows e macOS,
+  com atualização automática).
+- **Android:** o APK só é anexado às **pré-releases** (`x.y.z-beta.N`) e é uma pré-visualização sem assinatura:
+  o Android não o instala tal como está. As releases finais saem sem APK.
 
 ## Setup
 
@@ -66,7 +68,7 @@ src/ui/shared/             dom (el/svg/cls), format, toast, tauri, sheet, plan2d
 src/ui/placeholder.ts      "em breve" para Draw
 src/pdf/                   logos, header, plan (Calculator), project, list, plan-multi, signal-power
 src/styles/                tokens, base, nav, calculator, stage, setup, sheet, plan2d
-scripts/                   golden-v16, sync-version, make-icons, deploy-beta.ps1
+scripts/                   golden-v16, sync-version, make-icons, deploy-beta.ps1, deploy-prod.ps1
 tests/                     Vitest (*.test.ts), golden/ da v1.6.0, e2e/ (Playwright)
 src-tauri/                 app Tauri (tauri.conf.json, Cargo.toml, ícones)
 .github/workflows/         release.yml
@@ -86,7 +88,7 @@ npm run typecheck      # tsc --noEmit
 npm run golden         # regenera tests/golden/v16-cases.json
 npm run icons          # public/icons/icon.svg → PNG da PWA
 npx tauri icon public/icons/icon.svg   # ícones do Tauri (src-tauri/icons)
-npm run sync-version   # copia a versão do package.json para tauri.conf.json e Cargo.toml
+npm run sync-version   # copia a versão do package.json para tauri.conf.json, Cargo.toml e Cargo.lock
 npm run tauri dev      # app desktop em modo dev (usa o servidor Vite)
 npm run tauri build    # instaladores em src-tauri/target/release/bundle/
 ```
@@ -117,9 +119,10 @@ Sem JS/CSS inline em lado nenhum. A política é
 - **Tauri:** `app.security.csp` em `tauri.conf.json` (com `ipc:` e `http://ipc.localhost`);
   `devCsp` só para `tauri dev` (permite o HMR do Vite em `localhost:5173`).
 - **Web:** o build injeta a mesma política num `<meta>` do `dist/index.html` (não no build do Tauri).
-- **nginx (VPS):** `location /beta/` inclui `snippets/led-calculator-csp.conf` como cabeçalho.
-  A `location /` (produção 1.6.0) não tem CSP. A beta usa `snippets/led-calculator-beta-headers.conf`
-  (iguais aos da raiz, mas com `Permissions-Policy: camera=(self)` para o *Ler QR*).
+- **nginx (VPS):** a `location /` inclui `snippets/led-calculator-csp.conf` como cabeçalho e
+  `snippets/led-calculator-headers.conf` (com `Permissions-Policy: camera=(self)` para o *Ler QR*).
+  `index.html`, `sw.js`, `manifest.webmanifest` e `registerSW.js` vão com `no-cache`; `/assets/` com `immutable`.
+  `/beta` e `/beta/…` respondem 301 para `/`.
 
 ## Releases
 
@@ -127,7 +130,8 @@ Sem JS/CSS inline em lado nenhum. A política é
 2. `git tag vX.Y.Z` e `git push origin vX.Y.Z` — a tag tem de ser igual à versão do `package.json`.
 3. O workflow `release` corre primeiro testes + build (job `check`) e só depois gera os instaladores
    (Windows NSIS, macOS ARM/Intel), assina os artefactos do updater e publica a release. O job `android`
-   corre depois do desktop e anexa o APK universal à mesma release; se falhar, não bloqueia a release.
+   corre depois do desktop e, **só nas pré-releases**, anexa o APK universal à mesma release; se falhar,
+   não bloqueia a release. As releases finais saem sem APK.
    **Atenção:** o APK ainda não é assinado — é uma pré-visualização que o Android não instala tal como está.
    Requer os secrets `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 4. Tags com `-` (ex.: `v2.0.0-beta.1`) saem como **pré-release**: o updater de produção lê
@@ -138,7 +142,27 @@ As chaves (keystore Android e chave privada do updater) **não** estão no repos
 
 ## Deploy web
 
-- **Beta:** `powershell -ExecutionPolicy Bypass -File scripts/deploy-beta.ps1` — build com
-  `VITE_BASE=/beta/`, envia para `/var/www/led-calculator-beta.new` e troca de pasta no fim
-  (o site nunca fica vazio; a versão anterior fica em `led-calculator-beta.old`).
-- **Produção** (`/`, `/var/www/led-calculator`): continua a **1.6.0** e não é tocada até à 2.0.0 final.
+- **Produção:** `powershell -ExecutionPolicy Bypass -File scripts/deploy-prod.ps1` — build com
+  `VITE_BASE=/`, envia para `/var/www/led-calculator.new`, guarda a versão publicada em
+  `/root/backups/led-calculator-1.6.0-<aaaammdd-hhmm>.tgz` (sem backup não há troca) e troca de pasta no fim
+  (o site nunca fica vazio; a versão anterior fica também em `led-calculator.old`).
+- **Beta:** `scripts/deploy-beta.ps1` (build com `VITE_BASE=/beta/`, pasta `/var/www/led-calculator-beta`).
+  Desde a 2.0.0 o nginx redireciona `/beta/` para `/`; o script fica para um canal beta futuro.
+
+## Rollback
+
+Se a 2.0 em produção tiver de voltar à 1.6.0 (no VPS, como root):
+
+```bash
+ls -t /root/backups/led-calculator-1.6.0-*.tgz | head -1          # backup mais recente
+rm -rf /var/www/led-calculator.rollback && mv /var/www/led-calculator /var/www/led-calculator.rollback
+tar xzf /root/backups/led-calculator-1.6.0-<aaaammdd-hhmm>.tgz -C /var/www   # recria /var/www/led-calculator
+cp /root/backups/led-calculator-nginx-<aaaammdd-hhmm>.conf /etc/nginx/sites-available/led-calculator
+cp /root/backups/led-calculator-headers-nginx-<aaaammdd-hhmm>.conf /etc/nginx/snippets/led-calculator-headers.conf
+nginx -t && systemctl reload nginx
+```
+
+A conf guardada é a da 1.6.0 (sem CSP, `camera=()`) com a `/beta/` ainda a servir `/var/www/led-calculator-beta`
+(os snippets `led-calculator-beta-headers.conf` e `led-calculator-csp.conf` ficam no VPS para isso).
+No GitHub, marcar a release `v2.0.0` como **pré-release** (`gh release edit v2.0.0 --prerelease`) faz o
+`releases/latest` voltar à `v1.6.0` e o updater da app desktop deixa de propor a 2.0.0.
