@@ -136,3 +136,10 @@ export type ProjectResult = {
 };
 
 export type RatioInfo = ReturnType<typeof ratioInfo>;
+
+export type Pack = 'h' | 'v';
+export type Layout = { cols: number; rows: number; cells: number[]; maxPort: number; pack: Pack };
+export const LAYOUT_COLS = 24;
+export const LAYOUT_ROWS = 12;
+export const MAX_PORT_MIN = 4;
+export const MAX_PORT_MAX = 16;
