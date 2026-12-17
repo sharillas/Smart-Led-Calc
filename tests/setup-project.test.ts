@@ -253,7 +253,7 @@ test('separadores: setas, Home e End mudam de separador e de painel', async () =
   expect(tab('lista').tabIndex).toBe(-1);
   expect($<HTMLElement>('#pl-panel-lista').hidden).toBe(true);
   expect($<HTMLElement>('#pl-panel-plano').hidden).toBe(false);
-  expect($('#pl-panel-plano').textContent).toBe('Plano');
+  expect($('#pl-panel-plano .plan2d--plan')).not.toBeNull();
   tab('plano').dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
   expect(tab('power').getAttribute('aria-selected')).toBe('true');
   tab('power').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
@@ -289,6 +289,40 @@ test('Editar: muda um ecrã; quantidades alteradas perdem o ✓ e o Pronto; o re
   expect(row('scr:tiles').querySelector('.item__changed')!.textContent).toBe('quantidade alterada');
   expect(btn('ctrl:unidades', 'done').getAttribute('aria-pressed')).toBe('true');
   expect($('#pl-conferir')).not.toBeNull();
+});
+
+test('Plano/Sinal/Power: desenhados ao abrir o separador e redesenhados depois de Editar', async () => {
+  const p = await composite();
+  const v = await open(p);
+  // Só a Lista é desenhada ao abrir.
+  expect($$('.plan2d')).toHaveLength(0);
+  $<HTMLButtonElement>('#pl-tab-plano').click();
+  expect($$('#pl-panel-plano .plan2d')).toHaveLength(1);
+  expect($$('#pl-panel-plano rect.scr')).toHaveLength(2);
+  expect($$('#pl-panel-sinal .plan2d')).toHaveLength(0);
+  $<HTMLButtonElement>('#pl-tab-sinal').click();
+  // 5×3 + 3×2 → 60 + 24 tiles; circuitos 0..(n−1) em ordem global.
+  expect($$('#pl-panel-sinal rect.tile')).toHaveLength(84);
+  $<HTMLButtonElement>('#pl-tab-power').click();
+  expect($$('#pl-panel-power rect.tile.ph-0').length).toBeGreaterThan(0);
+  // Voltar ao Plano não duplica.
+  $<HTMLButtonElement>('#pl-tab-plano').click();
+  expect($$('#pl-panel-plano .plan2d')).toHaveLength(1);
+
+  $<HTMLButtonElement>('#pl-edit').click();
+  await until(() => !!$('[role="dialog"]'));
+  const w = $<HTMLInputElement>('.scr-row [data-dim="w"]');
+  w.value = '5,5';
+  w.dispatchEvent(new Event('input', { bubbles: true }));
+  w.dispatchEvent(new Event('blur'));
+  $<HTMLButtonElement>('#pf-save').click();
+  await until(() => $('.pl-meta')?.textContent?.includes('90 tiles') ?? false);
+  await v.settled();
+  // Continua no Plano, já com a largura nova.
+  expect($<HTMLElement>('#pl-panel-plano').hidden).toBe(false);
+  expect($$('#pl-panel-plano .lbl-w').map((t) => t.textContent)).toEqual(['5,5 m', '3 m']);
+  $<HTMLButtonElement>('#pl-tab-sinal').click();
+  expect($$('#pl-panel-sinal rect.tile')).toHaveLength(90);
 });
 
 test('registo danificado: não rebenta, mostra "Projeto inválido" e Voltar', async () => {

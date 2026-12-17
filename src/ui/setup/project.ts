@@ -1,12 +1,13 @@
 import { compute } from '../../core/compute';
 import { pickingItems } from '../../core/picking';
-import type { Catalog, PickingGroup, PickingItem } from '../../core/types';
+import type { Catalog, PickingGroup, PickingItem, ProjectResult } from '../../core/types';
 import { getCatalog } from '../../data/catalog';
 import { checkProject, setItemStatus, setMissing } from '../../storage/picking-state';
 import { getProject, projectProgress, saveProject, type Project } from '../../storage/projects';
 import { shareSummary } from '../calculator/share';
 import { cls, el, svg } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
+import { renderPlan2d, type Plan2dMode } from '../shared/plan2d';
 import { openSheet } from '../shared/sheet';
 import { toast } from '../shared/toast';
 import { fmtDate } from './cards';
@@ -61,16 +62,16 @@ export function faltasText(p: Project, items: PickingItem[]): string {
 }
 
 /** Lista do projeto; `null` se o registo estiver danificado (picking ou medidas inválidas). */
-function loadItems(raw: unknown, catalog: Catalog): { items: PickingItem[]; tiles: number } | null {
+function loadItems(raw: unknown, catalog: Catalog): { items: PickingItem[]; tiles: number; result: ProjectResult | null } | null {
   try {
     const p = raw as Project;
     if (!p || typeof p !== 'object') return null;
     const items = p.picking?.items;
     if (!items || typeof items !== 'object' || Array.isArray(items)) return null;
     if (!Array.isArray(p.screens)) return null;
-    if (p.screens.length === 0) return { items: [], tiles: 0 };
+    if (p.screens.length === 0) return { items: [], tiles: 0, result: null };
     const r = compute({ screens: p.screens, brandId: p.brandId, controllerId: p.controllerId, redundancy: p.redundancy, mount: p.mount, gapM: p.gapM }, catalog);
-    return { items: pickingItems(r, catalog), tiles: r.tt };
+    return { items: pickingItems(r, catalog), tiles: r.tt, result: r };
   } catch {
     return null;
   }
@@ -100,7 +101,10 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
   let p: Project;
   let items: PickingItem[] = [];
   let tiles = 0;
+  let result: ProjectResult | null = null;
   let tab: Tab = 'lista';
+  // Separadores 2D já desenhados (e a largura com que foram desenhados).
+  const drawn = new Map<Tab, number>();
   let saving: Promise<void> = Promise.resolve();
   let busy = false;
 
@@ -203,6 +207,7 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
         if (on && focus) b.focus();
       });
       page.querySelectorAll<HTMLElement>('[role="tabpanel"]').forEach((panel) => (panel.hidden = panel.dataset.tab !== t));
+      draw2d(t);
     }
     btns.forEach((b, i) => cls(b, 'pl-tab--on', TABS[i]?.id === tab));
     return list;
@@ -393,16 +398,37 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
     return node;
   }
 
+  // ---- Plano / Sinal / Power (desenhados só quando o separador é mostrado)
+  const MODES: Partial<Record<Tab, Plan2dMode>> = { plano: 'plan', sinal: 'signal', power: 'power' };
+
+  function draw2d(t: Tab, force = false): void {
+    const mode = MODES[t];
+    const node = page.querySelector<HTMLElement>(`#pl-panel-${t}`);
+    if (!mode || !node || node.hidden) return;
+    const width = node.clientWidth;
+    if (!force && drawn.has(t) && drawn.get(t) === width) return;
+    drawn.set(t, width);
+    if (!result) {
+      node.replaceChildren(el('p', { class: 'pl-empty' }, 'Este projeto ainda não tem ecrãs.'));
+      return;
+    }
+    renderPlan2d(node, result, mode);
+  }
+
+  // Redesenha o separador visível quando a largura muda (rodar o telemóvel, redimensionar).
+  let resizeTimer = 0;
+  const onResize = (): void => {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      if (alive && drawn.has(tab)) draw2d(tab);
+    }, 150);
+  };
+  window.addEventListener('resize', onResize);
+
   function renderAll(): void {
-    page.replaceChildren(
-      header(),
-      tabs(),
-      lista(),
-      panel('plano', el('p', { class: 'pl-empty' }, 'Plano')),
-      panel('sinal', el('p', { class: 'pl-empty' }, 'Sinal')),
-      panel('power', el('p', { class: 'pl-empty' }, 'Power')),
-      footer(),
-    );
+    drawn.clear();
+    page.replaceChildren(header(), tabs(), lista(), panel('plano'), panel('sinal'), panel('power'), footer());
+    draw2d(tab, true);
   }
 
   // ---- Ações
@@ -489,6 +515,7 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       p = out;
       items = loaded.items;
       tiles = loaded.tiles;
+      result = loaded.result;
       persist();
       renderAll();
       toast('Projeto atualizado');
@@ -515,6 +542,7 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       p = raw;
       items = loaded.items;
       tiles = loaded.tiles;
+      result = loaded.result;
       renderAll();
     })
     .catch(() => {
@@ -526,6 +554,8 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
     settled: () => saving,
     destroy() {
       alive = false;
+      window.clearTimeout(resizeTimer);
+      window.removeEventListener('resize', onResize);
     },
   };
 }

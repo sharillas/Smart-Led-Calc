@@ -273,6 +273,85 @@ test('picking list 1280×800 e conferir', async ({ page }) => {
   await expect(page.locator('#pl-conferir')).toBeDisabled();
 });
 
+async function openIapmei(page: Page): Promise<void> {
+  await page.goto('/#setup');
+  await expect(page.locator('.setup-empty')).toBeVisible();
+  await seedProjects(page);
+  await page.reload();
+  await page.locator('.pcard', { hasText: 'IAPMEI Batalha 2026' }).click();
+  await expect(page.locator('.pl-title')).toHaveText('IAPMEI Batalha 2026');
+}
+
+test('plano, sinal e power 390×844', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openIapmei(page);
+
+  await page.locator('#pl-tab-plano').click();
+  const plano = page.locator('#pl-panel-plano');
+  await expect(plano.locator('rect.scr')).toHaveCount(3);
+  await expect(plano.locator('.lbl-scr')).toHaveText(['E1', 'E2', 'E3']);
+  await expect(plano.locator('.lbl-w')).toHaveText(['6 m', '3 m', '3 m']);
+  // 12 m de ecrãs + 2 × 0,5 m.
+  await expect(plano.locator('.lbl-total')).toHaveText('◂ 13 m largura total ▸');
+  // Bases alinhadas.
+  const bottoms = await plano.locator('rect.scr').evaluateAll((rs) => rs.map((r) => Math.round(r.getBoundingClientRect().bottom)));
+  expect(new Set(bottoms).size).toBe(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  for (const b of await plano.locator('.plan2d__zbtn').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Texto do SVG legível (≥ 10 px no ecrã) com zoom 1.
+  const minFont = await plano.locator('svg.plan2d__svg text').evaluateAll((ts) => Math.min(...ts.map((t) => (t as SVGTextElement).getBoundingClientRect().height)));
+  expect(minFont).toBeGreaterThanOrEqual(10);
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-plano-390.png' });
+
+  // Zoom: + aumenta a largura do desenho e permite deslocar; Ajustar volta ao início.
+  const svgW = () => plano.locator('svg.plan2d__svg').evaluate((s) => s.getBoundingClientRect().width);
+  const w1 = await svgW();
+  await plano.locator('[data-zoom="in"]').click();
+  expect(await svgW()).toBeCloseTo(w1 * 1.25, 0);
+  await plano.locator('[data-zoom="fit"]').click();
+  expect(await svgW()).toBeCloseTo(w1, 0);
+
+  await page.locator('#pl-tab-sinal').click();
+  const sinal = page.locator('#pl-panel-sinal');
+  const r = await page.evaluate(async () => {
+    const imp = (p: string) => import(/* @vite-ignore */ p);
+    const { compute } = await imp('/src/core/compute.ts');
+    const { getCatalog } = await imp('/src/data/catalog.ts');
+    const { getProject } = await imp('/src/storage/projects.ts');
+    const p = await getProject(location.hash.split('/')[1] ?? '');
+    const res = compute(p, getCatalog());
+    return { tt: res.tt as number, circuits: res.circuits as number[], phases: res.electrical.phases as number[] };
+  });
+  await expect(sinal.locator('rect.tile')).toHaveCount(r.tt);
+  await expect(sinal.locator('.mk--start')).toHaveCount(r.circuits.length);
+  await expect(sinal.locator('.lbl-c')).toHaveText(r.circuits.map((_, i) => String(i + 1)));
+  await expect(sinal.locator('.plan2d__key')).toHaveText(r.circuits.map((n, i) => `C${i + 1} · ${n} tiles`));
+  const minTile = await sinal.locator('rect.tile').first().evaluate((t) => t.getBoundingClientRect().width);
+  expect(minTile).toBeGreaterThanOrEqual(14);
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-sinal-390.png' });
+
+  await page.locator('#pl-tab-power').click();
+  const power = page.locator('#pl-panel-power');
+  await expect(power.locator('.lbl-ce')).toHaveText(r.circuits.map((_, i) => `CE${i + 1}`));
+  const tilePh = await power.locator('rect.tile').evaluateAll((ts) => ts.map((t) => [Number(t.getAttribute('data-circuit')), Number(t.getAttribute('data-phase'))]));
+  for (const [c, ph] of tilePh) expect(ph).toBe(r.phases[c!]);
+  await expect(power.locator('.plan2d__key')).toHaveText([/^L1 · \d+,\d A$/, /^L2 · \d+,\d A$/, /^L3 · \d+,\d A$/]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-power-390.png' });
+});
+
+test('plano 1280×800', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openIapmei(page);
+  await page.locator('#pl-tab-plano').click();
+  await expect(page.locator('#pl-panel-plano rect.scr')).toHaveCount(3);
+  await settle(page);
+  await page.screenshot({ path: 'tmp/screens/setup-plano-1280.png' });
+});
+
 test('lista de projetos 1280×800 e importar por link', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/#setup');
@@ -334,6 +413,12 @@ test.describe('CSP (build de produção)', () => {
     await page.locator('.item[data-key="scr:caixas"] [data-act="falta"]').click();
     await page.locator('.item[data-key="scr:caixas"] [data-act="more"]').click();
     await expect(page.locator('.pl-prog__txt')).toHaveText(/separados 1 de \d+ · 1 em falta/);
+    // Plano / Sinal / Power em SVG e zoom (--zoom via custom property).
+    for (const t of ['plano', 'sinal', 'power']) {
+      await page.locator(`#pl-tab-${t}`).click();
+      await expect(page.locator(`#pl-panel-${t} .plan2d`)).toBeVisible();
+      await page.locator(`#pl-panel-${t} [data-zoom="in"]`).click();
+    }
     // Lista com cartões (barra via custom property) e folha Importar.
     await page.goto('/#setup');
     await expect(page.locator('.pcard').first()).toBeVisible();
