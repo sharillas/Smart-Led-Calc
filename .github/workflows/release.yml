@@ -106,8 +106,10 @@ jobs:
           args: ${{ matrix.args }}
           uploadWorkflowArtifacts: true
 
+  # Só depois do desktop: a release (e o seu estado de pré-release) é criada pelo job desktop;
+  # aqui só se anexa o APK. Se a release não existir, o upload falha sem bloquear (continue-on-error).
   android:
-    needs: check
+    needs: [check, desktop]
     continue-on-error: true
     permissions:
       contents: write
@@ -150,6 +152,19 @@ jobs:
           mobile: android
           args: '--apk'
           uploadWorkflowArtifacts: true
+
+      - name: attach APK to release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -n1)
+          if [ -z "$APK" ]; then echo "nenhum APK gerado"; exit 1; fi
+          OUT="Smart-Led-Calc_${VERSION}_android.apk"
+          cp "$APK" "$OUT"
+          gh release upload "v${VERSION}" "$OUT" --clobber --repo "$GITHUB_REPOSITORY"
 
   # iOS: descomentar quando houver conta Apple Developer.
   # Requer APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
