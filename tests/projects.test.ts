@@ -99,3 +99,11 @@ test('projectProgress conta itens ausentes como todo', () => {
   const q = { ...p, picking: { ...p.picking, items: { a: { status: 'done' as const }, b: { status: 'falta' as const, missing: 2 } } } };
   expect(projectProgress(q, items)).toEqual({ done: 1, total: 3, faltas: 1 });
 });
+
+test('newProject({ layout }) mantém o layout e createdBy draw', async () => {
+  const layout = { cols: 24, rows: 12, cells: [0, 1, 24, 25], maxPort: 16, pack: 'h' as const };
+  const p = newProject({ createdBy: 'draw', layout });
+  expect(p.layout).toEqual(layout);
+  expect(p.createdBy).toBe('draw');
+  expect((await saveProject(p)).layout).toEqual(layout);
+});

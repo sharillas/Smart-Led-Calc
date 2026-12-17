@@ -1,4 +1,4 @@
-import { compute } from '../../core/compute';
+import { projectItems } from '../../storage/project-input';
 import { pickingItems } from '../../core/picking';
 import { tilesFor } from '../../core/tiles';
 import type { Mount, Redundancy, ScreenInput } from '../../core/types';
@@ -284,8 +284,8 @@ export function openProjectForm(p?: Project): Promise<Project | null> {
         ...(p ? {} : { source: { kind: 'manual' as const, at: new Date().toISOString() } }),
       };
       if (p && p.screens.length > 0) {
-        const prev = pickingItems(compute(p, catalog), catalog);
-        const next = pickingItems(compute(out, catalog), catalog);
+        const prev = projectItems(p, catalog);
+        const next = projectItems(out, catalog);
         out = revalidatePicking(out, prev, next);
       }
       sheet.close();

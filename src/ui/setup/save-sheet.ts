@@ -1,4 +1,4 @@
-import { compute } from '../../core/compute';
+import { projectItems } from '../../storage/project-input';
 import { pickingItems } from '../../core/picking';
 import { tilesFor } from '../../core/tiles';
 import type { Mount } from '../../core/types';
@@ -25,8 +25,8 @@ const MODES: { id: Mode; label: string }[] = [
 function appendScreen(p: Project, wM: number, hM: number): Project {
   const catalog = getCatalog();
   const next: Project = { ...p, screens: [...p.screens, { wM, hM }] };
-  const prevItems = p.screens.length > 0 ? pickingItems(compute(p, catalog), catalog) : [];
-  const nextItems = pickingItems(compute(next, catalog), catalog);
+  const prevItems = p.screens.length > 0 ? projectItems(p, catalog) : [];
+  const nextItems = projectItems(next, catalog);
   return revalidatePicking(next, prevItems, nextItems);
 }
 
@@ -34,7 +34,7 @@ function appendScreen(p: Project, wM: number, hM: number): Project {
 function isPronto(p: Project): boolean {
   try {
     const catalog = getCatalog();
-    const items = p.screens.length > 0 ? pickingItems(compute(p, catalog), catalog) : [];
+    const items = p.screens.length > 0 ? projectItems(p, catalog) : [];
     return projectState(p, items) === 'pronto';
   } catch {
     return false;

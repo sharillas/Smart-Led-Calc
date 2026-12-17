@@ -4,6 +4,8 @@ import { clear } from 'idb-keyval';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { compute } from '../src/core/compute';
 import { pickingItems } from '../src/core/picking';
+import type { Layout } from '../src/core/types';
+import { projectResult } from '../src/storage/project-input';
 import { getCatalog } from '../src/data/catalog';
 import { projectStore } from '../src/storage/db';
 import { getProject, newProject, saveProject, type Project } from '../src/storage/projects';
@@ -222,5 +224,63 @@ describe('.ledcalc com picking danificado', () => {
     const r = await upsertImported(incoming);
     expect(r.action).toBe('created');
     expect((await getProject(p.id))?.brandId).toBe(catalog.brands[0]!.id);
+  });
+});
+
+describe('layout do Draw', () => {
+  const rect = (r0: number, r1: number, c0: number, c1: number) => {
+    const out: number[] = [];
+    for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) out.push(r * 24 + c);
+    return out;
+  };
+  const LSHAPE = [...rect(2, 5, 2, 14), ...rect(5, 11, 2, 6)];
+  const layout = (): Layout => ({ cols: 24, rows: 12, cells: LSHAPE, maxPort: 16, pack: 'h' });
+  const lProject = () => newProject({ name: 'Palco L', createdBy: 'draw', screens: [{ wM: 6, hM: 4.5 }], layout: layout() });
+
+  test('link round-trip preserva o layout e cabe em menos de 900 caracteres', async () => {
+    const p = lProject();
+    const enc = await encodeShareLink(p, BASE);
+    expect(enc.ok).toBe(true);
+    expect(enc.length).toBeLessThan(900);
+    const back = await decodeShareLink(enc.url);
+    expect(back.layout).toEqual(layout());
+    expect(back.createdBy).toBe('draw');
+    expect(projectResult(back).tt).toBe(60);
+  });
+
+  test('.ledcalc round-trip preserva o layout', async () => {
+    const back = fromLedcalc(await toLedcalc(lProject()).text());
+    expect(back.layout).toEqual(layout());
+    expect(back.screens).toEqual([{ wM: 6, hM: 4.5 }]);
+  });
+
+  test('com layout, screens vêm do layout (os recebidos são ignorados)', async () => {
+    const back = fromLedcalc(JSON.stringify({ ...lProject(), screens: [{ wM: 1, hM: 1 }] }));
+    expect(back.screens).toEqual([{ wM: 6, hM: 4.5 }]);
+  });
+
+  test('layout inválido: Ficheiro inválido / Link inválido e nada gravado', async () => {
+    const bad = { ...lProject(), layout: { ...layout(), cells: [999] } };
+    expect(() => fromLedcalc(JSON.stringify(bad))).toThrow('Ficheiro inválido');
+    const enc = await encodeShareLink(bad as unknown as Project, BASE);
+    await expect(decodeShareLink(enc.url)).rejects.toThrow('Link inválido');
+    expect(await (await import('../src/storage/projects')).listProjects()).toEqual([]);
+  });
+
+  test('layout null ou ausente continua válido (projeto de ecrãs)', () => {
+    expect(fromLedcalc(JSON.stringify({ ...composite(), layout: null })).layout).toBeNull();
+    const { layout: _l, ...rest } = composite();
+    expect(fromLedcalc(JSON.stringify(rest)).layout).toBeNull();
+  });
+
+  test('upsertImported revalida o picking com os itens do layout', async () => {
+    const p = lProject();
+    const items = pickingItems(projectResult(p), getCatalog()).filter((i) => !i.warn);
+    const tiles = items.find((i) => i.key === 'scr:tiles')!;
+    expect(tiles.qty).toBe(60);
+    const file = { ...p, picking: { items: { [tiles.key]: { status: 'falta', missing: 1e6 } }, checkedBy: null, checkedAt: null } };
+    const r = await upsertImported(fromLedcalc(JSON.stringify(file)));
+    expect(r.project.layout).toEqual(layout());
+    expect(r.project.picking.items[tiles.key]).toEqual({ status: 'falta', missing: 60 });
   });
 });

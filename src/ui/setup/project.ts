@@ -1,4 +1,4 @@
-import { compute } from '../../core/compute';
+import { projectResult } from '../../storage/project-input';
 import { pickingItems } from '../../core/picking';
 import type { Catalog, PickingGroup, PickingItem, ProjectResult } from '../../core/types';
 import { getCatalog } from '../../data/catalog';
@@ -79,7 +79,7 @@ function loadItems(raw: unknown, catalog: Catalog): { items: PickingItem[]; tile
     if (!items || typeof items !== 'object' || Array.isArray(items)) return null;
     if (!Array.isArray(p.screens)) return null;
     if (p.screens.length === 0) return { items: [], tiles: 0, result: null };
-    const r = compute({ screens: p.screens, brandId: p.brandId, controllerId: p.controllerId, redundancy: p.redundancy, mount: p.mount, gapM: p.gapM }, catalog);
+    const r = projectResult(p, catalog);
     return { items: pickingItems(r, catalog), tiles: r.tt, result: r };
   } catch {
     return null;

@@ -1,4 +1,4 @@
-import { compute } from '../../core/compute';
+import { projectResult } from '../../storage/project-input';
 import { pickingItems } from '../../core/picking';
 import type { Catalog, PickingItem } from '../../core/types';
 import { projectProgress, projectState, type Project, type ProjectState } from '../../storage/projects';
@@ -19,7 +19,7 @@ export type ProjectSummary = {
 /** Lista de picking de um projeto (vazia se as medidas forem inválidas, ex. projeto sem ecrãs). */
 export function projectItems(p: Project, catalog: Catalog): { items: PickingItem[]; tiles: number } {
   try {
-    const r = compute({ screens: p.screens, brandId: p.brandId, controllerId: p.controllerId, redundancy: p.redundancy, mount: p.mount, gapM: p.gapM }, catalog);
+    const r = projectResult(p, catalog);
     return { items: pickingItems(r, catalog), tiles: r.tt };
   } catch {
     return { items: [], tiles: 0 };

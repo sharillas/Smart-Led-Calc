@@ -27,7 +27,7 @@ export type Project = {
     checkedBy: string | null;
     checkedAt: string | null;
   };
-  source?: { kind: 'link' | 'file' | 'calculator' | 'manual'; at: string };
+  source?: { kind: 'link' | 'file' | 'calculator' | 'manual' | 'draw'; at: string };
 };
 
 export type ProjectState = 'por-separar' | 'em-curso' | 'pronto';
