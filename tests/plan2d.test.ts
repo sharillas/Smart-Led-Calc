@@ -220,3 +220,21 @@ test('power do projeto L: fases 0,0,1,1 no E1 e 2 no E2, só nos tiles reais', (
   for (const t of tiles) phaseOf.set(t.getAttribute('data-circuit')!, t.getAttribute('data-phase')!);
   expect([0, 1, 2, 3, 4].map((c) => phaseOf.get(String(c)))).toEqual(['0', '0', '1', '1', '2']);
 });
+
+test('saltos do L: Sinal e Power desenham 1 troço a tracejado (= jumps); os retângulos nenhum', () => {
+  expect(lproj.jumps).toBe(1);
+  for (const mode of ['signal', 'power'] as const) {
+    renderPlan2d(host, lproj, mode);
+    const dashed = [...host.querySelectorAll('polyline.wire[stroke-dasharray]')];
+    expect(dashed).toHaveLength(lproj.jumps!);
+    expect(dashed[0]!.classList.contains('wire--jump')).toBe(true);
+    // O tracejado liga 2 pontos: o fim da coluna alta e o início da coluna baixa.
+    expect(dashed[0]!.getAttribute('points')!.split(' ')).toHaveLength(2);
+    onlyZoomStyle();
+  }
+  const rect = compute({ ...base, redundancy: 'none', screens: [], layout: { cols: 24, rows: 12, cells: rectCells(2, 8, 2, 12), maxPort: 16, pack: 'h' } }, catalog);
+  renderPlan2d(host, rect, 'signal');
+  expect(host.querySelectorAll('polyline[stroke-dasharray]')).toHaveLength(0);
+  // Um fio por circuito, como antes.
+  expect(host.querySelectorAll('polyline.wire')).toHaveLength(rect.circuits.length);
+});

@@ -83,6 +83,24 @@ export function routeScreen(s: LayoutScreen, maxPort: number): TilePos[][] {
   return circuits;
 }
 
+/** Dois tiles lado a lado (4-vizinhança): ligam-se com os cabos link de 70 cm. */
+export function isAdjacent(a: TilePos, b: TilePos): boolean {
+  return Math.abs(a.row - b.row) + Math.abs(a.col - b.col) === 1;
+}
+
+/**
+ * Saltos da serpentina: pares de tiles consecutivos dentro de um circuito que não são vizinhos
+ * (ex.: o fim de uma coluna alta para o início de uma coluna baixa, numa forma em L). Cada salto
+ * precisa de um cabo mais comprido do que o link de 70 cm (rede e power).
+ */
+export function countJumps(circuitPath: TilePos[][]): number {
+  let n = 0;
+  for (const path of circuitPath) {
+    for (let i = 1; i < path.length; i++) if (!isAdjacent(path[i - 1]!, path[i]!)) n++;
+  }
+  return n;
+}
+
 export function layoutToScreens(l: Layout): ScreenInput[] {
   return detectScreens(l).map((s) => ({ wM: s.tw / 2, hM: s.th / 2 }));
 }

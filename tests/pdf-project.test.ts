@@ -241,3 +241,30 @@ test('projeto retangular: diagTiles igual à caixa (nada muda)', () => {
   expect(diagTiles(r, diagLayout(r))).toHaveLength(r.tt);
   expect(r.screens.map((s) => screenTiles(s).length)).toEqual(r.screens.map((s) => s.tw * s.th));
 });
+
+test('projeto do Draw em L: a lista traz os cabos dos "saltos" e Sinal/Power tracejam o salto', () => {
+  const p = drawProject();
+  const r = projectResult(p, catalog);
+  expect(r.jumps).toBe(1);
+  const pdf = buildProjectPdf(p, r, { logos: noLogos, qr: null });
+  const t = text(pdf);
+  expect(t).toContain('Cabos rede 5m (saltos)');
+  expect(t).toContain('Cabos link power 5m (saltos)');
+  // Tracejado ligado só nos saltos: 1 em Sinal + 1 em Power (e desligado logo a seguir).
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const dashes: number[][] = [];
+  const orig = doc.setLineDashPattern.bind(doc);
+  doc.setLineDashPattern = ((a: number[], ph: number) => {
+    dashes.push(a);
+    return orig(a, ph);
+  }) as typeof doc.setLineDashPattern;
+  expect(() => drawSignalPowerPdf(doc, r)).not.toThrow();
+  const d = Math.max(0.4, diagLayout(r).scale * 0.2);
+  expect(dashes.filter((a) => a.length === 2 && a[0] === d && a[1] === d)).toHaveLength(2 * r.jumps!);
+});
+
+test('projeto de ecrãs: sem itens de saltos na lista do PDF', () => {
+  const p = project();
+  const pdf = buildProjectPdf(p, projectResult(p, catalog), { logos: noLogos, qr: null });
+  expect(text(pdf)).not.toContain('saltos');
+});

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { detectScreens, layoutToScreens, normalizeLayout, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
+import { countJumps, detectScreens, layoutToScreens, normalizeLayout, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
 import type { Layout } from '../src/core/types';
 
 const L = (cells: number[], maxPort = 16): Layout => ({ cols: 24, rows: 12, cells, maxPort, pack: 'h' });
@@ -32,6 +32,29 @@ test('routeScreen salta células vazias do L e respeita maxPort 16', () => {
   // primeira coluna da caixa (col 0) tem 9 tiles, de baixo (row 8) para cima (row 0)
   expect(circuits[0]!.slice(0, 9).map((p) => p.row)).toEqual([8, 7, 6, 5, 4, 3, 2, 1, 0]);
 });
+test('countJumps: o L tem 1 salto; o pilar e os retângulos não têm nenhum', () => {
+  // L na caixa 12 × 9: colunas 0–3 têm 9 tiles (linhas 0–8), colunas 4–11 têm 3 (linhas 0–2).
+  // Serpentina: col 0 sobe (fim na linha 0), col 1 desce (fim na 8), col 2 sobe (fim na 0), col 3 desce
+  // (fim na linha 8, ordem 36.ª); col 4 sobe e começa na linha 2 (37.ª) → (8,3)→(2,4) não são vizinhos: 1 salto.
+  // Daí em diante as colunas de 3 tiles encadeiam (0→0, 2→2…). Os tiles 36 e 37 caem ambos no 3.º circuito
+  // (33–48 com 16 por porta), logo o salto fica dentro de um circuito: countJumps = 1.
+  const [l] = detectScreens(L(LSHAPE));
+  const lPath = routeScreen(l!, 16);
+  // No 3.º circuito: 4 tiles da coluna 3 (33.º–36.º) e depois a coluna 4.
+  expect(lPath[2]!.findIndex((p) => p.col === 4)).toBe(4);
+  expect(lPath[2]![3]).toEqual({ row: 8, col: 3 });
+  expect(lPath[2]![4]).toEqual({ row: 2, col: 4 });
+  expect(countJumps(lPath)).toBe(1);
+  // Com 4 por porta o salto cai entre circuitos (36.º é o último do 9.º circuito): 0 saltos.
+  expect(countJumps(routeScreen(l!, 4))).toBe(0);
+  const [p] = detectScreens(L(PILLAR));
+  expect(countJumps(routeScreen(p!, 16))).toBe(0);
+  const [r] = detectScreens(L(rect(0, 6, 0, 10)));
+  expect(countJumps(routeScreen(r!, 16))).toBe(0);
+  expect(countJumps([[{ row: 0, col: 0 }, { row: 1, col: 1 }]])).toBe(1); // diagonal conta
+  expect(countJumps([])).toBe(0);
+});
+
 test('layoutToScreens devolve caixas envolventes em metros', () => {
   expect(layoutToScreens(L([...LSHAPE, ...PILLAR]))).toEqual([{ wM: 6, hM: 4.5 }, { wM: 1, hM: 4 }]);
 });

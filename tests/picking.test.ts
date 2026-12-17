@@ -186,3 +186,31 @@ test('projeto do Draw: a regra dos tiles conta os tiles reais por ecrã (forma l
   expect(tiles.rule).toBe('60 + 16 tiles (forma livre)');
   expect(tiles.qty).toBe(76);
 });
+
+const drawCells = (r0: number, r1: number, c0: number, c1: number) => { const out: number[] = []; for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) out.push(r * 24 + c); return out; };
+const drawResult = (cells: number[], maxPort = 16) =>
+  compute({ brandId: 'reto', controllerId: 'mctrl4k', redundancy: 'none', mount: 'chao', gapM: 0.5, screens: [], layout: { cols: 24, rows: 12, cells, maxPort, pack: 'h' } }, catalog);
+
+test('Draw em L: 1 salto → cabos de 5 m (saltos) de rede e de power, logo a seguir aos links de 70 cm', () => {
+  const r = drawResult([...drawCells(2, 5, 2, 14), ...drawCells(5, 11, 2, 6), ...drawCells(3, 11, 18, 20)]);
+  expect(r.jumps).toBe(1);
+  const items = pickingItems(r, catalog);
+  const keys = items.map((i) => i.key);
+  expect(keys.indexOf('cab:rede-salto')).toBe(keys.indexOf('cab:link70') + 1);
+  expect(keys.indexOf('pwr:link-salto')).toBe(keys.indexOf('cab:linkp70') + 1);
+  expect(byKey(items, 'cab:rede-salto')).toMatchObject({ name: 'Cabos rede 5m (saltos)', rule: '1 por salto entre tiles não adjacentes (Draw)', qty: 1, unit: 'un', qtyText: '1 un' });
+  expect(byKey(items, 'pwr:link-salto')).toMatchObject({ name: 'Cabos link power 5m (saltos)', rule: '1 por salto entre tiles não adjacentes (Draw)', qty: 1, unit: 'un' });
+});
+
+test('sem saltos (retângulos do Draw e projetos de ecrãs) não há itens de saltos', () => {
+  const draw = drawResult(drawCells(2, 8, 2, 12));
+  expect(draw.jumps).toBe(0);
+  const keys = pickingItems(draw, catalog).map((i) => i.key);
+  expect(keys).not.toContain('cab:rede-salto');
+  expect(keys).not.toContain('pwr:link-salto');
+  // Retângulo feito no Draw continua "forma livre" (o mesmo critério do resumo do PDF: há layout).
+  expect(byKey(pickingItems(draw, catalog), 'scr:tiles')!.rule).toBe('60 tiles (forma livre)');
+  const rect = compute({ brandId: 'reto', controllerId: 'mctrl4k', redundancy: 'none', mount: 'chao', gapM: 0.5, screens: [{ wM: 5, hM: 3 }] }, catalog);
+  expect(rect.jumps).toBeUndefined();
+  expect(pickingItems(rect, catalog).map((i) => i.key)).not.toContain('cab:rede-salto');
+});
