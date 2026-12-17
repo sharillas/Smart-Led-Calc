@@ -107,9 +107,11 @@ jobs:
           uploadWorkflowArtifacts: true
 
   # Só depois do desktop: a release (e o seu estado de pré-release) é criada pelo job desktop;
-  # aqui só se anexa o APK. Se a release não existir, o upload falha sem bloquear (continue-on-error).
+  # aqui só se anexa o APK. Corre mesmo que uma entrada da matriz desktop falhe (ex.: runner indisponível);
+  # se a release não existir, o upload falha sem bloquear (continue-on-error).
   android:
     needs: [check, desktop]
+    if: always() && needs.check.result == 'success'
     continue-on-error: true
     permissions:
       contents: write
