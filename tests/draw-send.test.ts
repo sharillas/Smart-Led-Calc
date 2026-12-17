@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { clear } from 'idb-keyval';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { layoutToScreens } from '../src/core/layout';
 import type { Layout } from '../src/core/types';
 import { brandById, defaultController, getCatalog } from '../src/data/catalog';
@@ -98,6 +98,20 @@ test('folha "Enviar para o Setup": campos, resumo, Criar projeto e CSP limpa', (
   expect($('#sd-note')).toBeNull();
   expect(document.body.innerHTML).not.toMatch(/ on\w+=/);
   expect($$('.sheet-scrim [style]').length).toBe(0);
+});
+
+test('erro a preparar o projeto: toast "Não foi possível guardar o projeto", erro na consola e a folha fica aberta', async () => {
+  const existing = await drawProject();
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+  // Registo danificado: sem picking, a revalidação falha dentro de build().
+  const s = openSendToSetup(store().get(), { ...existing, picking: null as unknown as Project['picking'] });
+  $<HTMLButtonElement>('#sd-go').click();
+  expect($('.toast__msg').textContent).toBe('Não foi possível guardar o projeto');
+  expect(err).toHaveBeenCalled();
+  expect($('#sd-go')).not.toBeNull();
+  err.mockRestore();
+  $<HTMLButtonElement>('#sd-cancel').click();
+  expect(await s).toBeNull();
 });
 
 test('nome obrigatório; Cancelar devolve null', async () => {
@@ -300,4 +314,49 @@ test('projeto em edição apagado no Setup: Enviar cria um novo e limpa o contex
   await until(() => !!$('#sd-go'));
   expect($('.sheet__title').textContent).toBe('Enviar para o Setup');
   expect(st.get().editing).toBeNull();
+});
+
+test('ao abrir #draw: projeto em edição apagado no Setup → toast, mesa fica, sem "a editar"', async () => {
+  const st = createDrawStore({ layout: layoutOf(ARTBOARD), brandId: 'reto', name: 'Feira', editing: { id: 'nao-existe', name: 'Feira' } }, storage, catalog);
+  view = mountDraw(root, { catalog, store: st });
+  await until(() => st.get().editing === null);
+  expect($('.toast__msg').textContent).toBe('O projeto deixou de existir');
+  expect(st.get().layout.cells).toHaveLength(76);
+  expect(root.querySelector<HTMLElement>('#dw-editing')!.hidden).toBe(true);
+  expect(root.querySelector('#dw-send')!.textContent).toBe('Enviar para o Setup');
+  expect(JSON.parse(storage.getItem(DRAW_KEY)!).editing).toBeNull();
+});
+
+test('ao abrir #draw: projeto em edição renomeado no Setup → "a editar" com o nome atual', async () => {
+  const existing = await drawProject();
+  const st = createDrawStore({ layout: layoutOf(ARTBOARD), brandId: 'reto', name: 'Feira', editing: { id: existing.id, name: 'Nome antigo' } }, storage, catalog);
+  view = mountDraw(root, { catalog, store: st });
+  expect(root.querySelector('#dw-editing')!.textContent).toBe('Projeto Nome antigo · a editar');
+  await until(() => root.querySelector('#dw-editing')!.textContent === 'Projeto Feira · a editar');
+  expect(st.get().editing).toEqual({ id: existing.id, name: 'Feira' });
+});
+
+test('#draw/<id> com desenho danificado: "O projeto tem um desenho inválido" (não "não foi feito no Draw")', async () => {
+  const p = await saveProject(newProject({ name: 'Danificado', layout: { ...layoutOf([0, 1]), cells: [999] }, createdBy: 'draw' }));
+  view = mountDraw(root, { catalog, store: createDrawStore({}, storage, catalog), projectId: p.id });
+  await until(() => location.hash === '#draw');
+  expect($('.toast__msg').textContent).toBe('O projeto tem um desenho inválido');
+});
+
+test('#draw/<id> inexistente: "Projeto não encontrado"', async () => {
+  view = mountDraw(root, { catalog, store: createDrawStore({}, storage, catalog), projectId: 'nao-existe' });
+  await until(() => location.hash === '#draw');
+  expect($('.toast__msg').textContent).toBe('Projeto não encontrado');
+});
+
+test('#draw/<id> com erro da base de dados: "Não foi possível abrir o projeto"', async () => {
+  const projects = await import('../src/storage/projects');
+  const spy = vi.spyOn(projects, 'getProject').mockRejectedValue(new Error('IDB indisponível'));
+  const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+  view = mountDraw(root, { catalog, store: createDrawStore({}, storage, catalog), projectId: 'qualquer' });
+  await until(() => location.hash === '#draw');
+  expect($('.toast__msg').textContent).toBe('Não foi possível abrir o projeto');
+  expect(err).toHaveBeenCalled();
+  spy.mockRestore();
+  err.mockRestore();
 });

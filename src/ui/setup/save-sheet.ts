@@ -129,7 +129,16 @@ export function openSaveFromCalculator(state: CalcState, projects: Project[]): P
     });
     // Colunas à medida do texto: "Adicionar como ecrã a…" não cabe em meia largura a 390 px.
     modeSeg.node.classList.add('seg--fit');
-    const choice = el('div', { id: 'ss-choice', class: 'ss-choice' }, group('ss-mode', 'Guardar como', modeSeg.node), projList);
+    // Só projetos do Draw abertos: não há onde juntar o ecrã. A opção fica desativada, com a razão à vista.
+    const canAppend = open.some(appendable);
+    const appendNote = el('p', { id: 'ss-append-note', class: 'ss-choice__note' }, 'Os projetos abertos foram feitos no Draw — abre-os no Draw para os alterar.');
+    appendNote.hidden = canAppend;
+    const appendBtn = modeSeg.node.querySelector<HTMLButtonElement>('[data-mode="append"]');
+    if (appendBtn && !canAppend) {
+      appendBtn.disabled = true;
+      appendBtn.setAttribute('aria-describedby', appendNote.id);
+    }
+    const choice = el('div', { id: 'ss-choice', class: 'ss-choice' }, group('ss-mode', 'Guardar como', modeSeg.node), appendNote, projList);
     choice.hidden = open.length === 0;
 
     function sync(): void {

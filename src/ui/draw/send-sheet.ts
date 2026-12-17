@@ -7,6 +7,7 @@ import { newProject, schemaFor, type Project } from '../../storage/projects';
 import { cls, el } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
 import { openSheet } from '../shared/sheet';
+import { toast } from '../shared/toast';
 import { MOUNTS, REDUNDANCY, errorText, field, group, segmented, textInput } from '../setup/form';
 import type { DrawState } from './store';
 
@@ -96,7 +97,10 @@ export function openSendToSetup(state: DrawState, existing: Project | null): Pro
       let out: Project;
       try {
         out = build();
-      } catch {
+      } catch (err) {
+        // A folha fica aberta (Cancelar continua possível); o erro nunca passa em silêncio.
+        console.error(err);
+        toast('Não foi possível guardar o projeto');
         return;
       }
       done = true;

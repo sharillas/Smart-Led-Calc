@@ -200,9 +200,39 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
   async function loadProject(id: string): Promise<void> {
     try {
       await openProject(id);
+    } catch (err) {
+      console.error(err);
+      if (alive) toast('Não foi possível abrir o projeto');
     } finally {
       loading = false;
       if (alive) render(store.get());
+    }
+  }
+
+  /**
+   * Projeto em edição vindo do rascunho: confirma-o uma vez ao abrir. Apagado no Setup → a mesa fica,
+   * sem o contexto de edição; nome mudado → mostra o nome atual.
+   */
+  async function refreshEditing(): Promise<void> {
+    const e = store.get().editing;
+    if (!e) return;
+    let p: Project | undefined;
+    try {
+      const { getProject } = await import('../../storage/projects');
+      p = await getProject(e.id);
+    } catch {
+      // Sem acesso à base de dados: fica o que está (Enviar volta a confirmar).
+      return;
+    }
+    const cur = store.get().editing;
+    if (!alive || !cur || cur.id !== e.id) return;
+    if (!p) {
+      store.setEditing(null);
+      store.flush();
+      toast('O projeto deixou de existir');
+    } else if (p.name !== cur.name) {
+      store.setEditing({ id: p.id, name: p.name });
+      store.flush();
     }
   }
 
@@ -212,15 +242,30 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     try {
       const { getProject } = await import('../../storage/projects');
       p = await getProject(id);
-      if (p?.layout) layout = normalizeLayout(p.layout);
-    } catch {
-      layout = null;
+    } catch (err) {
+      // Base de dados indisponível: não é "projeto não encontrado".
+      console.error(err);
+      if (!alive) return;
+      toast('Não foi possível abrir o projeto');
+      window.location.hash = '#draw';
+      return;
     }
     if (!alive) return;
     if (!p) {
       toast('Projeto não encontrado');
       window.location.hash = '#draw';
       return;
+    }
+    if (p.layout) {
+      try {
+        layout = normalizeLayout(p.layout);
+      } catch (err) {
+        if (!(err instanceof RangeError)) throw err;
+        // Feito no Draw, mas com a mesa danificada: mensagem própria (não "não foi feito no Draw").
+        toast('O projeto tem um desenho inválido');
+        window.location.hash = '#draw';
+        return;
+      }
     }
     if (!layout) {
       toast('Este projeto não foi feito no Draw');
@@ -246,7 +291,9 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
 
   render(store.get());
   const unsub = store.subscribe(render);
-  if (deps.projectId) void loadProject(deps.projectId);
+  // Com `#draw/<id>` o projeto aberto passa a ser o editado; se o utilizador cancelar, confirma-se o do rascunho.
+  if (deps.projectId) void loadProject(deps.projectId).then(refreshEditing);
+  else void refreshEditing();
   // Recarregar/fechar logo a seguir a pintar não perde o último traço (a gravação é adiada 150 ms).
   const onHide = (): void => store.flush();
   window.addEventListener('pagehide', onHide);
