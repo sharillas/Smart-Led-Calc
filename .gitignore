@@ -20,3 +20,9 @@ docs/pdf/
 # sistema
 .DS_Store
 Thumbs.db
+
+# build e testes
+dist/
+tmp/
+test-results/
+playwright-report/

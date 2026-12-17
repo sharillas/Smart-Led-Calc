@@ -1,0 +1,171 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body), system-ui, sans-serif;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Só para leitores de ecrã (ex.: rótulo da pesquisa, que já tem ícone e placeholder). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+  padding: 0 16px;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+.btn:active {
+  transform: scale(0.95);
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px;
+}
+
+.card__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 22px;
+}
+
+.card__text {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--text2);
+}
+
+.toast {
+  position: fixed;
+  /* Por cima das folhas (.sheet-scrim z-index 50): erros de importação aparecem com a folha aberta. */
+  z-index: 60;
+  left: 50%;
+  /* Telemóvel: por cima da navegação (64 px) com 12 px de folga. */
+  bottom: calc(64px + 12px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 36px);
+  padding: 10px 16px;
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  background: var(--panel2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  pointer-events: none;
+  transition:
+    opacity var(--m200) var(--ease),
+    transform var(--m200) var(--ease);
+}
+
+/* Página do projeto: também por cima do rodapé fixo (Enviar faltas / PDF / Conferir, 73 px). */
+body:has(.pl-foot) .toast {
+  bottom: calc(64px + 73px + 12px + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 900px) {
+  .toast {
+    bottom: 24px;
+  }
+
+  body:has(.pl-foot) .toast {
+    bottom: calc(80px + 12px);
+  }
+}
+
+.toast--on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.toast--action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.toast--action.toast--on {
+  pointer-events: auto;
+}
+
+.toast__action {
+  padding: 4px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.toast__action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

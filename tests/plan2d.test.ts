@@ -1,0 +1,172 @@
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import { compute } from '../src/core/compute';
+import { tileCircuitMap } from '../src/core/routing';
+import type { ProjectInput } from '../src/core/types';
+import { getCatalog } from '../src/data/catalog';
+import { MIN_TILE_PX, planGeometry, renderPlan2d } from '../src/ui/shared/plan2d';
+
+const catalog = getCatalog();
+
+const base: Omit<ProjectInput, 'screens'> = { brandId: 'reto', controllerId: 'mctrl4k', redundancy: 'ports', mount: 'chao', gapM: 0.5 };
+/** Golden `composite-ports` da v1.6.0. */
+const composite = compute({ ...base, screens: [{ wM: 1, hM: 3 }, { wM: 2, hM: 4 }, { wM: 8, hM: 4.5 }, { wM: 2, hM: 4 }, { wM: 1, hM: 3 }] }, catalog);
+const single = compute({ ...base, redundancy: 'none', screens: [{ wM: 5, hM: 3 }] }, catalog);
+
+let host: HTMLElement;
+beforeEach(() => {
+  host = document.createElement('div');
+  document.body.append(host);
+});
+afterEach(() => document.body.replaceChildren());
+
+/** CSP: a única escrita de estilo é a custom property --zoom no contentor. */
+function onlyZoomStyle(): void {
+  const styled = [...host.querySelectorAll('[style]')];
+  expect(styled).toHaveLength(1);
+  expect(styled[0]!.classList.contains('plan2d')).toBe(true);
+  expect(styled[0]!.getAttribute('style')).toMatch(/^--zoom: [\d.]+;?$/);
+}
+
+test('planGeometry do composto numa caixa 330×140: escala ≤ 26, bases alinhadas e larguras proporcionais', () => {
+  const g = planGeometry(composite, { w: 330, h: 140 }, {});
+  expect(g.screens).toHaveLength(5);
+  // Σtw = 2+4+16+4+2 = 28; 4 espaços de 12 px → (330 − 48) / 28; maxTh = 9 → 140 / 9.
+  expect(g.scale).toBeCloseTo(282 / 28, 10);
+  expect(g.scale).toBeLessThanOrEqual(26);
+  expect(g.totalW).toBeCloseTo(330, 10);
+  expect(g.groundY).toBeCloseTo(9 * g.scale, 10);
+  g.screens.forEach((s, i) => {
+    const r = composite.screens[i]!;
+    expect(s.tw).toBe(r.tw);
+    expect(s.th).toBe(r.th);
+    expect(s.w).toBeCloseTo(r.tw * g.scale, 10);
+    expect(s.h).toBeCloseTo(r.th * g.scale, 10);
+    expect(s.y + s.h).toBeCloseTo(g.groundY, 10);
+  });
+  // Lado a lado, por ordem, com o espaço entre eles.
+  for (let i = 1; i < 5; i++) expect(g.screens[i]!.x).toBeCloseTo(g.screens[i - 1]!.x + g.screens[i - 1]!.w + 12, 10);
+  expect(g.screens[0]!.x).toBeCloseTo(0, 10);
+});
+
+test('planGeometry limita a escala a 26 px por tile e respeita gapPx', () => {
+  const g = planGeometry(single, { w: 1000, h: 1000 }, { gapPx: 30 });
+  expect(g.scale).toBe(26);
+  expect(g.screens[0]).toEqual({ x: 0, y: 0, w: 260, h: 156, tw: 10, th: 6 });
+  expect(g.groundY).toBe(156);
+  expect(g.totalW).toBe(260);
+  // Limitado pela altura.
+  const h = planGeometry(single, { w: 1000, h: 60 }, {});
+  expect(h.scale).toBe(10);
+});
+
+test('plan: um retângulo por ecrã, rótulos E1…, larguras e linha de chão', () => {
+  renderPlan2d(host, composite, 'plan');
+  expect(host.querySelector('.plan2d')).not.toBeNull();
+  expect(host.querySelectorAll('rect.scr')).toHaveLength(5);
+  expect([...host.querySelectorAll('.lbl-scr')].map((t) => t.textContent)).toEqual(['E1', 'E2', 'E3', 'E4', 'E5']);
+  expect([...host.querySelectorAll('.lbl-w')].map((t) => t.textContent)).toEqual(['1 m', '2 m', '8 m', '2 m', '1 m']);
+  // 14 m de ecrãs + 4 × 0,5 m.
+  expect(host.querySelector('.lbl-total')?.textContent).toContain('16 m');
+  expect(host.querySelectorAll('.ground')).toHaveLength(1);
+  onlyZoomStyle();
+});
+
+test('signal 5×3: 60 tiles com data-circuit 0..4, 5 inícios e legenda por circuito', () => {
+  renderPlan2d(host, single, 'signal');
+  const tiles = [...host.querySelectorAll('rect.tile')];
+  expect(tiles).toHaveLength(60);
+  expect(new Set(tiles.map((t) => t.getAttribute('data-circuit')))).toEqual(new Set(['0', '1', '2', '3', '4']));
+  expect(host.querySelectorAll('.mk--start')).toHaveLength(5);
+  expect(host.querySelectorAll('.mk--end')).toHaveLength(5);
+  expect([...host.querySelectorAll('.lbl-c')].map((t) => t.textContent)).toEqual(['1', '2', '3', '4', '5']);
+  const legend = [...host.querySelectorAll('.plan2d__key')].map((n) => n.textContent);
+  expect(legend).toEqual(['C1 · 12 tiles', 'C2 · 12 tiles', 'C3 · 12 tiles', 'C4 · 12 tiles', 'C5 · 12 tiles']);
+  // O tile de início de cada circuito segue tileCircuitMap (coluna 0 começa em baixo).
+  const map = tileCircuitMap(single.screens[0]!);
+  tiles.forEach((t, i) => expect(Number(t.getAttribute('data-circuit'))).toBe(map[i]!.circuit));
+  onlyZoomStyle();
+});
+
+test('signal numera os circuitos globalmente, ecrã a ecrã (igual a electrical e PowerCon CE)', () => {
+  renderPlan2d(host, composite, 'signal');
+  const tiles = [...host.querySelectorAll('rect.tile')];
+  expect(tiles).toHaveLength(composite.tt);
+  const ids = new Set(tiles.map((t) => Number(t.getAttribute('data-circuit'))));
+  expect(ids.size).toBe(composite.circuits.length);
+  expect(Math.max(...ids)).toBe(composite.circuits.length - 1);
+  // Contagem por circuito = composite.circuits[n].
+  composite.circuits.forEach((n, c) => expect(tiles.filter((t) => t.getAttribute('data-circuit') === String(c))).toHaveLength(n));
+  // Com redundância a legenda diz main/backup.
+  expect(host.querySelector('.plan2d__note')?.textContent).toMatch(/main.*backup/);
+});
+
+test('power: classes ph-0/ph-1/ph-2 conforme electrical.phases, CEn no início e A por fase', () => {
+  renderPlan2d(host, composite, 'power');
+  const tiles = [...host.querySelectorAll('rect.tile')];
+  expect(tiles).toHaveLength(composite.tt);
+  for (const t of tiles) {
+    const c = Number(t.getAttribute('data-circuit'));
+    expect(t.classList.contains(`ph-${composite.electrical.phases[c]}`)).toBe(true);
+  }
+  expect(host.querySelectorAll('.lbl-ce')).toHaveLength(composite.circuits.length);
+  expect(host.querySelector('.lbl-ce')?.textContent).toBe('CE1');
+  const keys = [...host.querySelectorAll('.plan2d__key')].map((n) => n.textContent);
+  const [l1, l2, l3] = composite.electrical.loads.map((a) => a.toFixed(1).replace('.', ','));
+  expect(keys).toEqual([`L1 · ${l1} A`, `L2 · ${l2} A`, `L3 · ${l3} A`]);
+});
+
+test('zoom: + e − mudam --zoom entre 0,5 e 3; Ajustar volta a 1', () => {
+  renderPlan2d(host, single, 'plan');
+  const box = host.querySelector<HTMLElement>('.plan2d')!;
+  const zoom = () => box.style.getPropertyValue('--zoom');
+  const btn = (a: string) => host.querySelector<HTMLButtonElement>(`[data-zoom="${a}"]`)!;
+  expect(zoom()).toBe('1');
+  btn('in').click();
+  expect(zoom()).toBe('1.25');
+  for (let i = 0; i < 20; i++) btn('in').click();
+  expect(zoom()).toBe('3');
+  expect(btn('in').disabled).toBe(true);
+  btn('fit').click();
+  expect(zoom()).toBe('1');
+  for (let i = 0; i < 20; i++) btn('out').click();
+  expect(zoom()).toBe('0.5');
+  expect(btn('out').disabled).toBe(true);
+});
+
+test('renderPlan2d substitui o conteúdo anterior (re-render depois de Editar)', () => {
+  renderPlan2d(host, composite, 'signal');
+  renderPlan2d(host, single, 'signal');
+  expect(host.querySelectorAll('.plan2d')).toHaveLength(1);
+  expect(host.querySelectorAll('rect.tile')).toHaveLength(60);
+});
+
+/** 12 ecrãs de 8 × 3 m (16 tiles de largura cada): não cabem a ≥ 4 px num telemóvel. */
+const many = compute({ ...base, redundancy: 'none', screens: Array.from({ length: 12 }, () => ({ wM: 8, hM: 3 })) }, catalog);
+
+test('planGeometry com minScale: não desce abaixo do mínimo e o total passa a largura da caixa', () => {
+  const free = planGeometry(many, { w: 300, h: 140 }, {});
+  expect(free.scale).toBeLessThan(4);
+  const g = planGeometry(many, { w: 300, h: 140 }, { minScale: MIN_TILE_PX });
+  expect(MIN_TILE_PX).toBeGreaterThanOrEqual(4);
+  expect(g.scale).toBe(MIN_TILE_PX);
+  expect(g.totalW).toBeGreaterThan(300);
+});
+
+test('muitos ecrãs: tiles ≥ 4 px e o desenho fica mais largo do que o painel (desloca na horizontal)', () => {
+  Object.defineProperty(host, 'clientWidth', { configurable: true, value: 340 });
+  for (const mode of ['plan', 'signal'] as const) {
+    renderPlan2d(host, many, mode);
+    const svgEl = host.querySelector('svg.plan2d__svg')!;
+    const w = Number(svgEl.getAttribute('width'));
+    if (mode === 'plan') {
+      const scr = host.querySelector('rect.scr')!;
+      expect(Number(scr.getAttribute('width')) / 16).toBeGreaterThanOrEqual(4);
+      expect(w).toBeGreaterThan(340);
+      // Largura natural via custom property (CSP: só custom properties).
+      expect((host.querySelector('.plan2d') as HTMLElement).style.getPropertyValue('--natw')).toBe(`${w}px`);
+    } else {
+      const tile = host.querySelector('rect.tile')!;
+      expect(Number(tile.getAttribute('width')) + 1.5).toBeGreaterThanOrEqual(4);
+    }
+  }
+});

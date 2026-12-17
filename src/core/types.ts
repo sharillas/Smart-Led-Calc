@@ -1,0 +1,138 @@
+export interface Brand {
+  id: string;
+  name: string;
+  short: string;
+  powerW: number;
+  perBox: number;
+  stock: number;
+}
+
+export interface Controller {
+  id: string;
+  name: string;
+  ports: number;
+  maxTiles: number;
+  default?: boolean;
+}
+
+export interface Rules {
+  voltage: number;
+  tilesPerPortCap: number;
+  circuitsPerSocapex: number;
+  stackEveryCols: number;
+  pesosPerMeter: number;
+  garrasPerStack: number;
+  pesoKg: number;
+  quadroOptionsA: number[];
+  plugOptionsA: number[];
+  singlePhaseMaxA: number;
+  spensPerFrames: number;
+  ratio: { r169: [number, number]; r43: [number, number] };
+}
+
+export interface Catalog {
+  version: string;
+  tile: { sizeMm: number; pxPerTile: number; weightKg: number };
+  brands: Brand[];
+  controllers: Controller[];
+  rules: Rules;
+  cables: { id: string; name: string }[];
+}
+
+// ---- Entrada/saída do motor de cálculo (compute.ts) ----
+
+import type { assignPhases, Plug } from './electrical';
+import type { ratioInfo } from './ratio';
+
+export type { Plug };
+
+export type Mount = 'chao' | 'suspenso';
+export type Redundancy = 'none' | 'ports' | 'unit';
+
+export type ScreenInput = { wM: number; hM: number };
+
+export type ProjectInput = {
+  brandId: string;
+  controllerId: string;
+  mount: Mount;
+  redundancy: Redundancy;
+  gapM: number;
+  screens: ScreenInput[];
+};
+
+export type ScreenResult = {
+  wM: number;
+  hM: number;
+  tw: number;
+  th: number;
+  tt: number;
+  pxW: number;
+  pxH: number;
+  areaM2: number;
+  weightKg: number;
+  perCircuit: number;
+  circuitSizes: number[];
+  circuits: number;
+  stacks: number;
+  frames: number;
+  garras: number;
+  caixas: number;
+  pesosCount: number;
+};
+
+export type ControllerUnits = {
+  portsMain: number;
+  portsBackup: number;
+  portsTotal: number;
+  unitsMain: number;
+  unitsBackup: number;
+  units: number;
+  /** Unidades main que cabem nas portas E nos tiles: max(unitsMain, ceil(tt / maxTiles)). Usado na Calculator. */
+  unitsNeeded: number;
+  chainsPerUnit: number[];
+  tilesPerUnit: number[];
+  capacityWarn: boolean;
+};
+
+export type Electrical = ReturnType<typeof assignPhases>;
+
+export type Totals = {
+  frames: number;
+  stacks: number;
+  pesosCount: number;
+  garras: number;
+  caixas: number;
+  spens: number;
+  manilhas: number;
+};
+
+export type PickingGroup = 'scr' | 'est' | 'cab' | 'pwr' | 'ctrl';
+
+export type PickingItem = {
+  key: string;
+  group: PickingGroup;
+  name: string;
+  rule: string;
+  qty: number;
+  unit: string;
+  qtyText: string;
+  warn?: boolean;
+};
+
+export type ProjectResult = {
+  mount: Mount;
+  gapM: number;
+  totals: Totals;
+  screens: ScreenResult[];
+  tt: number;
+  weightKg: number;
+  circuits: number[];
+  electrical: Electrical;
+  plug: Plug;
+  controller: ControllerUnits & { ctrl: Controller };
+  socapex: number;
+  polvos: number;
+  stock: { brand: Brand; ok: boolean; missing: number };
+};
+
+export type RatioInfo = ReturnType<typeof ratioInfo>;

@@ -6,8 +6,61 @@ on:
       - 'v*'
   workflow_dispatch:
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
+  # Gate: os testes e o build têm de passar antes de gerar qualquer instalador.
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: read version
+        id: v
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: guard tag matches version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+        run: '[ "${GITHUB_REF_NAME}" = "v${VERSION}" ] || { echo "tag $GITHUB_REF_NAME != v$VERSION"; exit 1; }'
+
+      # package.json é a fonte; tauri.conf.json e Cargo.toml têm de estar sincronizados (npm run sync-version).
+      - name: guard version sync
+        shell: bash
+        run: |
+          PKG=$(node -p "require('./package.json').version")
+          CONF=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          CARGO=$(grep -m1 -E '^version = "' src-tauri/Cargo.toml | sed -E 's/^version = "([^"]+)".*/\1/')
+          echo "package.json=$PKG tauri.conf.json=$CONF Cargo.toml=$CARGO"
+          if [ "$PKG" != "$CONF" ] || [ "$PKG" != "$CARGO" ]; then
+            echo "versões dessincronizadas: correr npm run sync-version"
+            exit 1
+          fi
+
+      - name: setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: install frontend dependencies
+        run: npm ci
+
+      - name: unit tests
+        run: npm test
+
+      - name: build
+        run: npm run build
+
   desktop:
+    needs: check
     permissions:
       contents: write
     strategy:
@@ -27,7 +80,7 @@ jobs:
       - name: setup node
         uses: actions/setup-node@v4
         with:
-          node-version: 'lts/*'
+          node-version: '24'
 
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -46,15 +99,20 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
-          releaseName: 'Smart LED Calc v__VERSION__'
+          releaseName: 'Smart Led Calc v__VERSION__'
           releaseBody: 'Ver os assets para descarregar e instalar esta versao. Windows: o instalador .exe (NSIS) suporta atualizacao automatica a partir da app.'
           releaseDraft: false
-          prerelease: false
-          includeUpdaterJson: true
+          prerelease: ${{ contains(needs.check.outputs.version, '-') }}
           args: ${{ matrix.args }}
           uploadWorkflowArtifacts: true
 
+  # Só depois do desktop: a release (e o seu estado de pré-release) é criada pelo job desktop;
+  # aqui só se anexa o APK. Corre mesmo que uma entrada da matriz desktop falhe (ex.: runner indisponível);
+  # se a release não existir, o upload falha sem bloquear (continue-on-error).
   android:
+    needs: [check, desktop]
+    if: ${{ !cancelled() && needs.check.result == 'success' }}
+    continue-on-error: true
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -64,7 +122,7 @@ jobs:
       - name: setup node
         uses: actions/setup-node@v4
         with:
-          node-version: 'lts/*'
+          node-version: '24'
 
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -96,6 +154,28 @@ jobs:
           mobile: android
           args: '--apk'
           uploadWorkflowArtifacts: true
+
+      # O APK (sem assinatura) só vai para as pré-releases (versão com `-`); a release final sai sem APK.
+      # O build e o artefacto do workflow continuam a existir em todas as tags.
+      - name: attach APK to release
+        if: startsWith(github.ref, 'refs/tags/') && contains(needs.check.outputs.version, '-')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          # APK universal (todas as ABIs) do build release; sem assinatura (pré-visualização).
+          shopt -s globstar nullglob
+          APKS=(src-tauri/gen/android/app/build/outputs/apk/**/universal/release/*.apk)
+          if [ ${#APKS[@]} -eq 0 ]; then
+            echo "::error::APK universal não encontrado em apk/**/universal/release/"
+            find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' || true
+            exit 1
+          fi
+          APK="${APKS[0]}"
+          OUT="Smart-Led-Calc_${VERSION}_android.apk"
+          cp "$APK" "$OUT"
+          gh release upload "v${VERSION}" "$OUT" --clobber --repo "$GITHUB_REPOSITORY"
 
   # iOS: descomentar quando houver conta Apple Developer.
   # Requer APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,

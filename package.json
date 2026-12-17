@@ -1,12 +1,43 @@
 {
   "name": "smart-led-calc",
-  "version": "1.6.0",
-  "description": "SmartChoice LED Calculator - calculadora de paineis LED para eventos",
+  "version": "2.0.0",
+  "description": "Smart Led Calc - calculadora e preparacao de ecrans LED",
   "private": true,
+  "type": "module",
   "scripts": {
-    "tauri": "tauri"
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "golden": "node scripts/golden-v16.mjs",
+    "sync-version": "node scripts/sync-version.mjs",
+    "version": "node scripts/sync-version.mjs && git add src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock",
+    "tauri": "tauri",
+    "icons": "node scripts/make-icons.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2"
+    "@fontsource/manrope": "^5.3.2",
+    "@fontsource/rajdhani": "^5.3.1",
+    "@playwright/test": "^1.66.0",
+    "@tauri-apps/cli": "^2.13.1",
+    "@types/pngjs": "^6.0.5",
+    "@types/qrcode": "^1.5.6",
+    "ajv": "^8.20.0",
+    "fake-indexeddb": "^6.2.9",
+    "happy-dom": "^21.0.4",
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "idb-keyval": "^6.3.0",
+    "jspdf": "^4.2.1",
+    "qrcode": "^1.5.4"
   }
 }

@@ -1,0 +1,1312 @@
+/* Setup — lista de projetos (artboard "Setup — projetos"). */
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.setup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.setup-head__txt {
+  min-width: 0;
+}
+
+.setup-head__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.setup-head__count {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.setup-head__acts,
+.setup-empty__acts {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.setup-btn {
+  gap: 6px;
+  height: 44px;
+  padding: 0 14px;
+  font-size: 16px;
+}
+
+.setup-btn--sec {
+  padding: 0 12px;
+  background: var(--panel2);
+  border-color: var(--border2);
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px;
+}
+
+.setup-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setup-tools[hidden] {
+  display: none;
+}
+
+.setup-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text2);
+}
+
+.setup-search:focus-within {
+  border-color: var(--accent);
+}
+
+.setup-search__inp {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-body), sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  outline: none;
+}
+
+.setup-search__inp::placeholder {
+  color: var(--text2);
+}
+
+.setup-filters {
+  background: var(--panel);
+}
+
+.setup-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---- Cartão de projeto */
+.pcard {
+  --edge: var(--muted);
+  --bar: var(--accent);
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--edge);
+  border-radius: 10px;
+  background: var(--panel);
+  color: inherit;
+  text-decoration: none;
+  animation: pcard-rise var(--m200) var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+  transition:
+    border-color var(--m150) var(--ease),
+    transform var(--m150) var(--ease);
+}
+
+.pcard:hover {
+  border-top-color: var(--border2);
+  border-right-color: var(--border2);
+  border-bottom-color: var(--border2);
+}
+
+.pcard:active {
+  transform: scale(0.98);
+}
+
+.pcard--em-curso {
+  --edge: var(--warn);
+}
+
+.pcard--pronto {
+  --edge: var(--ok);
+  --bar: var(--ok);
+}
+
+.pcard--falta {
+  --bar: var(--err-text);
+}
+
+@keyframes pcard-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pcard__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pcard__txt {
+  min-width: 0;
+}
+
+.pcard__name,
+.pcard__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pcard__name {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.15;
+}
+
+.pcard__meta {
+  margin-top: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.pcard .chip {
+  flex-shrink: 0;
+  border: 0;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chip--todo {
+  background: var(--panel2);
+  color: var(--text2);
+}
+
+.chip--wip {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.chip--ok {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+.chip--err {
+  background: var(--err-bg);
+  color: var(--err-text);
+}
+
+.pcard--invalid {
+  --edge: var(--err);
+}
+
+.pcard__track {
+  height: 6px;
+  margin-top: 10px;
+  border-radius: 3px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.pcard__bar {
+  height: 100%;
+  background: var(--bar);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left center;
+}
+
+.pcard__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.pcard__note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.pcard__note--err {
+  color: var(--err-text);
+  font-weight: 700;
+}
+
+/* ---- Vazio / sem resultados */
+.setup-empty,
+.setup-none {
+  padding: 18px 14px;
+  border: 1px dashed var(--border2);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--text2);
+}
+
+.setup-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 16px;
+}
+
+.setup-empty__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--text);
+}
+
+.setup-empty__acts {
+  margin-top: 8px;
+}
+
+/* ---- Folha Importar */
+.imp-panel[hidden] {
+  display: none;
+}
+
+.imp-link {
+  height: auto;
+  min-height: 96px;
+  padding: 10px 12px;
+  resize: vertical;
+  font-size: 13px;
+  word-break: break-all;
+}
+
+.imp-file {
+  min-height: 44px;
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.imp-file::file-selector-button {
+  height: 44px;
+  margin-right: 10px;
+  padding: 0 14px;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.imp-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+@media (min-width: 900px) {
+  .setup {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+
+  .setup-tools {
+    flex-direction: row;
+  }
+
+  .setup-search {
+    flex: 1;
+  }
+
+  .setup-filters {
+    flex: 0 0 340px;
+  }
+
+  .setup-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+
+  .setup-none,
+  .setup-empty {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ============================================================
+   Setup — projeto (artboard "Setup — picking list")
+   ============================================================ */
+
+.pl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* ---- Cabeçalho: voltar · nome e meta · editar */
+.pl-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.pl-back,
+.pl-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+.pl-back:active,
+.pl-edit:active {
+  transform: scale(0.95);
+}
+
+.pl-head__spacer {
+  width: 1px;
+}
+
+.pl-head__txt {
+  min-width: 0;
+  text-align: center;
+}
+
+.pl-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pl-title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 19px;
+  line-height: 1.1;
+}
+
+/* A meta quebra em duas linhas em vez de cortar a montagem (Chão/Suspenso) a 390 px. */
+.pl-meta {
+  margin-top: 2px;
+  line-height: 1.35;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+/* ---- Separadores */
+.pl-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.pl-tab {
+  height: 44px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text2);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    background-color var(--m150) var(--ease),
+    color var(--m150) var(--ease),
+    transform var(--m150) var(--ease);
+}
+
+.pl-tab:active {
+  transform: scale(0.95);
+}
+
+.pl-tab--on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pl-panel[hidden] {
+  display: none;
+}
+
+.pl-panel:focus-visible {
+  outline-offset: 4px;
+}
+
+.pl-panel--lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pl-empty {
+  padding: 48px 14px;
+  border: 1px dashed var(--border2);
+  border-radius: 10px;
+  background: var(--panel);
+  text-align: center;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--text2);
+}
+
+/* ---- Progresso */
+.pl-prog {
+  --bar: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pl-prog--falta {
+  --bar: var(--err-text);
+}
+
+.pl-prog--ok {
+  --bar: var(--ok);
+}
+
+.pl-prog__track {
+  flex: 1;
+  height: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.pl-prog__bar {
+  height: 100%;
+  background: var(--bar);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left center;
+  transition: transform var(--m300) var(--ease);
+}
+
+.pl-prog__txt {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.pl-prog__falta {
+  color: var(--err-text);
+}
+
+/* ---- Grupos e itens */
+.pl-groups,
+.pl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pl-group__label {
+  padding: 8px 2px 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text2);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  transition:
+    opacity var(--m150) var(--ease),
+    background-color var(--m150) var(--ease),
+    border-color var(--m150) var(--ease);
+}
+
+.item--done {
+  opacity: 0.6;
+}
+
+.item--falta {
+  border-color: var(--err-border);
+  background: var(--err-bg);
+}
+
+.item__main {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+}
+
+.item__check,
+.item__warn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+.item__check:active,
+.item__warn:active,
+.item__step:active {
+  transform: scale(0.95);
+}
+
+.item__box,
+.item__wbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  transition:
+    background-color var(--m150) var(--ease),
+    border-color var(--m150) var(--ease);
+}
+
+.item__box {
+  border: 2px solid var(--muted);
+  color: var(--on-accent);
+}
+
+.item__box .icon {
+  visibility: hidden;
+}
+
+.item--done .item__box {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+
+.item--done .item__box .icon {
+  visibility: visible;
+}
+
+.item--falta .item__box {
+  border-color: var(--err-border);
+}
+
+.item__wbox {
+  border: 1px solid var(--border);
+  color: var(--text3);
+}
+
+.item--falta .item__wbox {
+  border-color: var(--err-text);
+  background: var(--err-text);
+  color: var(--err-bg);
+}
+
+.item__warn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.item__txt {
+  flex: 1;
+  min-width: 0;
+  padding-left: 2px;
+}
+
+.item__name,
+.item__rule {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item__name {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.item--done .item__name {
+  text-decoration: line-through;
+}
+
+.item__rule {
+  margin-top: 1px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.item__changed {
+  color: var(--warn-text);
+  font-weight: 700;
+}
+
+.item__qty {
+  flex-shrink: 0;
+  min-width: 34px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.item--falta .item__name,
+.item--falta .item__qty {
+  color: var(--err-strong);
+}
+
+.item--falta .item__rule {
+  color: var(--err-text);
+}
+
+/* Linha "Em falta − N +" */
+.item__falta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 5px 5px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.18);
+}
+
+.item__flabel,
+.item__fsep {
+  font-size: 12px;
+  color: var(--err-text);
+}
+
+.item__flabel {
+  font-weight: 700;
+}
+
+.item__fsep {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.item__stepper {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.item__step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--err-strong);
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+/* Quadrado visível de 32 px (artboard) dentro do alvo de 44 px. */
+.item__step {
+  position: relative;
+}
+
+.item__step::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1px solid var(--err-border);
+  border-radius: 6px;
+}
+
+.item__step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.item__miss {
+  min-width: 28px;
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  text-align: center;
+  color: var(--err-strong);
+}
+
+/* Aviso (capacidade, PowerCon > 16 A): sem botões. */
+.item--warn {
+  padding: 8px 12px;
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+
+.item--warn .item__name,
+.item--warn .item__qty {
+  color: var(--warn-text);
+}
+
+.item--warn .item__qty {
+  font-size: 15px;
+}
+
+/* ---- Rodapé: fica por cima da navegação no telemóvel */
+.pl-foot {
+  position: sticky;
+  z-index: 5;
+  bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 4px -18px -14px;
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.pl-foot__btn {
+  width: 100%;
+  height: 48px;
+  padding: 0 6px;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--panel2);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+  transition:
+    transform var(--m150) var(--ease),
+    background-color var(--m150) var(--ease),
+    color var(--m150) var(--ease);
+}
+
+.pl-foot__btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.pl-foot__btn:disabled {
+  cursor: not-allowed;
+}
+
+#pl-faltas {
+  background: transparent;
+  color: var(--text3);
+}
+
+#pl-faltas.pl-foot__btn--falta {
+  border-color: var(--err-text);
+  color: var(--err-text);
+}
+
+.pl-foot__btn--pdf:disabled {
+  background: transparent;
+  color: var(--text3);
+}
+
+.pl-foot__btn--confer {
+  border: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pl-foot__btn--confer:disabled {
+  background: var(--panel2);
+  color: var(--text2);
+}
+
+.pl-confirmed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--ok);
+  color: var(--on-accent);
+  line-height: 1.1;
+  text-align: center;
+}
+
+.pl-confirmed__main {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.pl-confirmed__by {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ---- Projeto inválido / não encontrado */
+.pl-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border: 1px solid var(--err-border);
+  border-radius: 10px;
+  background: var(--err-bg);
+  text-align: center;
+}
+
+.pl-notice__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--err-strong);
+}
+
+.pl-notice__text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--err-text);
+}
+
+@media (min-width: 900px) {
+  .pl {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+
+  .pl-foot {
+    bottom: 0;
+    margin: 4px 0 -28px;
+    padding: 12px 0 18px;
+  }
+}
+
+/* ============================================================
+   Partilhar (cabeçalho do projeto e folha) · abrir link · ler QR
+   ============================================================ */
+.pl-head__acts {
+  display: flex;
+  gap: 8px;
+}
+
+.pl-share {
+  gap: 6px;
+}
+
+/* Apagar projeto: ação secundária destrutiva (confirmação numa folha). */
+.pl-del {
+  color: var(--err-text);
+}
+
+.pl-del-foot {
+  display: none;
+}
+
+/* Telemóvel: o cabeçalho fica com Partilhar e Editar; "Apagar projeto" passa para o fim da lista. */
+@media (max-width: 519px) {
+  .pl-del--head {
+    display: none;
+  }
+
+  .pl-del-foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 44px;
+    margin-top: 16px;
+    border: 1px solid var(--err-border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--err-text);
+    font-family: var(--font-display), sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .pl-del-foot:active {
+    transform: scale(0.98);
+  }
+}
+
+/* Telemóvel: só o ícone (44 × 44) ao lado de Editar; o nome acessível vem do aria-label. */
+@media (max-width: 519px) {
+  .pl-share {
+    width: 44px;
+    padding: 0;
+  }
+
+  .pl-share__lbl {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.sh {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sh-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel2);
+  color: var(--text);
+  text-align: left;
+  font-family: var(--font-body), sans-serif;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+.sh-opt:active {
+  transform: scale(0.98);
+}
+
+.sh-opt__icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.sh-opt__txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sh-opt__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.sh-opt__hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.sh-warn {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sh-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.sh-qr[hidden] {
+  display: none;
+}
+
+.sh-qr__img {
+  width: min(256px, 70vw);
+  height: auto;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.sh-qr__hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  text-align: center;
+}
+
+.ol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ol-intro {
+  font-size: 14px;
+  color: var(--text2);
+}
+
+.ol-intro--upd {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+.ol-sum {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel2);
+  font-size: 14px;
+}
+
+.ol-sum__k {
+  color: var(--text3);
+  font-weight: 600;
+}
+
+.ol-sum__v {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.imp-qr {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.imp-video {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  background: var(--stage);
+  object-fit: cover;
+}
+
+.imp-video[hidden] {
+  display: none;
+}
+
+/* ============================================================
+   Aviso iOS · cartão ativo · painel dividido (≥ 900 px, §4.1)
+   ============================================================ */
+
+/* Safari do iPhone/iPad sem instalar: aviso fixo no topo da lista. */
+.setup-ios {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn);
+  border-radius: 10px;
+  background: var(--warn-bg);
+}
+
+.setup-ios__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--warn-text);
+}
+
+.setup-ios__ok {
+  flex-shrink: 0;
+}
+
+/* Cartão do projeto aberto no painel direito: mesmas larguras de borda (sem saltos). */
+.pcard[aria-current='page'] {
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  border-bottom-color: var(--accent);
+  background: var(--panel2);
+}
+
+/* Cartões redesenhados depois de uma alteração: sem a entrada em cascata outra vez. */
+.pcard--still {
+  animation: none;
+}
+
+/* Painel direito sem projeto (painel L1). */
+.setup-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+  text-align: center;
+}
+
+.setup-pick__title {
+  font-family: var(--font-display), sans-serif;
+  font-weight: 700;
+  font-size: 20px;
+}
+
+.setup-pick__text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+@media (min-width: 900px) {
+  /* A página não desloca: cada painel tem o seu scroll, abaixo do cabeçalho. */
+  #view[data-route='setup'] {
+    height: calc(100vh - var(--hdr-h));
+    height: calc(100dvh - var(--hdr-h));
+    /* Altura fixa: sem isto o item flex cresce até ao conteúdo e os painéis deixam de deslocar. */
+    flex: none;
+    min-height: 0;
+    padding: 0 28px;
+    overflow: hidden;
+  }
+
+  .setup-split {
+    display: grid;
+    grid-template-columns: var(--split-list) minmax(0, 1fr);
+    /* Linha com a altura do painel (não do conteúdo): é o que dá a cada painel o seu scroll. */
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+  }
+
+  .setup-split__list,
+  .setup-split__main {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .setup-split__list {
+    padding: 18px 20px 28px 0;
+    border-right: 1px solid var(--border);
+  }
+
+  .setup-split__main {
+    padding: 18px 0 0 28px;
+  }
+
+  /* Uma coluna de cartões na lista de 360 px. */
+  .setup-split .setup {
+    max-width: none;
+  }
+
+  .setup-split .setup-tools {
+    flex-direction: column;
+  }
+
+  /* Em coluna, `flex: 1` encolhia a pesquisa abaixo dos 44 px. */
+  .setup-split .setup-search,
+  .setup-split .setup-filters {
+    flex: none;
+  }
+
+  .setup-split .setup-list {
+    display: flex;
+  }
+
+  .setup-split .setup-empty {
+    padding: 24px 0;
+  }
+
+  .setup-split .setup-empty__acts {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Rodapé colado ao fundo do painel direito. */
+  .setup-split .pl-foot {
+    margin: 4px 0 0;
+    padding: 12px 0 18px;
+  }
+
+  /* No painel dividido a lista está ao lado: sem "‹ Setup". */
+  .setup-split .pl-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .setup-split .pl-back,
+  .setup-split .pl-head__spacer {
+    display: none;
+  }
+
+  /* Título à esquerda, como o "Setup" da lista ao lado. */
+  .setup-split .pl-head__txt {
+    text-align: left;
+  }
+
+  .setup-split .pl-title {
+    font-size: 24px;
+  }
+
+  .setup-split .setup-pick {
+    margin-top: 0;
+  }
+}

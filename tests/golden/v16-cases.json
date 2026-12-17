@@ -1,0 +1,2198 @@
+[
+  {
+    "name": "calc-5x3",
+    "input": {
+      "name": "calc-5x3",
+      "brandD": "reto",
+      "ctrlD": "mctrl4k",
+      "redunD": "none",
+      "mountD": "chao",
+      "gapD": 0.5,
+      "sections": [
+        {
+          "w": 5,
+          "h": 3
+        }
+      ]
+    },
+    "output": {
+      "secs": [
+        {
+          "w": 5,
+          "h": 3,
+          "tw": 10,
+          "th": 6,
+          "tt": 60,
+          "perSig": 12,
+          "horizontal": false,
+          "watts": 12600,
+          "stacks": 12,
+          "pesosCount": 24,
+          "frames": 10,
+          "garras": 24,
+          "caixas": 8,
+          "chainSizes": [
+            12,
+            12,
+            12,
+            12,
+            12
+          ],
+          "chains": 5,
+          "cum": [
+            0,
+            12,
+            24,
+            36,
+            48,
+            60
+          ]
+        }
+      ],
+      "tt": 60,
+      "chainsMain": 5,
+      "chainTiles": [
+        12,
+        12,
+        12,
+        12,
+        12
+      ],
+      "chainSec": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "portsMain": 5,
+      "portsBackup": 0,
+      "portsTotal": 5,
+      "unitsMain": 1,
+      "unitsBackup": 0,
+      "units": 1,
+      "chainsPerUnit": [
+        5
+      ],
+      "tilesPerUnit": [
+        60
+      ],
+      "ctrl": {
+        "name": "MCTRL 4K",
+        "ports": 16,
+        "maxTiles": 128
+      },
+      "capacityWarn": false,
+      "chainsPwr": 5,
+      "socapex": 1,
+      "polvos": 1,
+      "watts": 12600,
+      "ampsTotal": 54.78260869565217,
+      "phaseLoads": [
+        21.91304347826087,
+        21.91304347826087,
+        10.956521739130435
+      ],
+      "maxPhaseAmps": 21.91304347826087,
+      "assign": [
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 1
+        },
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 2
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 3
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 4
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 5
+        }
+      ],
+      "quadro": 32,
+      "totals": {
+        "frames": 10,
+        "stacks": 12,
+        "pesosCount": 24,
+        "garras": 24,
+        "caixas": 8,
+        "spens": 0,
+        "manilhas": 0
+      },
+      "redunPorts": false,
+      "redunUnit": false,
+      "brand": {
+        "name": "Traulux T-Rent Reto",
+        "power": 210,
+        "perBox": 8
+      },
+      "maxTh": 6,
+      "totalTw": 10,
+      "gapTiles": 1,
+      "gapM": 0.5,
+      "maxCircuitAmps": 10.956521739130435,
+      "warnOver16": false,
+      "suspended": false
+    }
+  },
+  {
+    "name": "calc-7x1",
+    "input": {
+      "name": "calc-7x1",
+      "brandD": "reto",
+      "ctrlD": "mctrl4k",
+      "redunD": "none",
+      "mountD": "chao",
+      "gapD": 0.5,
+      "sections": [
+        {
+          "w": 7,
+          "h": 1
+        }
+      ]
+    },
+    "output": {
+      "secs": [
+        {
+          "w": 7,
+          "h": 1,
+          "tw": 14,
+          "th": 2,
+          "tt": 28,
+          "perSig": 16,
+          "horizontal": false,
+          "watts": 5880,
+          "stacks": 5,
+          "pesosCount": 10,
+          "frames": 14,
+          "garras": 10,
+          "caixas": 4,
+          "chainSizes": [
+            16,
+            12
+          ],
+          "chains": 2,
+          "cum": [
+            0,
+            16,
+            28
+          ]
+        }
+      ],
+      "tt": 28,
+      "chainsMain": 2,
+      "chainTiles": [
+        16,
+        12
+      ],
+      "chainSec": [
+        0,
+        0
+      ],
+      "portsMain": 2,
+      "portsBackup": 0,
+      "portsTotal": 2,
+      "unitsMain": 1,
+      "unitsBackup": 0,
+      "units": 1,
+      "chainsPerUnit": [
+        2
+      ],
+      "tilesPerUnit": [
+        28
+      ],
+      "ctrl": {
+        "name": "MCTRL 4K",
+        "ports": 16,
+        "maxTiles": 128
+      },
+      "capacityWarn": false,
+      "chainsPwr": 2,
+      "socapex": 1,
+      "polvos": 1,
+      "watts": 5880,
+      "ampsTotal": 25.565217391304348,
+      "phaseLoads": [
+        25.565217391304348,
+        0,
+        0
+      ],
+      "maxPhaseAmps": 25.565217391304348,
+      "assign": [
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 1
+        },
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 2
+        }
+      ],
+      "quadro": 32,
+      "totals": {
+        "frames": 14,
+        "stacks": 5,
+        "pesosCount": 10,
+        "garras": 10,
+        "caixas": 4,
+        "spens": 0,
+        "manilhas": 0
+      },
+      "redunPorts": false,
+      "redunUnit": false,
+      "brand": {
+        "name": "Traulux T-Rent Reto",
+        "power": 210,
+        "perBox": 8
+      },
+      "maxTh": 2,
+      "totalTw": 14,
+      "gapTiles": 1,
+      "gapM": 0.5,
+      "maxCircuitAmps": 14.608695652173912,
+      "warnOver16": false,
+      "suspended": false
+    }
+  },
+  {
+    "name": "tall-8x4.5",
+    "input": {
+      "name": "tall-8x4.5",
+      "brandD": "reto",
+      "ctrlD": "mctrl4k",
+      "redunD": "none",
+      "mountD": "chao",
+      "gapD": 0.5,
+      "sections": [
+        {
+          "w": 8,
+          "h": 4.5
+        }
+      ]
+    },
+    "output": {
+      "secs": [
+        {
+          "w": 8,
+          "h": 4.5,
+          "tw": 16,
+          "th": 9,
+          "tt": 144,
+          "perSig": 18,
+          "horizontal": false,
+          "watts": 30240,
+          "stacks": 30,
+          "pesosCount": 60,
+          "frames": 16,
+          "garras": 60,
+          "caixas": 18,
+          "chainSizes": [
+            18,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18
+          ],
+          "chains": 8,
+          "cum": [
+            0,
+            18,
+            36,
+            54,
+            72,
+            90,
+            108,
+            126,
+            144
+          ]
+        }
+      ],
+      "tt": 144,
+      "chainsMain": 8,
+      "chainTiles": [
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18
+      ],
+      "chainSec": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "portsMain": 8,
+      "portsBackup": 0,
+      "portsTotal": 8,
+      "unitsMain": 1,
+      "unitsBackup": 0,
+      "units": 1,
+      "chainsPerUnit": [
+        8
+      ],
+      "tilesPerUnit": [
+        144
+      ],
+      "ctrl": {
+        "name": "MCTRL 4K",
+        "ports": 16,
+        "maxTiles": 128
+      },
+      "capacityWarn": true,
+      "chainsPwr": 8,
+      "socapex": 2,
+      "polvos": 2,
+      "watts": 30240,
+      "ampsTotal": 131.47826086956522,
+      "phaseLoads": [
+        65.73913043478261,
+        32.869565217391305,
+        32.869565217391305
+      ],
+      "maxPhaseAmps": 65.73913043478261,
+      "assign": [
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 1
+        },
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 2
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 3
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 4
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 5
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 6
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 7
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 8
+        }
+      ],
+      "quadro": 125,
+      "totals": {
+        "frames": 16,
+        "stacks": 30,
+        "pesosCount": 60,
+        "garras": 60,
+        "caixas": 18,
+        "spens": 0,
+        "manilhas": 0
+      },
+      "redunPorts": false,
+      "redunUnit": false,
+      "brand": {
+        "name": "Traulux T-Rent Reto",
+        "power": 210,
+        "perBox": 8
+      },
+      "maxTh": 9,
+      "totalTw": 16,
+      "gapTiles": 1,
+      "gapM": 0.5,
+      "maxCircuitAmps": 16.434782608695652,
+      "warnOver16": true,
+      "suspended": false
+    }
+  },
+  {
+    "name": "composite-ports",
+    "input": {
+      "name": "composite-ports",
+      "brandD": "reto",
+      "ctrlD": "mctrl4k",
+      "redunD": "ports",
+      "mountD": "chao",
+      "gapD": 0.5,
+      "sections": [
+        {
+          "w": 1,
+          "h": 3
+        },
+        {
+          "w": 2,
+          "h": 4
+        },
+        {
+          "w": 8,
+          "h": 4.5
+        },
+        {
+          "w": 2,
+          "h": 4
+        },
+        {
+          "w": 1,
+          "h": 3
+        }
+      ]
+    },
+    "output": {
+      "secs": [
+        {
+          "w": 1,
+          "h": 3,
+          "tw": 2,
+          "th": 6,
+          "tt": 12,
+          "perSig": 12,
+          "horizontal": false,
+          "watts": 2520,
+          "stacks": 3,
+          "pesosCount": 6,
+          "frames": 2,
+          "garras": 6,
+          "caixas": 2,
+          "chainSizes": [
+            12
+          ],
+          "chains": 1,
+          "cum": [
+            0,
+            12
+          ]
+        },
+        {
+          "w": 2,
+          "h": 4,
+          "tw": 4,
+          "th": 8,
+          "tt": 32,
+          "perSig": 16,
+          "horizontal": false,
+          "watts": 6720,
+          "stacks": 8,
+          "pesosCount": 16,
+          "frames": 4,
+          "garras": 16,
+          "caixas": 4,
+          "chainSizes": [
+            16,
+            16
+          ],
+          "chains": 2,
+          "cum": [
+            0,
+            16,
+            32
+          ]
+        },
+        {
+          "w": 8,
+          "h": 4.5,
+          "tw": 16,
+          "th": 9,
+          "tt": 144,
+          "perSig": 18,
+          "horizontal": false,
+          "watts": 30240,
+          "stacks": 30,
+          "pesosCount": 60,
+          "frames": 16,
+          "garras": 60,
+          "caixas": 18,
+          "chainSizes": [
+            18,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18
+          ],
+          "chains": 8,
+          "cum": [
+            0,
+            18,
+            36,
+            54,
+            72,
+            90,
+            108,
+            126,
+            144
+          ]
+        },
+        {
+          "w": 2,
+          "h": 4,
+          "tw": 4,
+          "th": 8,
+          "tt": 32,
+          "perSig": 16,
+          "horizontal": false,
+          "watts": 6720,
+          "stacks": 8,
+          "pesosCount": 16,
+          "frames": 4,
+          "garras": 16,
+          "caixas": 4,
+          "chainSizes": [
+            16,
+            16
+          ],
+          "chains": 2,
+          "cum": [
+            0,
+            16,
+            32
+          ]
+        },
+        {
+          "w": 1,
+          "h": 3,
+          "tw": 2,
+          "th": 6,
+          "tt": 12,
+          "perSig": 12,
+          "horizontal": false,
+          "watts": 2520,
+          "stacks": 3,
+          "pesosCount": 6,
+          "frames": 2,
+          "garras": 6,
+          "caixas": 2,
+          "chainSizes": [
+            12
+          ],
+          "chains": 1,
+          "cum": [
+            0,
+            12
+          ]
+        }
+      ],
+      "tt": 232,
+      "chainsMain": 14,
+      "chainTiles": [
+        12,
+        16,
+        16,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        16,
+        16,
+        12
+      ],
+      "chainSec": [
+        0,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        4
+      ],
+      "portsMain": 14,
+      "portsBackup": 14,
+      "portsTotal": 28,
+      "unitsMain": 1,
+      "unitsBackup": 1,
+      "units": 2,
+      "chainsPerUnit": [
+        14
+      ],
+      "tilesPerUnit": [
+        232
+      ],
+      "ctrl": {
+        "name": "MCTRL 4K",
+        "ports": 16,
+        "maxTiles": 128
+      },
+      "capacityWarn": true,
+      "chainsPwr": 14,
+      "socapex": 3,
+      "polvos": 3,
+      "watts": 48720,
+      "ampsTotal": 211.82608695652175,
+      "phaseLoads": [
+        84,
+        63.913043478260875,
+        63.91304347826087
+      ],
+      "maxPhaseAmps": 84,
+      "assign": [
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 1
+        },
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 2
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 3
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 4
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 5
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 6
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 7
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 8
+        },
+        {
+          "polvo": 1,
+          "phase": 1,
+          "slot": 9
+        },
+        {
+          "polvo": 1,
+          "phase": 1,
+          "slot": 10
+        },
+        {
+          "polvo": 1,
+          "phase": 2,
+          "slot": 11
+        },
+        {
+          "polvo": 1,
+          "phase": 2,
+          "slot": 12
+        },
+        {
+          "polvo": 2,
+          "phase": 0,
+          "slot": 13
+        },
+        {
+          "polvo": 2,
+          "phase": 0,
+          "slot": 14
+        }
+      ],
+      "quadro": 125,
+      "totals": {
+        "frames": 28,
+        "stacks": 52,
+        "pesosCount": 104,
+        "garras": 104,
+        "caixas": 30,
+        "spens": 0,
+        "manilhas": 0
+      },
+      "redunPorts": true,
+      "redunUnit": false,
+      "brand": {
+        "name": "Traulux T-Rent Reto",
+        "power": 210,
+        "perBox": 8
+      },
+      "maxTh": 9,
+      "totalTw": 32,
+      "gapTiles": 1,
+      "gapM": 0.5,
+      "maxCircuitAmps": 16.434782608695652,
+      "warnOver16": true,
+      "suspended": false
+    }
+  },
+  {
+    "name": "composite-unit",
+    "input": {
+      "name": "composite-unit",
+      "brandD": "reto",
+      "ctrlD": "mctrl4k",
+      "redunD": "unit",
+      "mountD": "chao",
+      "gapD": 0.5,
+      "sections": [
+        {
+          "w": 1,
+          "h": 3
+        },
+        {
+          "w": 2,
+          "h": 4
+        },
+        {
+          "w": 8,
+          "h": 4.5
+        },
+        {
+          "w": 2,
+          "h": 4
+        },
+        {
+          "w": 1,
+          "h": 3
+        }
+      ]
+    },
+    "output": {
+      "secs": [
+        {
+          "w": 1,
+          "h": 3,
+          "tw": 2,
+          "th": 6,
+          "tt": 12,
+          "perSig": 12,
+          "horizontal": false,
+          "watts": 2520,
+          "stacks": 3,
+          "pesosCount": 6,
+          "frames": 2,
+          "garras": 6,
+          "caixas": 2,
+          "chainSizes": [
+            12
+          ],
+          "chains": 1,
+          "cum": [
+            0,
+            12
+          ]
+        },
+        {
+          "w": 2,
+          "h": 4,
+          "tw": 4,
+          "th": 8,
+          "tt": 32,
+          "perSig": 16,
+          "horizontal": false,
+          "watts": 6720,
+          "stacks": 8,
+          "pesosCount": 16,
+          "frames": 4,
+          "garras": 16,
+          "caixas": 4,
+          "chainSizes": [
+            16,
+            16
+          ],
+          "chains": 2,
+          "cum": [
+            0,
+            16,
+            32
+          ]
+        },
+        {
+          "w": 8,
+          "h": 4.5,
+          "tw": 16,
+          "th": 9,
+          "tt": 144,
+          "perSig": 18,
+          "horizontal": false,
+          "watts": 30240,
+          "stacks": 30,
+          "pesosCount": 60,
+          "frames": 16,
+          "garras": 60,
+          "caixas": 18,
+          "chainSizes": [
+            18,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18
+          ],
+          "chains": 8,
+          "cum": [
+            0,
+            18,
+            36,
+            54,
+            72,
+            90,
+            108,
+            126,
+            144
+          ]
+        },
+        {
+          "w": 2,
+          "h": 4,
+          "tw": 4,
+          "th": 8,
+          "tt": 32,
+          "perSig": 16,
+          "horizontal": false,
+          "watts": 6720,
+          "stacks": 8,
+          "pesosCount": 16,
+          "frames": 4,
+          "garras": 16,
+          "caixas": 4,
+          "chainSizes": [
+            16,
+            16
+          ],
+          "chains": 2,
+          "cum": [
+            0,
+            16,
+            32
+          ]
+        },
+        {
+          "w": 1,
+          "h": 3,
+          "tw": 2,
+          "th": 6,
+          "tt": 12,
+          "perSig": 12,
+          "horizontal": false,
+          "watts": 2520,
+          "stacks": 3,
+          "pesosCount": 6,
+          "frames": 2,
+          "garras": 6,
+          "caixas": 2,
+          "chainSizes": [
+            12
+          ],
+          "chains": 1,
+          "cum": [
+            0,
+            12
+          ]
+        }
+      ],
+      "tt": 232,
+      "chainsMain": 14,
+      "chainTiles": [
+        12,
+        16,
+        16,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        16,
+        16,
+        12
+      ],
+      "chainSec": [
+        0,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        4
+      ],
+      "portsMain": 14,
+      "portsBackup": 0,
+      "portsTotal": 14,
+      "unitsMain": 1,
+      "unitsBackup": 0,
+      "units": 2,
+      "chainsPerUnit": [
+        14
+      ],
+      "tilesPerUnit": [
+        232
+      ],
+      "ctrl": {
+        "name": "MCTRL 4K",
+        "ports": 16,
+        "maxTiles": 128
+      },
+      "capacityWarn": true,
+      "chainsPwr": 14,
+      "socapex": 3,
+      "polvos": 3,
+      "watts": 48720,
+      "ampsTotal": 211.82608695652175,
+      "phaseLoads": [
+        84,
+        63.913043478260875,
+        63.91304347826087
+      ],
+      "maxPhaseAmps": 84,
+      "assign": [
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 1
+        },
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 2
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 3
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 4
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 5
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 6
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 7
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 8
+        },
+        {
+          "polvo": 1,
+          "phase": 1,
+          "slot": 9
+        },
+        {
+          "polvo": 1,
+          "phase": 1,
+          "slot": 10
+        },
+        {
+          "polvo": 1,
+          "phase": 2,
+          "slot": 11
+        },
+        {
+          "polvo": 1,
+          "phase": 2,
+          "slot": 12
+        },
+        {
+          "polvo": 2,
+          "phase": 0,
+          "slot": 13
+        },
+        {
+          "polvo": 2,
+          "phase": 0,
+          "slot": 14
+        }
+      ],
+      "quadro": 125,
+      "totals": {
+        "frames": 28,
+        "stacks": 52,
+        "pesosCount": 104,
+        "garras": 104,
+        "caixas": 30,
+        "spens": 0,
+        "manilhas": 0
+      },
+      "redunPorts": false,
+      "redunUnit": true,
+      "brand": {
+        "name": "Traulux T-Rent Reto",
+        "power": 210,
+        "perBox": 8
+      },
+      "maxTh": 9,
+      "totalTw": 32,
+      "gapTiles": 1,
+      "gapM": 0.5,
+      "maxCircuitAmps": 16.434782608695652,
+      "warnOver16": true,
+      "suspended": false
+    }
+  },
+  {
+    "name": "composite-suspenso",
+    "input": {
+      "name": "composite-suspenso",
+      "brandD": "reto",
+      "ctrlD": "mctrl4k",
+      "redunD": "ports",
+      "mountD": "suspenso",
+      "gapD": 0.5,
+      "sections": [
+        {
+          "w": 1,
+          "h": 3
+        },
+        {
+          "w": 2,
+          "h": 4
+        },
+        {
+          "w": 8,
+          "h": 4.5
+        },
+        {
+          "w": 2,
+          "h": 4
+        },
+        {
+          "w": 1,
+          "h": 3
+        }
+      ]
+    },
+    "output": {
+      "secs": [
+        {
+          "w": 1,
+          "h": 3,
+          "tw": 2,
+          "th": 6,
+          "tt": 12,
+          "perSig": 12,
+          "horizontal": false,
+          "watts": 2520,
+          "stacks": 3,
+          "pesosCount": 6,
+          "frames": 2,
+          "garras": 6,
+          "caixas": 2,
+          "chainSizes": [
+            12
+          ],
+          "chains": 1,
+          "cum": [
+            0,
+            12
+          ]
+        },
+        {
+          "w": 2,
+          "h": 4,
+          "tw": 4,
+          "th": 8,
+          "tt": 32,
+          "perSig": 16,
+          "horizontal": false,
+          "watts": 6720,
+          "stacks": 8,
+          "pesosCount": 16,
+          "frames": 4,
+          "garras": 16,
+          "caixas": 4,
+          "chainSizes": [
+            16,
+            16
+          ],
+          "chains": 2,
+          "cum": [
+            0,
+            16,
+            32
+          ]
+        },
+        {
+          "w": 8,
+          "h": 4.5,
+          "tw": 16,
+          "th": 9,
+          "tt": 144,
+          "perSig": 18,
+          "horizontal": false,
+          "watts": 30240,
+          "stacks": 30,
+          "pesosCount": 60,
+          "frames": 16,
+          "garras": 60,
+          "caixas": 18,
+          "chainSizes": [
+            18,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18,
+            18
+          ],
+          "chains": 8,
+          "cum": [
+            0,
+            18,
+            36,
+            54,
+            72,
+            90,
+            108,
+            126,
+            144
+          ]
+        },
+        {
+          "w": 2,
+          "h": 4,
+          "tw": 4,
+          "th": 8,
+          "tt": 32,
+          "perSig": 16,
+          "horizontal": false,
+          "watts": 6720,
+          "stacks": 8,
+          "pesosCount": 16,
+          "frames": 4,
+          "garras": 16,
+          "caixas": 4,
+          "chainSizes": [
+            16,
+            16
+          ],
+          "chains": 2,
+          "cum": [
+            0,
+            16,
+            32
+          ]
+        },
+        {
+          "w": 1,
+          "h": 3,
+          "tw": 2,
+          "th": 6,
+          "tt": 12,
+          "perSig": 12,
+          "horizontal": false,
+          "watts": 2520,
+          "stacks": 3,
+          "pesosCount": 6,
+          "frames": 2,
+          "garras": 6,
+          "caixas": 2,
+          "chainSizes": [
+            12
+          ],
+          "chains": 1,
+          "cum": [
+            0,
+            12
+          ]
+        }
+      ],
+      "tt": 232,
+      "chainsMain": 14,
+      "chainTiles": [
+        12,
+        16,
+        16,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        18,
+        16,
+        16,
+        12
+      ],
+      "chainSec": [
+        0,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        4
+      ],
+      "portsMain": 14,
+      "portsBackup": 14,
+      "portsTotal": 28,
+      "unitsMain": 1,
+      "unitsBackup": 1,
+      "units": 2,
+      "chainsPerUnit": [
+        14
+      ],
+      "tilesPerUnit": [
+        232
+      ],
+      "ctrl": {
+        "name": "MCTRL 4K",
+        "ports": 16,
+        "maxTiles": 128
+      },
+      "capacityWarn": true,
+      "chainsPwr": 14,
+      "socapex": 3,
+      "polvos": 3,
+      "watts": 48720,
+      "ampsTotal": 211.82608695652175,
+      "phaseLoads": [
+        84,
+        63.913043478260875,
+        63.91304347826087
+      ],
+      "maxPhaseAmps": 84,
+      "assign": [
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 1
+        },
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 2
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 3
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 4
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 5
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 6
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 7
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 8
+        },
+        {
+          "polvo": 1,
+          "phase": 1,
+          "slot": 9
+        },
+        {
+          "polvo": 1,
+          "phase": 1,
+          "slot": 10
+        },
+        {
+          "polvo": 1,
+          "phase": 2,
+          "slot": 11
+        },
+        {
+          "polvo": 1,
+          "phase": 2,
+          "slot": 12
+        },
+        {
+          "polvo": 2,
+          "phase": 0,
+          "slot": 13
+        },
+        {
+          "polvo": 2,
+          "phase": 0,
+          "slot": 14
+        }
+      ],
+      "quadro": 125,
+      "totals": {
+        "frames": 28,
+        "stacks": 0,
+        "pesosCount": 0,
+        "garras": 0,
+        "caixas": 30,
+        "spens": 14,
+        "manilhas": 14
+      },
+      "redunPorts": true,
+      "redunUnit": false,
+      "brand": {
+        "name": "Traulux T-Rent Reto",
+        "power": 210,
+        "perBox": 8
+      },
+      "maxTh": 9,
+      "totalTw": 32,
+      "gapTiles": 1,
+      "gapM": 0.5,
+      "maxCircuitAmps": 16.434782608695652,
+      "warnOver16": true,
+      "suspended": true
+    }
+  },
+  {
+    "name": "uni-6x3-r5",
+    "input": {
+      "name": "uni-6x3-r5",
+      "brandD": "unillumin",
+      "ctrlD": "r5",
+      "redunD": "none",
+      "mountD": "chao",
+      "gapD": 0.5,
+      "sections": [
+        {
+          "w": 6,
+          "h": 3
+        }
+      ]
+    },
+    "output": {
+      "secs": [
+        {
+          "w": 6,
+          "h": 3,
+          "tw": 12,
+          "th": 6,
+          "tt": 72,
+          "perSig": 12,
+          "horizontal": false,
+          "watts": 11520,
+          "stacks": 12,
+          "pesosCount": 24,
+          "frames": 12,
+          "garras": 24,
+          "caixas": 12,
+          "chainSizes": [
+            12,
+            12,
+            12,
+            12,
+            12,
+            12
+          ],
+          "chains": 6,
+          "cum": [
+            0,
+            12,
+            24,
+            36,
+            48,
+            60,
+            72
+          ]
+        }
+      ],
+      "tt": 72,
+      "chainsMain": 6,
+      "chainTiles": [
+        12,
+        12,
+        12,
+        12,
+        12,
+        12
+      ],
+      "chainSec": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "portsMain": 6,
+      "portsBackup": 0,
+      "portsTotal": 6,
+      "unitsMain": 1,
+      "unitsBackup": 0,
+      "units": 1,
+      "chainsPerUnit": [
+        6
+      ],
+      "tilesPerUnit": [
+        72
+      ],
+      "ctrl": {
+        "name": "MCTRL R5",
+        "ports": 8,
+        "maxTiles": 64
+      },
+      "capacityWarn": true,
+      "chainsPwr": 6,
+      "socapex": 1,
+      "polvos": 1,
+      "watts": 11520,
+      "ampsTotal": 50.08695652173913,
+      "phaseLoads": [
+        16.695652173913043,
+        16.695652173913043,
+        16.695652173913043
+      ],
+      "maxPhaseAmps": 16.695652173913043,
+      "assign": [
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 1
+        },
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 2
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 3
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 4
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 5
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 6
+        }
+      ],
+      "quadro": 32,
+      "totals": {
+        "frames": 12,
+        "stacks": 12,
+        "pesosCount": 24,
+        "garras": 24,
+        "caixas": 12,
+        "spens": 0,
+        "manilhas": 0
+      },
+      "redunPorts": false,
+      "redunUnit": false,
+      "brand": {
+        "name": "Unillumin UPADIII",
+        "power": 160,
+        "perBox": 6
+      },
+      "maxTh": 6,
+      "totalTw": 12,
+      "gapTiles": 1,
+      "gapM": 0.5,
+      "maxCircuitAmps": 8.347826086956522,
+      "warnOver16": false,
+      "suspended": false
+    }
+  },
+  {
+    "name": "omega-10x5-mx40",
+    "input": {
+      "name": "omega-10x5-mx40",
+      "brandD": "omegapix",
+      "ctrlD": "mx40pro",
+      "redunD": "ports",
+      "mountD": "chao",
+      "gapD": 1,
+      "sections": [
+        {
+          "w": 10,
+          "h": 5
+        }
+      ]
+    },
+    "output": {
+      "secs": [
+        {
+          "w": 10,
+          "h": 5,
+          "tw": 20,
+          "th": 10,
+          "tt": 200,
+          "perSig": 20,
+          "horizontal": false,
+          "watts": 32000,
+          "stacks": 35,
+          "pesosCount": 70,
+          "frames": 20,
+          "garras": 70,
+          "caixas": 25,
+          "chainSizes": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "chains": 10,
+          "cum": [
+            0,
+            20,
+            40,
+            60,
+            80,
+            100,
+            120,
+            140,
+            160,
+            180,
+            200
+          ]
+        }
+      ],
+      "tt": 200,
+      "chainsMain": 10,
+      "chainTiles": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "chainSec": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "portsMain": 10,
+      "portsBackup": 10,
+      "portsTotal": 20,
+      "unitsMain": 1,
+      "unitsBackup": 1,
+      "units": 2,
+      "chainsPerUnit": [
+        10
+      ],
+      "tilesPerUnit": [
+        200
+      ],
+      "ctrl": {
+        "name": "MX40 PRO",
+        "ports": 20,
+        "maxTiles": 160
+      },
+      "capacityWarn": true,
+      "chainsPwr": 10,
+      "socapex": 2,
+      "polvos": 2,
+      "watts": 32000,
+      "ampsTotal": 139.1304347826087,
+      "phaseLoads": [
+        55.65217391304348,
+        55.65217391304348,
+        27.82608695652174
+      ],
+      "maxPhaseAmps": 55.65217391304348,
+      "assign": [
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 1
+        },
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 2
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 3
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 4
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 5
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 6
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 7
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 8
+        },
+        {
+          "polvo": 1,
+          "phase": 1,
+          "slot": 9
+        },
+        {
+          "polvo": 1,
+          "phase": 1,
+          "slot": 10
+        }
+      ],
+      "quadro": 63,
+      "totals": {
+        "frames": 20,
+        "stacks": 35,
+        "pesosCount": 70,
+        "garras": 70,
+        "caixas": 25,
+        "spens": 0,
+        "manilhas": 0
+      },
+      "redunPorts": true,
+      "redunUnit": false,
+      "brand": {
+        "name": "Prolight Omegapix 26B",
+        "power": 160,
+        "perBox": 8
+      },
+      "maxTh": 10,
+      "totalTw": 20,
+      "gapTiles": 2,
+      "gapM": 1,
+      "maxCircuitAmps": 13.91304347826087,
+      "warnOver16": false,
+      "suspended": false
+    }
+  },
+  {
+    "name": "flex-440",
+    "input": {
+      "name": "flex-440",
+      "brandD": "flex",
+      "ctrlD": "mctrl4k",
+      "redunD": "none",
+      "mountD": "chao",
+      "gapD": 0.5,
+      "sections": [
+        {
+          "w": 22,
+          "h": 5
+        }
+      ]
+    },
+    "output": {
+      "secs": [
+        {
+          "w": 22,
+          "h": 5,
+          "tw": 44,
+          "th": 10,
+          "tt": 440,
+          "perSig": 20,
+          "horizontal": false,
+          "watts": 92400,
+          "stacks": 75,
+          "pesosCount": 150,
+          "frames": 44,
+          "garras": 150,
+          "caixas": 55,
+          "chainSizes": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20
+          ],
+          "chains": 22,
+          "cum": [
+            0,
+            20,
+            40,
+            60,
+            80,
+            100,
+            120,
+            140,
+            160,
+            180,
+            200,
+            220,
+            240,
+            260,
+            280,
+            300,
+            320,
+            340,
+            360,
+            380,
+            400,
+            420,
+            440
+          ]
+        }
+      ],
+      "tt": 440,
+      "chainsMain": 22,
+      "chainTiles": [
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20,
+        20
+      ],
+      "chainSec": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "portsMain": 22,
+      "portsBackup": 0,
+      "portsTotal": 22,
+      "unitsMain": 2,
+      "unitsBackup": 0,
+      "units": 2,
+      "chainsPerUnit": [
+        11,
+        11
+      ],
+      "tilesPerUnit": [
+        220,
+        220
+      ],
+      "ctrl": {
+        "name": "MCTRL 4K",
+        "ports": 16,
+        "maxTiles": 128
+      },
+      "capacityWarn": true,
+      "chainsPwr": 22,
+      "socapex": 4,
+      "polvos": 4,
+      "watts": 92400,
+      "ampsTotal": 401.7391304347826,
+      "phaseLoads": [
+        146.08695652173913,
+        146.08695652173913,
+        109.56521739130434
+      ],
+      "maxPhaseAmps": 146.08695652173913,
+      "assign": [
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 1
+        },
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 2
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 3
+        },
+        {
+          "polvo": 0,
+          "phase": 1,
+          "slot": 4
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 5
+        },
+        {
+          "polvo": 0,
+          "phase": 2,
+          "slot": 6
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 7
+        },
+        {
+          "polvo": 1,
+          "phase": 0,
+          "slot": 8
+        },
+        {
+          "polvo": 1,
+          "phase": 1,
+          "slot": 9
+        },
+        {
+          "polvo": 1,
+          "phase": 1,
+          "slot": 10
+        },
+        {
+          "polvo": 1,
+          "phase": 2,
+          "slot": 11
+        },
+        {
+          "polvo": 1,
+          "phase": 2,
+          "slot": 12
+        },
+        {
+          "polvo": 2,
+          "phase": 0,
+          "slot": 13
+        },
+        {
+          "polvo": 2,
+          "phase": 0,
+          "slot": 14
+        },
+        {
+          "polvo": 2,
+          "phase": 1,
+          "slot": 15
+        },
+        {
+          "polvo": 2,
+          "phase": 1,
+          "slot": 16
+        },
+        {
+          "polvo": 2,
+          "phase": 2,
+          "slot": 17
+        },
+        {
+          "polvo": 2,
+          "phase": 2,
+          "slot": 18
+        },
+        {
+          "polvo": 3,
+          "phase": 0,
+          "slot": 19
+        },
+        {
+          "polvo": 3,
+          "phase": 0,
+          "slot": 20
+        },
+        {
+          "polvo": 3,
+          "phase": 1,
+          "slot": 21
+        },
+        {
+          "polvo": 3,
+          "phase": 1,
+          "slot": 22
+        }
+      ],
+      "quadro": null,
+      "totals": {
+        "frames": 44,
+        "stacks": 75,
+        "pesosCount": 150,
+        "garras": 150,
+        "caixas": 55,
+        "spens": 0,
+        "manilhas": 0
+      },
+      "redunPorts": false,
+      "redunUnit": false,
+      "brand": {
+        "name": "Traulux T-Rent FLEX",
+        "power": 210,
+        "perBox": 8
+      },
+      "maxTh": 10,
+      "totalTw": 44,
+      "gapTiles": 1,
+      "gapM": 0.5,
+      "maxCircuitAmps": 18.26086956521739,
+      "warnOver16": true,
+      "suspended": false
+    }
+  },
+  {
+    "name": "calc-0.5x0.5",
+    "input": {
+      "name": "calc-0.5x0.5",
+      "brandD": "reto",
+      "ctrlD": "mctrl4k",
+      "redunD": "none",
+      "mountD": "chao",
+      "gapD": 0.5,
+      "sections": [
+        {
+          "w": 0.5,
+          "h": 0.5
+        }
+      ]
+    },
+    "output": {
+      "secs": [
+        {
+          "w": 0.5,
+          "h": 0.5,
+          "tw": 1,
+          "th": 1,
+          "tt": 1,
+          "perSig": 1,
+          "horizontal": false,
+          "watts": 210,
+          "stacks": 1,
+          "pesosCount": 2,
+          "frames": 1,
+          "garras": 2,
+          "caixas": 1,
+          "chainSizes": [
+            1
+          ],
+          "chains": 1,
+          "cum": [
+            0,
+            1
+          ]
+        }
+      ],
+      "tt": 1,
+      "chainsMain": 1,
+      "chainTiles": [
+        1
+      ],
+      "chainSec": [
+        0
+      ],
+      "portsMain": 1,
+      "portsBackup": 0,
+      "portsTotal": 1,
+      "unitsMain": 1,
+      "unitsBackup": 0,
+      "units": 1,
+      "chainsPerUnit": [
+        1
+      ],
+      "tilesPerUnit": [
+        1
+      ],
+      "ctrl": {
+        "name": "MCTRL 4K",
+        "ports": 16,
+        "maxTiles": 128
+      },
+      "capacityWarn": false,
+      "chainsPwr": 1,
+      "socapex": 1,
+      "polvos": 1,
+      "watts": 210,
+      "ampsTotal": 0.9130434782608695,
+      "phaseLoads": [
+        0.9130434782608695,
+        0,
+        0
+      ],
+      "maxPhaseAmps": 0.9130434782608695,
+      "assign": [
+        {
+          "polvo": 0,
+          "phase": 0,
+          "slot": 1
+        }
+      ],
+      "quadro": 32,
+      "totals": {
+        "frames": 1,
+        "stacks": 1,
+        "pesosCount": 2,
+        "garras": 2,
+        "caixas": 1,
+        "spens": 0,
+        "manilhas": 0
+      },
+      "redunPorts": false,
+      "redunUnit": false,
+      "brand": {
+        "name": "Traulux T-Rent Reto",
+        "power": 210,
+        "perBox": 8
+      },
+      "maxTh": 1,
+      "totalTw": 1,
+      "gapTiles": 1,
+      "gapM": 0.5,
+      "maxCircuitAmps": 0.9130434782608695,
+      "warnOver16": false,
+      "suspended": false
+    }
+  }
+]
