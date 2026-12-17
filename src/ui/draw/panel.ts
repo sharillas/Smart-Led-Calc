@@ -69,7 +69,7 @@ export function mountDrawPanel(root: HTMLElement, store: DrawStore, catalog: Cat
     kg.textContent = `${fmtInt(r.weightKg)} kg`;
     kw.textContent = `${fmt(r.electrical.watts / 1000, 1)} kW`;
     phase.textContent = `${fmt(r.electrical.maxPhaseA, 1)} A`;
-    ctrlLbl.textContent = r.controller.ctrl.name;
+    ctrlLbl.textContent = r.controller.ctrl.short ?? r.controller.ctrl.name;
     ctrl.textContent = `${fmtInt(n === 0 ? 0 : r.controller.unitsNeeded)}×`;
 
     // A mesma caixa da Calculator (rótulo e sub-linha da ficha vêm do core); sem tiles fica neutra.

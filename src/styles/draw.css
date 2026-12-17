@@ -13,6 +13,8 @@
   --ph-0: #d97706;
   --ph-1: #2563eb;
   --ph-2: #16a34a;
+  /* Fundo da etiqueta E1… na pré-visualização do pixel map (branco translúcido sobre as cores dos ecrãs, artboard). */
+  --pm-lbl-bg: rgba(255, 255, 255, 0.55);
   --dw-cell-min: 18px;
   display: flex;
   flex-direction: column;
@@ -473,12 +475,20 @@
   gap: 8px;
 }
 
-.dw-plug .box__main {
-  font-size: 13px;
+/* O texto encolhe e parte linha (mesa cheia: "… 18 circuitos"); o stock fica numa linha, à direita. */
+.dw-plug .box__lead,
+.dw-plug .box__txt {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.dw-plug .box__sub {
-  white-space: nowrap;
+.dw-plug .box__main {
+  font-size: 13px;
+  white-space: normal;
+}
+
+.dw-plug .box__stock {
+  flex: 0 0 auto;
 }
 
 /* Sem tiles: neutra (sem verde nem vermelho). */
@@ -545,7 +555,7 @@
   top: 3px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--pm-lbl-bg);
   color: var(--on-accent);
   font-size: 11px;
   font-weight: 700;

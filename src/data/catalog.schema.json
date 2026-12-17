@@ -43,6 +43,7 @@
         "properties": {
           "id": { "type": "string", "minLength": 1 },
           "name": { "type": "string", "minLength": 1 },
+          "short": { "type": "string", "minLength": 1 },
           "ports": { "type": "integer", "minimum": 1 },
           "maxTiles": { "type": "integer", "minimum": 1 },
           "default": { "type": "boolean" }

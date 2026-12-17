@@ -117,20 +117,21 @@ const ARTBOARD: number[] = (() => {
   return on.sort((a, b) => a - b);
 })();
 
-async function seed(page: Page, view: string): Promise<void> {
+/** Rascunho semeado no `localStorage` (o mesmo formato que o Draw grava). */
+async function seed(page: Page, view: string, cells: number[] = ARTBOARD, brandId = 'reto'): Promise<void> {
   // Fora do Draw: ao sair, o Draw grava o rascunho dele (pagehide) e apagaria o que se semeia aqui.
   await page.goto('/#calculator');
   await page.evaluate(
-    ([cells, v]) =>
+    ([c, v, b]) =>
       localStorage.setItem(
         'slc.draw',
-        JSON.stringify({ layout: { cols: 24, rows: 12, cells, maxPort: 16, pack: 'h' }, brandId: 'reto', tool: 'paint', view: v, name: '' }),
+        JSON.stringify({ layout: { cols: 24, rows: 12, cells: c, maxPort: 16, pack: 'h' }, brandId: b, tool: 'paint', view: v, name: '' }),
       ),
-    [ARTBOARD, view] as const,
+    [cells, view, brandId] as const,
   );
   await page.reload();
   await page.goto('/#draw');
-  await expect(page.locator('.dw-cell.is-on')).toHaveCount(ARTBOARD.length);
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(cells.length);
   await page.evaluate(() => document.fonts.ready);
 }
 
@@ -197,6 +198,40 @@ test('painel: totais, pixel map (H/V, cópia) e ecrãs detetados', async ({ page
   await expect(page.locator('#dw-clear')).toBeDisabled();
   await expect(page.locator('.dw-scr__empty')).toHaveText('Pinta tiles na mesa para começar.');
   await expect(page.locator('#dw-plug-main')).toHaveText('—');
+});
+
+test('mesa cheia com Unillumin: faltam 208, vermelho a partir do 81.º tile, ficha sem sobreposição (Review Focus 5)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await seed(page, 'plano', Array.from({ length: 288 }, (_, i) => i), 'uni');
+  await expect(page.locator('[data-brand="uni"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#dw-tt')).toHaveText('288');
+  await expect(page.locator('#dw-stock')).toHaveText('faltam 208');
+  await expect(page.locator('#dw-plug')).toHaveClass(/box--err/);
+  // Ordem de cablagem: coluna a coluna em serpentina; 6 colunas (72) + 8 tiles da coluna 7, de baixo para cima.
+  await expect(page.locator('.dw-cell.is-over')).toHaveCount(208);
+  await expect(cell(page, idx(4, 6))).not.toHaveClass(/is-over/);
+  await expect(cell(page, idx(3, 6))).toHaveClass(/is-over/);
+  await expect(cell(page, idx(0, 5))).not.toHaveClass(/is-over/);
+  await expect(cell(page, idx(11, 7))).toHaveClass(/is-over/);
+
+  /** Texto da ficha e stock não se sobrepõem e ficam dentro da caixa. */
+  const noOverlap = async (): Promise<void> => {
+    const box = (await page.locator('#dw-plug').boundingBox())!;
+    const txt = (await page.locator('#dw-plug .box__txt').boundingBox())!;
+    const sub = (await page.locator('#dw-plug-sub').boundingBox())!;
+    const stock = (await page.locator('#dw-stock').boundingBox())!;
+    expect(Math.max(txt.x + txt.width, sub.x + sub.width)).toBeLessThanOrEqual(stock.x + 0.5);
+    expect(stock.x + stock.width).toBeLessThanOrEqual(box.x + box.width);
+    const sw = await page.locator('#dw-plug-sub').evaluate((n) => n.scrollWidth - n.clientWidth);
+    expect(sw).toBeLessThanOrEqual(0);
+  };
+  await noOverlap();
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: 'tmp/screens/draw-full-unillumin-1280.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(100);
+  await noOverlap();
+  await page.screenshot({ path: 'tmp/screens/draw-full-unillumin-390.png', fullPage: true });
 });
 
 // CSP real: build de produção (vite preview, com o <meta> da CSP).

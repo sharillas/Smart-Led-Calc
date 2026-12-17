@@ -16,7 +16,7 @@ describe('catálogo', () => {
     expect(c.brands.map((b) => b.id)).toEqual(['reto', 'flex', 'omega', 'uni']);
     expect(brandById(c, 'reto')).toMatchObject({ powerW: 210, perBox: 8, stock: 440 });
     expect(brandById(c, 'uni')).toMatchObject({ powerW: 160, perBox: 6, stock: 80 });
-    expect(defaultController(c)).toMatchObject({ id: 'mctrl4k', ports: 16, maxTiles: 128 });
+    expect(defaultController(c)).toMatchObject({ id: 'mctrl4k', short: 'MCTRL 4K', ports: 16, maxTiles: 128 });
     expect(controllerById(c, 'r5')).toMatchObject({ ports: 8, maxTiles: 64 });
     expect(c.rules).toMatchObject({
       voltage: 230,

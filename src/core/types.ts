@@ -10,6 +10,8 @@ export interface Brand {
 export interface Controller {
   id: string;
   name: string;
+  /** Nome sem o fabricante (ex.: "MCTRL 4K"), para rótulos curtos. */
+  short?: string;
   ports: number;
   maxTiles: number;
   default?: boolean;

@@ -49,7 +49,8 @@ test('L + pilar: totais, ficha com stock, pixel map horizontal e 2 ecrãs deteta
   expect(r.weightKg).toBe(684);
   expect(txt('#dw-kw')).toMatch(/^\d+,\d kW$/);
   expect(txt('#dw-phase')).toMatch(/^\d+,\d A$/);
-  expect(txt('#dw-ctrl-lbl')).toBe(r.controller.ctrl.name);
+  // Rótulo curto da controladora (catálogo `short`), como no artboard.
+  expect(txt('#dw-ctrl-lbl')).toBe('MCTRL 4K');
   expect(txt('#dw-ctrl')).toBe(`${r.controller.unitsNeeded}×`);
   expect(txt('#dw-plug-main')).toBe(r.plug.label);
   expect(txt('#dw-plug-sub')).toBe(r.plug.sub);
@@ -122,6 +123,16 @@ test('stock 70 (catálogo falso): faltam 6, caixa a vermelho', () => {
   expect(txt('#dw-stock')).toBe('faltam 6');
   expect(q('#dw-plug').classList.contains('box--err')).toBe(true);
   expect(q('#dw-plug').classList.contains('box--ok')).toBe(false);
+});
+
+test('mesa cheia com Unillumin (stock 80): faltam 208 (Review Focus 5)', () => {
+  const store = storeWith(rect(0, 12, 0, 24));
+  store.setBrand('uni');
+  mountDrawPanel(root, store, catalog);
+  expect(txt('#dw-tt')).toBe('288');
+  expect(txt('#dw-stock')).toBe('faltam 208');
+  expect(q('#dw-plug').classList.contains('box--err')).toBe(true);
+  expect(txt('#dw-plug-sub')).toBe(store.result().plug.sub);
 });
 
 test('mesa vazia: zeros, ficha neutra, cópia desativada, frase de começo', () => {

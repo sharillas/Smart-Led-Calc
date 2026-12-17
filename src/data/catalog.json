@@ -8,9 +8,9 @@
     { "id": "uni",   "name": "Unillumin UPADIII",     "short": "Unillumin",     "powerW": 160, "perBox": 6, "stock": 80 }
   ],
   "controllers": [
-    { "id": "mctrl4k", "name": "NovaStar MCTRL 4K", "ports": 16, "maxTiles": 128, "default": true },
-    { "id": "mx40pro", "name": "NovaStar MX40 PRO", "ports": 20, "maxTiles": 160 },
-    { "id": "r5",      "name": "NovaStar MCTRL R5", "ports": 8,  "maxTiles": 64 }
+    { "id": "mctrl4k", "name": "NovaStar MCTRL 4K", "short": "MCTRL 4K", "ports": 16, "maxTiles": 128, "default": true },
+    { "id": "mx40pro", "name": "NovaStar MX40 PRO", "short": "MX40 PRO", "ports": 20, "maxTiles": 160 },
+    { "id": "r5",      "name": "NovaStar MCTRL R5", "short": "MCTRL R5", "ports": 8,  "maxTiles": 64 }
   ],
   "rules": {
     "voltage": 230, "tilesPerPortCap": 16, "circuitsPerSocapex": 6,
