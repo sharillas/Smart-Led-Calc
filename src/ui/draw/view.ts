@@ -4,6 +4,7 @@ import { brandById } from '../../data/catalog';
 import { el } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
 import { openSheet } from '../shared/sheet';
+import { mountDrawPanel } from './panel';
 import { createDrawStore, type DrawState, type DrawStore, type DrawView } from './store';
 import { createTable } from './table';
 import { createToolbar } from './toolbar';
@@ -14,10 +15,10 @@ const LEGEND: Record<DrawView, string> = {
   power: 'L1 âmbar · L2 azul · L3 verde · CE1+2 = L1, CE3+4 = L2, CE5+6 = L3',
 };
 
-/** Draw: mesa 24 × 12 onde se pintam tiles; o painel lateral (resumo, pixel map, ecrãs) chega à parte. */
+/** Draw: mesa 24 × 12 onde se pintam tiles + painel lateral (totais, pixel map, ecrãs detetados). */
 export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: DrawStore }): { destroy(): void } {
   const { catalog } = deps;
-  const store = deps.store ?? createDrawStore();
+  const store = deps.store ?? createDrawStore({}, undefined, catalog);
 
   // ---- Cabeçalho da página: nome, Limpar mesa, Enviar para o Setup
   const name = el('input', {
@@ -50,12 +51,14 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     'section',
     { class: 'dw-board', 'aria-labelledby': 'dw-board-title' },
     el('div', { class: 'dw-board__top' }, el('h2', { id: 'dw-board-title', class: 'dw-board__title' }, `Mesa · ${LAYOUT_COLS} × ${LAYOUT_ROWS} m`), legend),
-    el('div', { class: 'dw-wrap' }, table.node),
+    // `.dw-scroll` só serve para o esbatido à direita (< 900 px), que avisa que a mesa desliza.
+    el('div', { class: 'dw-scroll' }, el('div', { class: 'dw-wrap' }, table.node)),
     hint,
   );
   const panel = el('aside', { class: 'dw-panel', 'aria-label': 'Resumo' });
 
   root.replaceChildren(el('div', { class: 'dw' }, head, toolbar.node, el('div', { class: 'dw-main' }, board, panel)));
+  const side = mountDrawPanel(panel, store, catalog);
 
   function askClear(): void {
     const n = store.get().layout.cells.length;
@@ -78,11 +81,17 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     });
   }
 
+  // A mesa só depende do resultado (mesa + marca), da vista e do stock: escrever o nome ou trocar de ferramenta não a refaz.
+  let drawn: { r: unknown; view: DrawView; stock: number } | null = null;
+
   function render(s: DrawState): void {
     const r = store.result();
     const brand = brandById(catalog, s.brandId);
     toolbar.update(s);
-    table.render(s, r, brand.stock);
+    if (!drawn || drawn.r !== r || drawn.view !== s.view || drawn.stock !== brand.stock) {
+      table.render(s, r, brand.stock);
+      drawn = { r, view: s.view, stock: brand.stock };
+    }
     legend.textContent = LEGEND[s.view];
     const tt = r.tt;
     hint.textContent =
@@ -90,6 +99,7 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
         ? 'Mesa vazia — escolhe Pintar e clica nos quadrados.'
         : `${plural(r.screens.length, 'ecrã', 'ecrãs')} · ${plural(r.circuits.length, 'circuito', 'circuitos')} · ${fmtInt(r.controller.unitsNeeded)}× ${r.controller.ctrl.name} · cada ecrã é um conjunto de tiles ligados entre si`;
     send.disabled = tt === 0;
+    clearBtn.disabled = tt === 0;
     if (document.activeElement !== name && name.value !== s.name) name.value = s.name;
   }
 
@@ -102,6 +112,7 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
   return {
     destroy(): void {
       unsub();
+      side.destroy();
       window.removeEventListener('pagehide', onHide);
       store.flush();
     },

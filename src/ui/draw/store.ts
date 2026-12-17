@@ -1,7 +1,7 @@
 import { computeLayout } from '../../core/layout-compute';
 import { normalizeLayout } from '../../core/layout';
 import { LAYOUT_COLS, LAYOUT_ROWS, MAX_PORT_MAX, MAX_PORT_MIN } from '../../core/types';
-import type { Layout, Pack, ProjectResult } from '../../core/types';
+import type { Catalog, Layout, Pack, ProjectResult } from '../../core/types';
 import { defaultController, getCatalog } from '../../data/catalog';
 
 export type DrawTool = 'paint' | 'erase';
@@ -32,11 +32,10 @@ function defaultStorage(): Storage | null {
   }
 }
 
-const catalog = getCatalog();
-const hasBrand = (id: unknown): id is string => typeof id === 'string' && catalog.brands.some((b) => b.id === id);
+const brandIn = (catalog: Catalog) => (id: unknown): id is string => typeof id === 'string' && catalog.brands.some((b) => b.id === id);
 
 /** Lê o rascunho; com a mesa inválida ignora-o todo, campos soltos inválidos caem para o defeito. */
-function readDraft(storage: Storage | null): Partial<DrawState> {
+function readDraft(storage: Storage | null, hasBrand: (id: unknown) => id is string): Partial<DrawState> {
   if (!storage) return {};
   try {
     const raw = storage.getItem(DRAW_KEY);
@@ -54,8 +53,14 @@ function readDraft(storage: Storage | null): Partial<DrawState> {
   }
 }
 
-export function createDrawStore(initial: Partial<DrawState> = {}, storage: Storage | null = defaultStorage()) {
-  const draft = readDraft(storage);
+/** `catalog`: o mesmo que a vista usa (marcas válidas, stock e cálculo). */
+export function createDrawStore(
+  initial: Partial<DrawState> = {},
+  storage: Storage | null = defaultStorage(),
+  catalog: Catalog = getCatalog(),
+) {
+  const hasBrand = brandIn(catalog);
+  const draft = readDraft(storage, hasBrand);
   const firstBrand = catalog.brands[0]?.id ?? '';
   let state: DrawState = {
     layout: emptyLayout(),

@@ -3,6 +3,9 @@
   --panel: #353c48;
   --panel2: #3e4654;
   --stage: #1b2028;
+  /* Barra de ferramentas do Draw e linhas da grelha da mesa (artboard Draw). */
+  --bar: #30363f;
+  --grid-line: #262c36;
   --border: #46505e;
   --border2: #55606f;
   --text: #f1f4f8;

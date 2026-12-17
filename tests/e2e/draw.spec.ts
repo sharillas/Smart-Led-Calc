@@ -148,7 +148,55 @@ test('capturas 1280 (Plano e Sinal) e 390', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(100);
   await page.locator('.dw-board').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: 'tmp/screens/draw-390.png' });
+  await page.screenshot({ path: 'tmp/screens/draw-390.png', fullPage: true });
+});
+
+test('painel: totais, pixel map (H/V, cópia) e ecrãs detetados', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await seed(page, 'sinal');
+  const panel = page.locator('aside.dw-panel');
+  await expect(panel.locator('#dw-tt')).toHaveText('76');
+  await expect(panel.locator('#dw-screens')).toHaveText('2 ecrã(s)');
+  await expect(panel.locator('#dw-kg')).toHaveText('684 kg');
+  await expect(panel.locator('#dw-stock')).toHaveText('stock 440 ✓');
+  await expect(panel.locator('#dw-canvas')).toHaveText('2688 × 1728 px');
+  await expect(panel.locator('.dw-pm__row')).toHaveText(['E1 · 60 tilesx 0 · y 0 · 2304 × 1728 px', 'E2 · 16 tilesx 2304 · y 0 · 384 × 1536 px']);
+  await expect(panel.locator('.dw-scr__row')).toHaveCount(2);
+  await expect(panel.locator('.pm__q.is-on')).toHaveCount(76);
+  // Pré-visualização com quadrados (sem deformar) e dentro do cartão.
+  const pm = await panel.locator('.pm').boundingBox();
+  const q0 = await panel.locator('.pm__q').first().boundingBox();
+  expect(pm && pm.height).toBeLessThanOrEqual(152);
+  expect(q0 && Math.abs(q0.width - q0.height)).toBeLessThan(1);
+  const copy = panel.locator('#dw-copy');
+  await expect(copy).toBeEnabled();
+  await copy.click();
+  await expect(page.locator('.toast__msg')).toHaveText('Pixel map copiado');
+  // A área de transferência do Windows guarda \r\n; o texto escrito é com \n (ver o teste unitário).
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(
+    [
+      'Smart Led Calc · pixel map (Horizontal) · canvas 2688 × 1728 px',
+      'E1 · x 0 · y 0 · 2304 × 1728 px · 12 × 9 tiles · 60 tiles',
+      'E2 · x 2304 · y 0 · 384 × 1536 px · 2 × 8 tiles · 16 tiles',
+    ].join('\n'),
+  );
+  await page.mouse.move(0, 0);
+  await page.screenshot({ path: 'tmp/screens/draw-panel-1280.png', fullPage: true });
+  await panel.locator('[data-pack="v"]').click();
+  await expect(panel.locator('#dw-canvas')).toHaveText('2304 × 3264 px');
+  await expect(panel.locator('[data-pack="v"]')).toHaveAttribute('aria-pressed', 'true');
+  // O pack fica no rascunho.
+  await page.waitForTimeout(300);
+  await page.reload();
+  await expect(page.locator('#dw-canvas')).toHaveText('2304 × 3264 px');
+  // Mesa vazia: cópia desativada e frase de começo.
+  await page.locator('#dw-clear').click();
+  await page.locator('#dw-clear-go').click();
+  await expect(page.locator('#dw-copy')).toBeDisabled();
+  await expect(page.locator('#dw-clear')).toBeDisabled();
+  await expect(page.locator('.dw-scr__empty')).toHaveText('Pinta tiles na mesa para começar.');
+  await expect(page.locator('#dw-plug-main')).toHaveText('—');
 });
 
 // CSP real: build de produção (vite preview, com o <meta> da CSP).
@@ -165,6 +213,8 @@ test.describe('CSP (build de produção)', () => {
     await drag(page, idx(3, 2), idx(3, 9));
     for (const v of ['plano', 'power', 'sinal']) await page.locator(`[data-view="${v}"]`).click();
     await page.locator('[data-brand="omega"]').click();
+    await page.locator('[data-pack="v"]').click();
+    await expect(page.locator('.pm__scr')).toHaveCount(1);
     await page.locator('#dw-clear').click();
     await page.locator('#dw-clear-go').click();
     await expect(page.locator('.dw-cell.is-on')).toHaveCount(0);

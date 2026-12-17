@@ -152,7 +152,8 @@ export function createTable(store: DrawStore) {
           if (x.order > stock) klass += ' is-over';
         } else if (state.view === 'sinal') {
           klass += ` c-${x.circuit % PAL_N}`;
-          if (x.start) n = String(x.circuit + 1);
+          // Como no artboard: o número do circuito em todos os tiles dele.
+          n = String(x.circuit + 1);
         } else {
           klass += ` ph-${x.phase}`;
           n = `L${x.phase + 1}`;

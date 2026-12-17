@@ -77,7 +77,9 @@ test('arrastar pinta 3 células, uma vez cada; Sinal: c-0 e número 1 no início
   // Sinal (defeito): ecrã 3 × 1, coluna par de baixo para cima → início na primeira coluna.
   expect(cell(root, 50).classList.contains('c-0')).toBe(true);
   expect(cell(root, 50).textContent).toBe('1');
-  expect(cell(root, 51).textContent).toBe('');
+  // Como no artboard: o número em todos os tiles do circuito.
+  expect(cell(root, 51).textContent).toBe('1');
+  expect(cell(root, 52).textContent).toBe('1');
   expect(root.querySelector('.dw-hint')!.textContent).toBe(
     '1 ecrã · 1 circuito · 1× NovaStar MCTRL 4K · cada ecrã é um conjunto de tiles ligados entre si',
   );
@@ -175,9 +177,11 @@ test('Limpar mesa: sem folha com a mesa vazia; com tiles pede confirmação e, c
   const store = createDrawStore({}, null);
   mountDraw(root, { catalog, store });
   const clear = root.querySelector<HTMLButtonElement>('#dw-clear')!;
+  expect(clear.disabled).toBe(true);
   clear.click();
   expect(document.querySelector('.sheet')).toBeNull();
   drag(root, [50, 51]);
+  expect(clear.disabled).toBe(false);
   clear.click();
   expect(document.querySelector('.sheet__title')!.textContent).toBe('Limpar a mesa?');
   expect(document.querySelector('.sheet__text')!.textContent).toBe('Os 2 tiles pintados são apagados.');
