@@ -6,8 +6,15 @@ import { projectStore } from './db';
 export type ItemStatus = 'todo' | 'done' | 'falta';
 export type PickingEntry = { status: ItemStatus; missing?: number; changed?: boolean };
 
+/**
+ * Versão do formato: `2` quando o projeto tem desenho do Draw (`layout`), `1` nos restantes. Assim a 2.0
+ * (que só conhece o 1) recusa um projeto do Draw com "Versão de projeto não suportada" em vez de contar a
+ * caixa envolvente, e continua a abrir os projetos retangulares.
+ */
+export type ProjectSchema = 1 | 2;
+
 export type Project = {
-  schema: 1;
+  schema: ProjectSchema;
   id: string;
   name: string;
   client: string;
@@ -42,9 +49,14 @@ export function getProject(id: string): Promise<Project | undefined> {
   return get<Project>(id, projectStore);
 }
 
-/** Grava com `updatedAt` novo e devolve o projeto gravado. */
+/** Schema certo para o projeto: 2 com desenho do Draw, 1 sem. */
+export function schemaFor(p: Pick<Project, 'layout'>): ProjectSchema {
+  return p.layout ? 2 : 1;
+}
+
+/** Grava com `updatedAt` novo (e o `schema` certo para o `layout`) e devolve o projeto gravado. */
 export async function saveProject(p: Project): Promise<Project> {
-  const saved: Project = { ...p, updatedAt: new Date().toISOString() };
+  const saved: Project = { ...p, schema: schemaFor(p), updatedAt: new Date().toISOString() };
   await set(saved.id, saved, projectStore);
   return saved;
 }
@@ -74,7 +86,8 @@ export function newProject(partial: Partial<Project> = {}): Project {
     layout: null,
     picking: { items: {}, checkedBy: null, checkedAt: null },
   };
-  return { ...base, ...partial };
+  const p = { ...base, ...partial };
+  return { ...p, schema: schemaFor(p) };
 }
 
 /** Itens `warn` são avisos, não linhas de picking: ficam fora de totais e estado. */

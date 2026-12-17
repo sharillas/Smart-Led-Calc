@@ -35,6 +35,14 @@ test('newProject traz os defaults', () => {
   expect(newProject().id).not.toBe(p.id);
 });
 
+test('schema: 2 com layout (Draw), 1 sem; saveProject corrige o que vier', async () => {
+  const layout = { cols: 24, rows: 12, cells: [0, 1], maxPort: 16, pack: 'h' as const };
+  expect(newProject({ layout }).schema).toBe(2);
+  expect(newProject({ layout: null }).schema).toBe(1);
+  expect((await saveProject({ ...newProject(), layout, schema: 1 })).schema).toBe(2);
+  expect((await saveProject({ ...newProject(), layout: null, schema: 2 })).schema).toBe(1);
+});
+
 test('CRUD básico', async () => {
   const p = newProject({ name: 'A', screens: [{ wM: 2, hM: 4 }] });
   expect(await getProject(p.id)).toBeUndefined();

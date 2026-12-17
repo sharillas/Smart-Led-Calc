@@ -3,7 +3,7 @@ import type { Layout } from '../core/types';
 import { normalizeProjectInput } from '../core/validate';
 import { getCatalog } from '../data/catalog';
 import { projectInput, projectItems } from './project-input';
-import { getProject, newProject, saveProject, type PickingEntry, type Project } from './projects';
+import { getProject, newProject, saveProject, schemaFor, type PickingEntry, type Project } from './projects';
 import { revalidatePicking } from './picking-state';
 
 /** Limite prático do link (caracteres). */
@@ -80,7 +80,10 @@ function validPicking(raw: unknown): Project['picking'] {
 }
 
 function buildImported(parsed: Partial<Project>, kind: 'link' | 'file'): Project {
-  if (!parsed || typeof parsed !== 'object' || parsed.schema !== 1) throw new Error('Versão de projeto não suportada');
+  // Schema 1 (ecrãs; ou layout vindo da 2.1.0-beta.1) ou 2 (projeto do Draw: tem de trazer o layout).
+  const unsupported = (): Error => new Error('Versão de projeto não suportada');
+  if (!parsed || typeof parsed !== 'object' || (parsed.schema !== 1 && parsed.schema !== 2)) throw unsupported();
+  if (parsed.schema === 2 && parsed.layout == null) throw unsupported();
   // Layout do Draw: validado como JSON arbitrario; com layout valido os `screens` recebidos sao ignorados.
   let layout: Layout | null = null;
   if (parsed.layout != null) {
@@ -101,7 +104,7 @@ function buildImported(parsed: Partial<Project>, kind: 'link' | 'file'): Project
     screens: layout ? layoutToScreens(layout) : (parsed.screens as Project['screens']),
   });
   const picking = kind === 'file' && parsed.picking != null ? validPicking(parsed.picking) : emptyPicking();
-  return { ...base, ...parsed, schema: 1, brandId, controllerId, screens, layout, picking, source: { kind, at: new Date().toISOString() } };
+  return { ...base, ...parsed, schema: schemaFor({ layout }), brandId, controllerId, screens, layout, picking, source: { kind, at: new Date().toISOString() } };
 }
 
 /** Slug do nome para o ficheiro: minúsculas, sem acentos, não alfanuméricos → `-`. */

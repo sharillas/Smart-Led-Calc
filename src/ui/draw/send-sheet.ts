@@ -3,7 +3,7 @@ import type { Layout, Mount, PickingItem, Redundancy } from '../../core/types';
 import { defaultController, getCatalog } from '../../data/catalog';
 import { revalidatePicking } from '../../storage/picking-state';
 import { projectItems } from '../../storage/project-input';
-import { newProject, type Project } from '../../storage/projects';
+import { newProject, schemaFor, type Project } from '../../storage/projects';
 import { cls, el } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
 import { openSheet } from '../shared/sheet';
@@ -82,7 +82,7 @@ export function openSendToSetup(state: DrawState, existing: Project | null): Pro
           source: { kind: 'draw', at: new Date().toISOString() },
         });
       }
-      const updated: Project = { ...existing, ...fields };
+      const updated: Project = { ...existing, ...fields, schema: schemaFor(fields) };
       return revalidatePicking(updated, itemsOf(existing), itemsOf(updated));
     }
 
