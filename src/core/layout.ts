@@ -102,7 +102,25 @@ export function routeScreen(s: LayoutScreen, maxPort: number, manual?: number[][
       .filter((c) => c.length > 0 && mine.has(c[0] as number))
       .map((c) => c.map((i) => ({ row: Math.floor(i / cols) - s.minRow, col: (i % cols) - s.minCol })));
   }
-  const order = serpentineOrder(s);
+  return cutOrder(serpentineOrder(s), maxPort);
+}
+
+/**
+ * Regra de circuitos da 2.1.0 (sentido de cada coluna só pela paridade). Serve apenas para saber que quantidades
+ * tinha um projeto do Draw guardado antes da escolha de sentido por coluna (revalidação do picking ao abrir).
+ */
+export function legacyRouteScreen(s: LayoutScreen, maxPort: number): TilePos[][] {
+  const order: TilePos[] = [];
+  for (let c = 0; c < s.tw; c++) {
+    for (let k = 0; k < s.th; k++) {
+      const row = c % 2 === 0 ? s.th - 1 - k : k;
+      if (s.mask[row * s.tw + c]) order.push({ row, col: c });
+    }
+  }
+  return cutOrder(order, maxPort);
+}
+
+function cutOrder(order: TilePos[], maxPort: number): TilePos[][] {
   const n = Math.max(1, Math.floor(maxPort));
   const circuits: TilePos[][] = [];
   let cur: TilePos[] = [];

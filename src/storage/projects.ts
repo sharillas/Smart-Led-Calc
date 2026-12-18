@@ -35,6 +35,11 @@ export type Project = {
     checkedAt: string | null;
   };
   source?: { kind: 'link' | 'file' | 'calculator' | 'manual' | 'draw'; at: string };
+  /**
+   * Só projetos do Draw: `2` = o picking já foi validado com a escolha de sentido por coluna (2.1.1). Ausente nos
+   * projetos guardados pela 2.1.0 — ao abri-los o Setup revalida o picking (`upgradeRouting`) e grava o marcador.
+   */
+  routing?: 2;
 };
 
 export type ProjectState = 'por-separar' | 'em-curso' | 'pronto';

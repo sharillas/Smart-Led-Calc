@@ -433,3 +433,65 @@ test('barra de escala: plano 1:49 mantém 0/1/2 m; plano ~1:1172 (150 circuitos)
   expect(big.scaleTxt).toBe('1:1172');
   expect(scaleBarUnit(big.tile)).toBe(20);
 });
+
+// ---- Ecrãs sem circuitos (ligações manuais incompletas) e aviso de tiles por ligar
+import { layoutToScreens } from '../src/core/layout';
+import type { Layout } from '../src/core/types';
+
+const TWO_SCREENS = [0, 1, 24, 25, 10, 11, 34, 35];
+const partial = (manual: number[][]): Project => {
+  const layout: Layout = { cols: 24, rows: 12, cells: [...TWO_SCREENS].sort((a, b) => a - b), maxPort: 16, pack: 'h', manual };
+  return newProject({ name: 'Parcial', createdBy: 'draw', layout, screens: layoutToScreens(layout) });
+};
+
+test.each([
+  ['só o 1.º ecrã ligado', [[25, 24, 0, 1]], 0],
+  ['só o 2.º ecrã ligado (1.º sem circuitos)', [[10, 11, 35, 34]], 1],
+])('ecrã sem circuitos (%s): resultado, picking e PDF não rebentam e avisam', (_n, manual, linkedScreen) => {
+  const p = partial(manual);
+  const r = projectResult(p, catalog);
+  expect(r.tt).toBe(8);
+  expect(r.unlinked).toBe(4);
+  expect(r.circuits).toEqual([4]);
+  expect(r.screens[linkedScreen]!.circuits).toBe(1);
+  expect(r.screens[1 - linkedScreen]).toMatchObject({ circuits: 0, circuitSizes: [], unlinked: 4 });
+  const items = pickingItems(r, catalog);
+  expect(items.find((i) => i.key === 'layout:porligar')).toMatchObject({
+    group: 'ctrl', name: 'Tiles por ligar', rule: 'sem circuito nem porta — liga-os no Draw', qty: 4, unit: 'tiles', warn: true,
+  });
+  // Cabos link contam todos os tiles; portas só os ligados.
+  expect(items.find((i) => i.key === 'cab:link70')!.qty).toBe(8);
+  expect(signalRows(r).length).toBeGreaterThan(0);
+  expect(powerRows(r).length).toBeGreaterThan(0);
+  expect(diagTiles(r, diagLayout(r)).length).toBe(4);
+  const pdf = buildProjectPdf(p, r, { logos: noLogos, qr: null });
+  expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(4);
+  // Aviso nas páginas Sinal e Power.
+  expect(text(pdf).split('4 tiles por ligar').length - 1).toBe(2);
+});
+
+test('sem ligações manuais ou todas ligadas: sem item layout:porligar nem aviso no PDF', () => {
+  const layout: Layout = { cols: 24, rows: 12, cells: [0, 1, 24, 25], maxPort: 16, pack: 'h' };
+  const auto = newProject({ name: 'Auto', createdBy: 'draw', layout, screens: layoutToScreens(layout) });
+  const full = newProject({ name: 'Cheio', createdBy: 'draw', layout: { ...layout, manual: [[24, 25, 1, 0]] }, screens: layoutToScreens(layout) });
+  for (const p of [auto, full]) {
+    const r = projectResult(p, catalog);
+    expect(r.unlinked).toBe(0);
+    expect(pickingItems(r, catalog).some((i) => i.key === 'layout:porligar')).toBe(false);
+    expect(text(buildProjectPdf(p, r, { logos: noLogos, qr: null }))).not.toContain('por ligar');
+  }
+});
+
+test('PDF Sinal/Power de um ecrã retangular do Draw desenha pelo circuitPath (manual), não por uma serpentina refeita', () => {
+  // Retângulo 2×2 sem células vazias (não mascarado) com circuito manual "ao contrário": o início é o tile 25.
+  const p = partial([[25, 24, 0, 1]]);
+  const r = projectResult(p, catalog);
+  const s = r.screens[0]!;
+  expect(isMasked(s)).toBe(false);
+  expect(s.circuitPath![0]![0]).toEqual({ row: 1, col: 1 });
+  const L = diagLayout(r);
+  const first = diagTiles(r, L).filter((t) => t.screen === 0)[0]!;
+  // O primeiro tile desenhado do circuito 1 é o do canto inferior direito (o início manual).
+  expect(first.y).toBeGreaterThan(L.screens[0]!.y);
+  expect(first.x).toBeGreaterThan(L.screens[0]!.x);
+});

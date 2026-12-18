@@ -80,6 +80,19 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
   if (k.capacityWarn) {
     items.push(warning('ctrl:capacidade', 'ctrl', 'Capacidade excedida', `${r.tt} tiles > ${k.unitsMain} × ${ctrl.maxTiles} — precisas de ${k.unitsNeeded} unidades`));
   }
+  if (r.unlinked > 0) {
+    // Ligações manuais do Draw incompletas: estes tiles contam nos cabos link, mas não têm circuito nem porta.
+    items.push({
+      key: 'layout:porligar',
+      group: 'ctrl',
+      name: 'Tiles por ligar',
+      rule: 'sem circuito nem porta — liga-os no Draw',
+      qty: r.unlinked,
+      unit: 'tiles',
+      qtyText: `${fmtInt(r.unlinked)} tiles`,
+      warn: true,
+    });
+  }
   if (e.over16) {
     // Linha da v1.6.0 (diagBuildBom): quantidade "X A/circuito", regra "circuito igual ao sinal — verificar cabos CE".
     items.push(warning('pwr:over16', 'pwr', '⚠ PowerCon acima de 16A', 'circuito igual ao sinal — verificar cabos CE', `${fmt(e.maxCircuitA, 1)} A/circuito`));

@@ -1,6 +1,6 @@
 import { brandById, controllerById } from '../data/catalog';
 import { assembleResult, screenStructure } from './assemble';
-import { detectScreens, pruneManual, routeScreen } from './layout';
+import { detectScreens, legacyRouteScreen, pruneManual, routeScreen } from './layout';
 import type { Catalog, Layout, ProjectInput, ProjectResult, ScreenResult } from './types';
 
 /**
@@ -21,7 +21,7 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
   const tileM = c.tile.sizeMm / 1000;
 
   const screens: ScreenResult[] = detectScreens(layout).map((s) => {
-    const circuitPath = routeScreen(s, layout.maxPort, manual);
+    const circuitPath = !manual && p.legacyRouting ? legacyRouteScreen(s, layout.maxPort) : routeScreen(s, layout.maxPort, manual);
     const sizes = circuitPath.map((x) => x.length);
     const unlinked = manual ? s.tt - sizes.reduce((a, n) => a + n, 0) : 0;
     const hM = s.th * tileM;

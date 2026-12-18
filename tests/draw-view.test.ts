@@ -529,3 +529,26 @@ test('Ligar: pointercancel comporta-se como pointerup (arrasto fecha; toque simp
   spy2.mockRestore();
   expect(store.get().layout.manual).toEqual([[50, 51], [52, 53]]);
 });
+
+test('Ligar: arrastar por cima de um tile já ligado fecha o circuito e termina o traço (não corta); um toque nele corta', () => {
+  const store = lineStore([50, 51, 52, 53, 54], [[52, 53, 54]]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  // 50 → 51 → 52 (já ligado) → 53: o circuito [50,51] fecha em 52, o resto do traço é ignorado.
+  drag(root, [50, 51, 52, 53]);
+  expect(store.get().layout.manual).toEqual([[52, 53, 54], [50, 51]]);
+  // O circuito que continha 52 ficou intacto e nada continua aberto: o toque seguinte noutro tile livre começa outro.
+  // Toque simples num tile ligado continua a cortar aí.
+  pointer('pointerdown', cell(root, 53));
+  pointer('pointerup', root.querySelector('.dw-table')!);
+  expect(store.get().layout.manual).toEqual([[52], [50, 51]]);
+});
+
+test('Ligar: a primeira célula do traço ainda corta (arrasto a começar num tile ligado)', () => {
+  const store = lineStore([50, 51, 52], [[50, 51, 52]]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  drag(root, [51, 52]);
+  // 51 corta o circuito antes de si (fica [50]); 52 já não está ligado e começa um circuito novo.
+  expect(store.get().layout.manual).toEqual([[50], [52]]);
+});

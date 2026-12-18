@@ -2,7 +2,7 @@ import { projectResult } from '../../storage/project-input';
 import { pickingItems } from '../../core/picking';
 import type { Catalog, PickingGroup, PickingItem, ProjectResult } from '../../core/types';
 import { getCatalog } from '../../data/catalog';
-import { checkProject, setItemStatus, setMissing } from '../../storage/picking-state';
+import { checkProject, setItemStatus, setMissing, upgradeRouting } from '../../storage/picking-state';
 import { deleteProject, getProject, projectProgress, projectState, saveProject, type Project } from '../../storage/projects';
 import { shareSummary } from '../calculator/share';
 import { cls, el, svg } from '../shared/dom';
@@ -680,6 +680,17 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       items = loaded.items;
       tiles = loaded.tiles;
       result = loaded.result;
+      // Projeto do Draw da 2.1.0: se os circuitos mudaram com a escolha de sentido por coluna, o picking é revalidado
+      // (qty diferente → por separar + "mudou"; Pronto perde o conferido) e fica marcado para não repetir.
+      try {
+        const upgraded = upgradeRouting(raw, catalog);
+        if (upgraded) {
+          p = upgraded;
+          persist();
+        }
+      } catch (err) {
+        console.error(err);
+      }
       renderAll();
     })
     .catch(() => {

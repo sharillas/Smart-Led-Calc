@@ -118,7 +118,8 @@ export function createTable(store: DrawStore, opts: { onLink?: (res: LinkResult,
   // ---- Ponteiro: um traço pinta (ou apaga) cada célula uma só vez. Entre duas amostras do ponteiro
   // que caem em células afastadas (arrasto rápido) pintam-se também as células da reta entre elas.
   // Com Ligar o traço liga cada célula (`store.link`) em vez de pintar; `done.size` conta as células percorridas.
-  let stroke: { pointerId: number; on: boolean; link: boolean; done: Set<number>; last: number } | null = null;
+  // `ended`: um arrasto de Ligar que toca num tile já ligado fecha o circuito e deixa de aplicar células até largar.
+  let stroke: { pointerId: number; on: boolean; link: boolean; done: Set<number>; last: number; ended: boolean } | null = null;
   const link = (i: number): void => {
     const res = store.link(i);
     opts.onLink?.(res, store.lastReason);
@@ -129,9 +130,16 @@ export function createTable(store: DrawStore, opts: { onLink?: (res: LinkResult,
     stroke.last = i;
     for (const j of from >= 0 && from !== i ? cellsOnLine(from, i) : [i]) {
       if (stroke.done.has(j)) continue;
+      if (stroke.ended) break;
+      const first = stroke.done.size === 0;
       stroke.done.add(j);
-      if (stroke.link) link(j);
-      else store.paint(j, stroke.on);
+      if (!stroke.link) store.paint(j, stroke.on);
+      // Só o primeiro tile do traço (toque) corta um circuito; arrastando, um tile já ligado fecha o circuito em
+      // desenho e termina o traço (não se apagam circuitos por passar o dedo por cima).
+      else if (!first && store.get().layout.manual?.some((c) => c.includes(j))) {
+        store.linkEnd();
+        stroke.ended = true;
+      } else link(j);
     }
   };
   const onDown = (e: PointerEvent): void => {
@@ -142,7 +150,7 @@ export function createTable(store: DrawStore, opts: { onLink?: (res: LinkResult,
     if (i < 0) return;
     e.preventDefault();
     const tool = store.get().tool;
-    stroke = { pointerId: e.pointerId, on: tool === 'paint', link: tool === 'link', done: new Set(), last: -1 };
+    stroke = { pointerId: e.pointerId, on: tool === 'paint', link: tool === 'link', done: new Set(), last: -1, ended: false };
     try {
       node.setPointerCapture(e.pointerId);
     } catch {

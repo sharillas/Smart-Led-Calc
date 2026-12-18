@@ -1,7 +1,7 @@
 import { detectScreens, layoutToScreens } from '../../core/layout';
 import type { Layout, Mount, PickingItem, Redundancy } from '../../core/types';
 import { defaultController, getCatalog } from '../../data/catalog';
-import { revalidatePicking } from '../../storage/picking-state';
+import { revalidatePicking, upgradeRouting } from '../../storage/picking-state';
 import { projectItems } from '../../storage/project-input';
 import { newProject, schemaFor, type Project } from '../../storage/projects';
 import { cls, el } from '../shared/dom';
@@ -81,11 +81,14 @@ export function openSendToSetup(state: DrawState, existing: Project | null): Pro
           ...fields,
           controllerId: defaultController(catalog).id,
           createdBy: 'draw',
+          routing: 2,
           source: { kind: 'draw', at: new Date().toISOString() },
         });
       }
-      const updated: Project = { ...existing, ...fields, schema: schemaFor(fields) };
-      return revalidatePicking(updated, itemsOf(existing), itemsOf(updated));
+      // Projeto da 2.1.0 ainda por abrir no Setup: primeiro o picking é validado pela regra antiga → atual.
+      const base = upgradeRouting(existing) ?? existing;
+      const updated: Project = { ...base, ...fields, schema: schemaFor(fields), routing: 2 };
+      return revalidatePicking(updated, itemsOf(base), itemsOf(updated));
     }
 
     function submit(): void {

@@ -141,3 +141,73 @@ test('routeScreen com manual: cada circuito cai no ecrã do seu primeiro tile', 
   expect(routeScreen(a!, 16, l.manual)).toEqual([[{ row: 0, col: 0 }, { row: 0, col: 1 }]]);
   expect(routeScreen(b!, 16, l.manual)).toEqual([[{ row: 0, col: 1 }, { row: 0, col: 0 }]]);
 });
+
+// ---- Formas aleatórias (semente fixa): a escolha de sentido por coluna nunca é pior do que a paridade pura
+function lcg(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/** Regra antiga (2.1.0): sentido da coluna só pela paridade; mesmo corte por maxPort e por salto. */
+function parityCircuits(s: ReturnType<typeof detectScreens>[number], maxPort: number): number {
+  let count = 0;
+  let cur = 0;
+  let prev: { row: number; col: number } | null = null;
+  for (let c = 0; c < s.tw; c++) {
+    for (let k = 0; k < s.th; k++) {
+      const row = c % 2 === 0 ? s.th - 1 - k : k;
+      if (!s.mask[row * s.tw + c]) continue;
+      const t = { row, col: c };
+      if (cur === maxPort || (prev && !isAdjacent(prev, t))) {
+        count++;
+        cur = 0;
+      }
+      cur++;
+      prev = t;
+    }
+  }
+  return cur > 0 ? count + 1 : count;
+}
+
+test('50 formas 4-ligadas aleatórias: circuitos adjacentes, ≤ maxPort, cada tile uma vez, e nunca mais circuitos do que a paridade', () => {
+  const rnd = lcg(20261218);
+  let fewer = 0;
+  for (let n = 0; n < 50; n++) {
+    const target = 5 + Math.floor(rnd() * 80);
+    const cells = new Set<number>([Math.floor(rnd() * 288)]);
+    while (cells.size < target) {
+      const all = [...cells];
+      const from = all[Math.floor(rnd() * all.length)]!;
+      const r = Math.floor(from / 24);
+      const c = from % 24;
+      const opts = [c > 0 ? from - 1 : -1, c < 23 ? from + 1 : -1, r > 0 ? from - 24 : -1, r < 11 ? from + 24 : -1].filter((x) => x >= 0);
+      cells.add(opts[Math.floor(rnd() * opts.length)]!);
+    }
+    const maxPort = 4 + Math.floor(rnd() * 13);
+    const screens = detectScreens(L([...cells].sort((a, b) => a - b), maxPort));
+    expect(screens.length).toBe(1);
+    const s = screens[0]!;
+    const circuits = routeScreen(s, maxPort);
+    const seen = new Set<string>();
+    for (const circuit of circuits) {
+      expect(circuit.length).toBeGreaterThan(0);
+      expect(circuit.length).toBeLessThanOrEqual(maxPort);
+      circuit.forEach((t, i) => {
+        if (i > 0) expect(isAdjacent(circuit[i - 1]!, t)).toBe(true);
+        const key = `${t.row},${t.col}`;
+        expect(seen.has(key)).toBe(false);
+        seen.add(key);
+        expect(s.mask[t.row * s.tw + t.col]).toBe(true);
+      });
+    }
+    expect(seen.size).toBe(s.tt);
+    const old = parityCircuits(s, maxPort);
+    expect(circuits.length, `forma ${n}: ${[...cells].join(',')} maxPort ${maxPort}`).toBeLessThanOrEqual(old);
+    if (circuits.length < old) fewer++;
+  }
+  // Informativo: com 50 formas irregulares há pelo menos uma melhorada.
+  expect(fewer).toBeGreaterThan(0);
+});

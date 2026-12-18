@@ -241,6 +241,11 @@ function notesBox(pdf: jsPDF, title: string): void {
   pdf.setTextColor(...MUTED);
 }
 
+/** Nota das páginas Sinal/Power quando o desenho manual do Draw deixa tiles sem circuito. */
+export function unlinkedNote(r: Pick<ProjectResult, 'unlinked'>): string {
+  return `${plural(r.unlinked, 'tile', 'tiles')} por ligar — sem circuito nem porta`;
+}
+
 function screenOfCircuits(r: ProjectResult): number[] {
   const out: number[] = [];
   r.screens.forEach((s, i) => s.circuitSizes.forEach(() => out.push(i)));
@@ -427,7 +432,13 @@ export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: 
   pdf.text(`fim do circuito${k.portsBackup > 0 ? ' — porta backup' : ''}`, 20, 174);
   const unitsTxt = redundant ? `${k.unitsMain}× ${k.ctrl.name} main + ${k.units - k.unitsMain} backup` : `${k.unitsMain}× ${k.ctrl.name}`;
   pdf.text(`${plural(r.circuits.length, 'circuito', 'circuitos')} de sinal · ${k.portsMain} portas main + ${k.portsBackup} backup · ${unitsTxt}`, 14, 179);
-  pdf.text('Cada cor é um circuito. Cablagem coluna a coluna, em serpentina (1.ª coluna de baixo para cima).', 14, 183.5);
+  pdf.text(
+    r.layout?.manual
+      ? 'Cada cor é um circuito. Cablagem desenhada à mão no Draw (o número marca o tile onde entra o cabo da porta).'
+      : 'Cada cor é um circuito. Cablagem coluna a coluna, em serpentina (1.ª coluna de baixo para cima).',
+    14,
+    183.5,
+  );
   let ny = 188;
   if (sigTable.pages) {
     pdf.text('A tabela de portas continua na folha seguinte.', 14, ny);
@@ -436,6 +447,11 @@ export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: 
   if (k.capacityWarn) {
     pdf.setTextColor(...ALERT);
     pdf.text(`Atenção: ${r.tt} tiles excede a capacidade de ${k.unitsMain}× ${k.ctrl.name}. Verificar!`, 14, ny);
+    ny += 4.5;
+  }
+  if (r.unlinked > 0) {
+    pdf.setTextColor(...ALERT);
+    pdf.text(unlinkedNote(r), 14, ny);
   }
   pdfCopyright(pdf, W, 201);
   continuationPages(pdf, sigTable, sigHead, 'Sinal — portas de sinal (continuação)');
@@ -505,6 +521,11 @@ export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: 
   if (e.over16) {
     pdf.setTextColor(...ALERT);
     pdf.text(`Atenção: circuito de power com ${fmt(e.maxCircuitA, 1)} A — acima de 16 A. Verificar cabos CE.`, 14, py);
+    py += 4.5;
+  }
+  if (r.unlinked > 0) {
+    pdf.setTextColor(...ALERT);
+    pdf.text(unlinkedNote(r), 14, py);
   }
   pdfCopyright(pdf, W, 201);
   continuationPages(pdf, pwrTable, pwrHead, 'Power — circuitos CE (continuação)');

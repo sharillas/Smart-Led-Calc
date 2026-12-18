@@ -64,6 +64,8 @@ export type ProjectInput = {
   screens: ScreenInput[];
   /** Mesa do Draw: quando existe, `compute()` usa `computeLayout` (ecrãs mascarados). */
   layout?: Layout | null;
+  /** Só `computeLayout`: circuitos pela regra da 2.1.0 (paridade da coluna), para revalidar o picking de projetos antigos. */
+  legacyRouting?: boolean;
 };
 
 export type ScreenResult = {
