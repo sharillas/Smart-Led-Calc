@@ -1,5 +1,5 @@
 /** Plataforma onde a app corre (injetável nos testes). */
-export type Platform = { ua: string; standalone: boolean };
+export type Platform = { ua: string; standalone: boolean; /** `navigator.maxTouchPoints` (o iPadOS finge ser um Mac). */ maxTouchPoints?: number };
 
 export function currentPlatform(): Platform {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
@@ -11,12 +11,15 @@ export function currentPlatform(): Platform {
   }
   // Safari do iOS antigo: navigator.standalone em vez do display-mode.
   if ((navigator as Navigator & { standalone?: boolean }).standalone === true) standalone = true;
-  return { ua, standalone };
+  const maxTouchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0;
+  return { ua, standalone, maxTouchPoints };
 }
 
 /** iPhone/iPad no browser (não instalado): o Safari pode apagar o IndexedDB de sites pouco usados. */
 export function isIosBrowser(p: Platform): boolean {
-  return /iPhone|iPad/.test(p.ua) && !p.standalone;
+  // iPadOS 13+ envia o UA de um Mac; só o ecrã tátil o distingue de um portátil.
+  const ipados = /Macintosh/.test(p.ua) && (p.maxTouchPoints ?? 0) > 1;
+  return (/iPhone|iPad/.test(p.ua) || ipados) && !p.standalone;
 }
 
 const PERSIST_KEY = 'slc.persistAsked';

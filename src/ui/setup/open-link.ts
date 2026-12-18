@@ -28,11 +28,16 @@ function summary(p: Project): HTMLElement {
   );
 }
 
+/** Fecha a folha "Guardar nos meus projetos" aberta, se houver (sem navegar). */
+let current: (() => void) | null = null;
+
 /**
  * Abrir um link `#p=…` recebido: folha "Guardar nos meus projetos" → `upsertImported` → `#setup/<id>`.
  * Cancelar (ou Esc) volta a `#setup`; um link inválido avisa e volta a `#setup`. Resolve quando a folha fecha.
  */
 export async function openReceivedLink(hash: string): Promise<void> {
+  // Hash em que a folha abriu: Cancelar só volta a `#setup` se ainda for este (um Back não se desfaz).
+  const origin = window.location.hash;
   let incoming: Project;
   try {
     incoming = await decodeShareLink(hash);
@@ -46,12 +51,19 @@ export async function openReceivedLink(hash: string): Promise<void> {
     ? `Atualizar o projeto ${existing.name || 'sem nome'} (mantém o que já está separado)`
     : 'Recebeste este projeto por link. Guarda-o para preparar a lista neste dispositivo.';
 
+  // Outro `#p=` com a folha anterior ainda aberta: a anterior fecha-se (resolve) sem navegar e abre-se a nova.
+  current?.();
   return new Promise((resolve) => {
     let busy = false;
     const leave = (): void => {
-      window.location.hash = '#setup';
+      if (window.location.hash === origin) window.location.hash = '#setup';
       resolve();
     };
+    const supersede = (): void => {
+      sheet.close();
+      resolve();
+    };
+    current = supersede;
     const sheet = openSheet({
       title: 'Guardar nos meus projetos',
       body: el('div', { class: 'ol' }, el('p', { class: `ol-intro${existing ? ' ol-intro--upd' : ''}` }, intro), summary(incoming)),

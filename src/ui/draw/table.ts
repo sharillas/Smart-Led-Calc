@@ -33,8 +33,7 @@ export function cellInfo(state: DrawState, r: ProjectResult): (CellInfo | undefi
 }
 
 /**
- * Células da mesa na reta de `a` a `b` (inclusive, por esta ordem), em coordenadas de célula: um passo por
- * unidade do maior desvio (|Δcol| ou |Δlinha|). Serve para o arrasto rápido não deixar buracos entre
+ * Células da mesa na reta de `a` a `b` (inclusive, por esta ordem), em coordenadas de célula: caminho 4-ligado (cada passo muda só a coluna ou só a linha; uma diagonal (0,0)→(3,3) dá 7 células). Serve para o arrasto rápido não deixar buracos entre
  * duas amostras do ponteiro.
  */
 export function cellsOnLine(a: number, b: number): number[] {
@@ -42,17 +41,34 @@ export function cellsOnLine(a: number, b: number): number[] {
   const c0 = a % LAYOUT_COLS;
   const dr = Math.floor(b / LAYOUT_COLS) - r0;
   const dc = (b % LAYOUT_COLS) - c0;
-  const steps = Math.max(Math.abs(dr), Math.abs(dc));
-  const out: number[] = [];
-  for (let k = 0; k <= steps; k++) {
-    const t = steps === 0 ? 0 : k / steps;
-    out.push((r0 + Math.round(dr * t)) * LAYOUT_COLS + c0 + Math.round(dc * t));
+  // Caminho 4-ligado: cada passo muda só a coluna OU só a linha (nunca as duas), para um traço na diagonal
+  // não deixar tiles só em contacto pelo canto (que não são o mesmo ecrã). Em cada passo avança-se no eixo
+  // cujo meio-passo fica mais atrás na reta ideal; num empate, primeiro em x e depois em y.
+  const nx = Math.abs(dc);
+  const ny = Math.abs(dr);
+  const sx = Math.sign(dc);
+  const sy = Math.sign(dr);
+  let r = r0;
+  let c = c0;
+  let ix = 0;
+  let iy = 0;
+  const out: number[] = [r * LAYOUT_COLS + c];
+  while (ix < nx || iy < ny) {
+    if (iy >= ny || (ix < nx && (1 + 2 * ix) * ny <= (1 + 2 * iy) * nx)) {
+      c += sx;
+      ix++;
+    } else {
+      r += sy;
+      iy++;
+    }
+    out.push(r * LAYOUT_COLS + c);
   }
   return out;
 }
 
-function label(i: number, on: boolean): string {
-  return `${on ? 'Tile pintado' : 'Vazio'} · coluna ${(i % LAYOUT_COLS) + 1} linha ${Math.floor(i / LAYOUT_COLS) + 1}`;
+/** `extra`: o circuito (vista Sinal: `circuito 3`) ou a fase (vista Power: `L2`) do tile, para quem não vê as cores. */
+function label(i: number, on: boolean, extra = ''): string {
+  return `${on ? 'Tile pintado' : 'Vazio'} · coluna ${(i % LAYOUT_COLS) + 1} linha ${Math.floor(i / LAYOUT_COLS) + 1}${extra ? ` · ${extra}` : ''}`;
 }
 
 /**
@@ -173,6 +189,7 @@ export function createTable(store: DrawStore) {
       const x = info[i];
       let klass = 'dw-cell';
       let n = '';
+      let extra = '';
       if (x) {
         klass += ' is-on';
         if (state.view === 'plano') {
@@ -181,9 +198,11 @@ export function createTable(store: DrawStore) {
           klass += ` c-${x.circuit % PAL_N}`;
           // Como no artboard: o número do circuito em todos os tiles dele.
           n = String(x.circuit + 1);
+          extra = `circuito ${n}`;
         } else {
           klass += ` ph-${x.phase}`;
           n = `L${x.phase + 1}`;
+          extra = n;
         }
       }
       const key = `${klass}|${n}`;
@@ -191,11 +210,10 @@ export function createTable(store: DrawStore) {
       const b = cells[i];
       const span = nums[i];
       if (!b || !span) continue;
-      const wasOn = (cache[i] ?? '').includes(' is-on');
       cache[i] = key;
       b.className = klass;
       span.textContent = n;
-      if (wasOn !== Boolean(x)) b.setAttribute('aria-label', label(i, Boolean(x)));
+      b.setAttribute('aria-label', label(i, Boolean(x), extra));
     }
   }
 

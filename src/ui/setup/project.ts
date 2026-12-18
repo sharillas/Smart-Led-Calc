@@ -576,9 +576,12 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
     if (busy) return;
     busy = true;
     const name = p.name || 'Sem nome';
+    // Com a eliminação em curso, Esc fecha a folha mas `busy` só se liberta quando ela termina.
+    let deleting = false;
     const go = async (): Promise<void> => {
       sheet.buttons.forEach((b) => (b.disabled = true));
       deleted = true;
+      deleting = true;
       try {
         // Gravações pendentes primeiro: nenhuma volta a criar o projeto depois de apagado.
         await saving;
@@ -591,6 +594,7 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
         sheet.close();
         toast('Não foi possível apagar o projeto');
       } finally {
+        deleting = false;
         busy = false;
       }
     };
@@ -608,7 +612,9 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
         },
         { label: 'Apagar', id: 'pd-go', danger: true, onClick: () => void go() },
       ],
-      onClose: () => (busy = false),
+      onClose: () => {
+        if (!deleting) busy = false;
+      },
     });
   }
 

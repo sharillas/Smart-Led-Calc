@@ -498,3 +498,37 @@ test('cartão: origem "criado no Draw" e tiles reais do layout', async () => {
   expect(card.querySelector('.pcard__note')!.textContent).toBe('criado no Draw');
   expect(card.querySelector('.pcard__meta')!.textContent).toContain('2 ecrãs · 6 tiles');
 });
+
+test('Apagar projeto: Esc durante a eliminação em curso não liberta o botão (busy mantém-se até terminar)', async () => {
+  const projects = await import('../src/storage/projects');
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const spy = vi.spyOn(projects, 'deleteProject').mockImplementation(() => gate);
+  try {
+    const p = await drawProject();
+    window.location.hash = '#setup/' + p.id;
+    await open(p);
+    $<HTMLButtonElement>('#pl-delete').click();
+    await until(() => !!$('[role="dialog"]'));
+    $<HTMLButtonElement>('#pd-go').click();
+    await until(() => spy.mock.calls.length === 1);
+    // Esc com a eliminação ainda a decorrer: a folha fecha, a página continua "ocupada".
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await until(() => !$('[role="dialog"]'));
+    $<HTMLButtonElement>('#pl-draw').click();
+    expect(window.location.hash).toBe('#setup/' + p.id);
+    $<HTMLButtonElement>('#pl-delete').click();
+    await new Promise((r) => setTimeout(r, 20));
+    expect($('[role="dialog"]')).toBeNull();
+    // Terminada a eliminação, a página volta a responder.
+    release();
+    await until(() => window.location.hash === '#setup');
+    await until(() => document.body.textContent?.includes('Projeto apagado') ?? false);
+    $<HTMLButtonElement>('#pl-draw').click();
+    expect(window.location.hash).toBe('#draw/' + p.id);
+  } finally {
+    release();
+    spy.mockRestore();
+    window.location.hash = '';
+  }
+});

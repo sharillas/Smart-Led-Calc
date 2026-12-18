@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import type { Catalog } from '../src/core/types';
+import { getCatalog } from '../src/data/catalog';
 import { createDrawStore, DRAW_KEY } from '../src/ui/draw/store';
 
 /** Storage falso em memória (o mesmo objeto simula "recarregar a página"). */
@@ -177,4 +179,35 @@ test('contexto de edição inválido no rascunho é ignorado (fica a mesa)', () 
     expect(s.get().layout.cells).toEqual([1]);
     expect(s.get().editing).toBeNull();
   }
+});
+
+test('brandId valida-se contra o catálogo passado, não o global', () => {
+  const g = getCatalog();
+  const base = g.brands[0]!;
+  // Catálogo próprio: nenhuma das marcas do global (`reto`…), só estas duas.
+  const own: Catalog = { ...g, brands: [{ ...base, id: 'so-aqui' }, { ...base, id: 'tambem-aqui' }] };
+
+  // Defeito: a primeira marca do catálogo passado.
+  expect(createDrawStore({}, null, own).get().brandId).toBe('so-aqui');
+  // Inicial: uma marca do global que o catálogo passado não tem cai para a primeira; uma do passado vale.
+  expect(createDrawStore({ brandId: 'reto' }, null, own).get().brandId).toBe('so-aqui');
+  expect(createDrawStore({ brandId: 'tambem-aqui' }, null, own).get().brandId).toBe('tambem-aqui');
+  // set / setBrand: ignoram a marca do global.
+  const s = createDrawStore({ brandId: 'tambem-aqui' }, null, own);
+  s.setBrand('reto');
+  expect(s.get().brandId).toBe('tambem-aqui');
+  s.set({ brandId: 'reto' });
+  expect(s.get().brandId).toBe('tambem-aqui');
+  s.setBrand('so-aqui');
+  expect(s.get().brandId).toBe('so-aqui');
+
+  // Rascunho gravado com a marca de outro catálogo: ignorada; a de este, aceite.
+  const st = memStorage();
+  const layout = { cols: 24, rows: 12, cells: [], maxPort: 16, pack: 'h' };
+  st.setItem(DRAW_KEY, JSON.stringify({ layout, brandId: 'reto' }));
+  expect(createDrawStore({}, st, own).get().brandId).toBe('so-aqui');
+  st.setItem(DRAW_KEY, JSON.stringify({ layout, brandId: 'tambem-aqui' }));
+  expect(createDrawStore({}, st, own).get().brandId).toBe('tambem-aqui');
+  // E o mesmo rascunho com o catálogo global: `tambem-aqui` não existe lá.
+  expect(createDrawStore({}, st, g).get().brandId).toBe(g.brands[0]!.id);
 });

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import * as layoutMod from '../src/core/layout';
 import { getCatalog } from '../src/data/catalog';
 import { createDrawStore } from '../src/ui/draw/store';
 import { cellsOnLine } from '../src/ui/draw/table';
@@ -97,7 +98,7 @@ test('arrastar pinta 3 células, uma vez cada; Sinal: c-0 e número 1 no início
   drag(root, [50, 51, 51, 52]);
   expect(on(root)).toEqual([50, 51, 52]);
   expect(fn).toHaveBeenCalledTimes(3);
-  expect(cell(root, 51).getAttribute('aria-label')).toBe('Tile pintado · coluna 4 linha 3');
+  expect(cell(root, 51).getAttribute('aria-label')).toBe('Tile pintado · coluna 4 linha 3 · circuito 1');
   // Sinal (defeito): ecrã 3 × 1, coluna par de baixo para cima → início na primeira coluna.
   expect(cell(root, 50).classList.contains('c-0')).toBe(true);
   expect(cell(root, 50).textContent).toBe('1');
@@ -265,7 +266,7 @@ test('destroy tira as subscrições', () => {
   expect(cell(root, 0)?.classList.contains('is-on') ?? false).toBe(false);
 });
 
-test('arrasto rápido: duas amostras a 6 colunas na mesma linha pintam as 7 células; diagonal (0,0)→(3,3) pinta 4', () => {
+test('arrasto rápido: duas amostras a 6 colunas na mesma linha pintam as 7 células; diagonal (0,0)→(3,3) pinta 7 ligadas', () => {
   const store = createDrawStore({}, null);
   const fn = vi.fn();
   store.subscribe(fn);
@@ -283,17 +284,84 @@ test('arrasto rápido: duas amostras a 6 colunas na mesma linha pintam as 7 cél
   expect(on(root)).toEqual([100, 101, 102, 103, 104]);
   root.querySelector<HTMLButtonElement>('[data-tool="paint"]')!.click();
   drag(root, [0, 75]);
-  expect(on(root).filter((i) => i < 100)).toEqual([0, 25, 50, 75]);
+  // Diagonal: caminho 4-ligado (x e depois y), sem tiles só em contacto pelo canto.
+  expect(on(root).filter((i) => i < 100)).toEqual([0, 1, 25, 26, 50, 51, 75]);
 });
 
 test('cellsOnLine: reta em coordenadas de célula, extremos incluídos', () => {
   expect(cellsOnLine(50, 56)).toEqual([50, 51, 52, 53, 54, 55, 56]);
   expect(cellsOnLine(56, 50)).toEqual([56, 55, 54, 53, 52, 51, 50]);
-  expect(cellsOnLine(0, 75)).toEqual([0, 25, 50, 75]);
+  // Diagonal: 4-ligada (Review Focus 2) — (0,0)→(3,3) são 7 células, cada passo muda coluna OU linha.
+  expect(cellsOnLine(0, 75)).toEqual([0, 1, 25, 26, 50, 51, 75]);
+  expect(cellsOnLine(75, 0)).toEqual([75, 74, 50, 49, 25, 24, 0]);
+  expect(cellsOnLine(3, 24)).toHaveLength(5); // (0,3)→(1,0): 3 + 1 passos
   expect(cellsOnLine(2, 2 + 24 * 5)).toEqual([2, 26, 50, 74, 98, 122]);
   expect(cellsOnLine(7, 7)).toEqual([7]);
-  // Declive 1:2 — sem buracos (cada passo muda no máximo 1 coluna e 1 linha).
+  // Declive 1:2 — 4-ligado: 4 + 2 passos, cada um muda só a coluna ou só a linha.
   const l = cellsOnLine(0, 2 * 24 + 4);
-  expect(l).toHaveLength(5);
-  for (let k = 1; k < l.length; k++) expect(Math.abs((l[k]! % 24) - (l[k - 1]! % 24))).toBeLessThanOrEqual(1);
+  expect(l).toHaveLength(7);
+  expect(l[0]).toBe(0);
+  expect(l[l.length - 1]).toBe(2 * 24 + 4);
+  for (const path of [l, cellsOnLine(0, 75), cellsOnLine(60, 7 * 24 + 1), cellsOnLine(5 * 24 + 20, 24 + 2)]) {
+    for (let k = 1; k < path.length; k++) {
+      const dc = Math.abs((path[k]! % 24) - (path[k - 1]! % 24));
+      const dr = Math.abs(Math.floor(path[k]! / 24) - Math.floor(path[k - 1]! / 24));
+      expect(dc + dr).toBe(1);
+    }
+  }
+});
+
+test('arrastar na diagonal pinta um único ecrã ligado (nunca tiles só em contacto pelo canto)', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  drag(root, [0, 75]);
+  expect(store.result().screens.length).toBe(1);
+  expect(store.get().layout.cells).toEqual([0, 1, 25, 26, 50, 51, 75]);
+});
+
+test('aria-label inclui o circuito na vista Sinal e a fase (L1…) na Power; o Plano não leva sufixo', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  // Dois ecrãs de 3 × 1, um por circuito.
+  drag(root, [50, 51, 52]);
+  drag(root, [122, 123, 124]);
+  const base = (i: number) => `Tile pintado · coluna ${(i % 24) + 1} linha ${Math.floor(i / 24) + 1}`;
+  const numbers = [50, 51, 52, 122, 123, 124].map((i) => cell(root, i).textContent);
+  expect(new Set(numbers)).toEqual(new Set(['1', '2']));
+  for (const i of [50, 51, 52, 122, 123, 124]) {
+    expect(cell(root, i).getAttribute('aria-label')).toBe(`${base(i)} · circuito ${cell(root, i).textContent}`);
+  }
+  // Células vazias: sem sufixo.
+  expect(cell(root, 60).getAttribute('aria-label')).toBe('Vazio · coluna 13 linha 3');
+
+  root.querySelector<HTMLButtonElement>('[data-view="power"]')!.click();
+  for (const i of [50, 51, 52, 122, 123, 124]) {
+    expect(cell(root, i).textContent).toMatch(/^L[123]$/);
+    expect(cell(root, i).getAttribute('aria-label')).toBe(`${base(i)} · ${cell(root, i).textContent}`);
+  }
+  expect(cell(root, 60).getAttribute('aria-label')).toBe('Vazio · coluna 13 linha 3');
+
+  root.querySelector<HTMLButtonElement>('[data-view="plano"]')!.click();
+  expect(cell(root, 50).getAttribute('aria-label')).toBe(base(50));
+
+  // Voltar ao Sinal repõe o circuito; apagar um tile tira-lhe o sufixo.
+  root.querySelector<HTMLButtonElement>('[data-view="sinal"]')!.click();
+  expect(cell(root, 50).getAttribute('aria-label')).toBe(`${base(50)} · circuito ${cell(root, 50).textContent}`);
+  store.paint(50, false);
+  expect(cell(root, 50).getAttribute('aria-label')).toBe('Vazio · coluna 3 linha 3');
+});
+
+test('re-render da mesa não corre quando só o nome (ou a ferramenta) muda', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  drag(root, [50, 51]);
+  const spy = vi.spyOn(layoutMod, 'detectScreens');
+  store.setName('Outro nome');
+  store.setTool('erase');
+  store.setTool('paint');
+  expect(spy).not.toHaveBeenCalled();
+  // Mudar a vista refaz a mesa.
+  store.setView('power');
+  expect(spy).toHaveBeenCalled();
+  spy.mockRestore();
 });

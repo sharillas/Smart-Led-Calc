@@ -117,10 +117,14 @@ export function openImport(deps: ImportDeps = {}): Promise<void> {
       scanner = scan(
         video,
         (text) => {
+          // O detetor continua a ler o mesmo QR várias vezes por segundo: com uma importação a decorrer, avisa.
+          if (busy) {
+            toast('Importação em curso');
+            return;
+          }
           scanner = null;
           stopScan();
           void (async () => {
-            if (busy) return;
             busy = true;
             sync();
             try {

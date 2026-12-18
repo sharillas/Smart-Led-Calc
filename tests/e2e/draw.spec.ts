@@ -51,7 +51,7 @@ for (const s of SIZES) {
     );
     await expect(page.locator('#dw-send')).toBeEnabled();
     await expect(cell(page, idx(5, 2))).toHaveText('1');
-    await expect(cell(page, idx(5, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 6');
+    await expect(cell(page, idx(5, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 6 · circuito 1');
 
     await page.locator('[data-view="power"]').click();
     await expect(cell(page, idx(2, 2))).toHaveText('L1');

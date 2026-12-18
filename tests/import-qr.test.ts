@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { clear } from 'idb-keyval';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { projectStore } from '../src/storage/db';
-import { getProject, newProject } from '../src/storage/projects';
+import { getProject, listProjects, newProject } from '../src/storage/projects';
 import { encodeShareLink } from '../src/storage/share';
 import { openImport } from '../src/ui/setup/import-sheet';
 
@@ -78,4 +78,19 @@ test('fechar a folha (Esc) ou mudar de separador desliga a câmara', async () =>
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await closed;
   expect(f.stop).toHaveBeenCalledTimes(2);
+});
+
+test('QR lido enquanto uma importação decorre: ignorado, com toast "Importação em curso"', async () => {
+  const f = fakeScan();
+  const p = newProject({ name: 'Feira QR dupla', screens: [{ wM: 3, hM: 2 }] });
+  const { url } = await encodeShareLink(p, 'https://led.smartvideo.tech/');
+  const closed = openImport({ qr: true, scan: f.scan });
+  $<HTMLButtonElement>('[data-tab="qr"]').click();
+  $<HTMLButtonElement>('#imp-qr-toggle').click();
+  f.emit(url); // arranca a importação
+  f.emit(url); // o detetor lê o mesmo QR outra vez enquanto a primeira decorre
+  expect(toastText()).toBe('Importação em curso');
+  await closed;
+  expect(toastText()).toBe('Projeto importado');
+  expect((await listProjects()).filter((x) => x.id === p.id)).toHaveLength(1);
 });

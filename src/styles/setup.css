@@ -118,11 +118,15 @@
   background: var(--panel);
   color: inherit;
   text-decoration: none;
-  animation: pcard-rise var(--m200) var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
   transition:
     border-color var(--m150) var(--ease),
     transform var(--m150) var(--ease);
+}
+
+/* Entrada em cascata só na primeira montagem da lista (a classe sai no fim da animação). */
+.pcard.is-fresh {
+  animation: pcard-rise var(--m200) var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
 }
 
 .pcard:hover {
@@ -1220,11 +1224,6 @@
   border-right-color: var(--accent);
   border-bottom-color: var(--accent);
   background: var(--panel2);
-}
-
-/* Cartões redesenhados depois de uma alteração: sem a entrada em cascata outra vez. */
-.pcard--still {
-  animation: none;
 }
 
 /* Painel direito sem projeto (painel L1). */

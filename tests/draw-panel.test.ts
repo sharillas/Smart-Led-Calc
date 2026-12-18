@@ -186,3 +186,11 @@ test('destroy tira a subscrição', () => {
   store.paint(0, true);
   expect(txt('#dw-tt')).toBe('76');
 });
+
+test('sem navigator.clipboard: "Não foi possível copiar" (sem rebentar)', async () => {
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  mountDrawPanel(root, storeWith(SHAPE), catalog);
+  q<HTMLButtonElement>('#dw-copy').click();
+  await vi.waitFor(() => expect(document.querySelector('.toast__msg')?.textContent).toBe('Não foi possível copiar'));
+  expect(writeText).not.toHaveBeenCalled();
+});
