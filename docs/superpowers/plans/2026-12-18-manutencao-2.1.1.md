@@ -94,9 +94,54 @@
 
 ---
 
+### Task 3b: Draw — ferramenta "Ligar" (ligações manuais de sinal e power)
+
+Aprovada pelo dono (18 dez): uma ferramenta **Ligar**; os circuitos de power são os mesmos do sinal (como em toda a app); o **primeiro tile tocado é o início do circuito** (onde entra o cabo da porta); **Repor automático** volta à serpentina. O desenho manual fica no projeto e viaja no link e no `.ledcalc`.
+
+**Files:** Modify `src/core/types.ts`, `src/core/layout.ts`, `src/core/layout-compute.ts`, `src/ui/draw/{store,table,toolbar,view,panel}.ts`, `src/styles/draw.css`. Tests: `tests/layout.test.ts`, `tests/layout-compute.test.ts`, `tests/draw-store.test.ts`, `tests/draw-view.test.ts`, `tests/draw-panel.test.ts`, `tests/share.test.ts`, `tests/e2e/draw.spec.ts` (se existir; senão o spec do Draw que houver).
+
+**Interfaces:**
+- `Layout.manual?: number[][]` — circuitos manuais, cada um a lista **ordenada** de células globais (`row*24+col`); ausente/`undefined` = automático (serpentina). Nunca gravar `manual: []` (vazio ⇒ remover a chave).
+- `pruneManual(l: Layout): number[][] | undefined` (puro, em `layout.ts`): remove células que já não estão em `cells`, corta cada circuito onde dois tiles consecutivos **não** são 4-adjacentes e onde passa `maxPort`, descarta circuitos vazios, devolve `undefined` quando não sobra nenhum. É a única regra de saneamento — usada por `normalizeLayout`, pelo store (depois de pintar/apagar/mudar `maxPort`) e por `computeLayout`.
+- `normalizeLayout`: `manual` opcional; se presente tem de ser array de arrays de inteiros em `[0,288)`, cada célula em `cells`, **nenhuma célula em dois circuitos**; caso contrário `RangeError('Layout inválido')`; depois `pruneManual`.
+- `routeScreen(s, maxPort, manual?: number[][], cols = 24)`: com `manual`, devolve os circuitos manuais cujo primeiro tile pertence ao ecrã `s`, pela ordem do array, em `TilePos` relativos à caixa; sem `manual`, a serpentina atual. Tiles do ecrã sem circuito manual **não** entram em nenhum circuito.
+- `ScreenResult.unlinked?: number` — tiles do ecrã sem circuito (só com `manual`); `0` caso contrário. `ProjectResult.unlinked: number` (soma; `0` sem layout).
+- `computeLayout`: `tt`, área, peso, caixas e estrutura continuam a contar **todos** os tiles; circuitos/portas/elétrica só os ligados; `stockOrder` = 0 nos tiles por ligar; `r.layout` copia também `manual` (array novo).
+- Store: `DrawTool` ganha `'link'`. `link(i): 'added' | 'started' | 'cut' | 'closed' | 'ignored'` e `linkEnd(): void`, `resetManual(): void`; estado interno `open: number | null` (índice do circuito em construção em `layout.manual`, **não** persistido). Regras de `link(i)`:
+  1. `i` não pintado → fecha o circuito aberto (`open = null`) e devolve `'closed'`.
+  2. `i` já ligado em algum circuito → esse circuito fica truncado **antes** de `i` (remove `i` e tudo o que vem depois; se ficar vazio desaparece); `open = null`; devolve `'cut'`.
+  3. Há circuito aberto, o último tile é 4-adjacente a `i` e o circuito tem `< maxPort` tiles → acrescenta; `'added'`.
+  4. Caso contrário → novo circuito `[i]` no fim de `manual`, `open` aponta para ele; `'started'`. (A vista mostra `toast('Limite de N tiles por porta — novo circuito')` quando o motivo foi o limite e `toast('Tile não adjacente — novo circuito')` quando foi a adjacência; o store expõe o motivo em `lastReason: 'cap' | 'jump' | null`.)
+  5. Ao passar a ter `manual`, as células que ainda não estão em nenhum circuito ficam "por ligar" (grey). Tudo via `set({layout:{...}})` para o rascunho `slc.draw` gravar `manual` (readDraft valida com `normalizeLayout`, que já aceita `manual`).
+  - `paint`/`setMaxPort` passam o layout por `pruneManual` (apagar um tile corta o circuito nesse ponto; a cauda continua como circuito próprio).
+  - `resetManual()`: remove `manual` (layout sem a chave), `open = null`.
+  - `setTool(tool)`: mudar de ferramenta fecha o circuito aberto; escolher `'link'` com `view === 'plano'` muda a vista para `'sinal'`.
+- Table: com `tool === 'link'` o `pointerdown` chama `store.link(i)`; o arrasto aplica `link` a cada célula do caminho 4-ligado (`cellsOnLine` da Task 2) sem repetir; **pointerup depois de um arrasto que passou por ≥ 2 células fecha o circuito** (`linkEnd`); um toque simples deixa-o aberto para continuar toque a toque. Teclado: Espaço/Enter com `link` chama `link(i)`; Esc chama `linkEnd()`. Render: nas vistas Sinal/Power o tile inicial de cada circuito ganha `is-start` (anel); com `manual`, tiles sem circuito ganham `is-unlinked` (cinzento, sem número) e `aria-label` termina em `· por ligar`; o tile inicial tem `· início`.
+- Toolbar: segmento Ferramenta passa a Pintar / Apagar / **Ligar** / Mover (ícone de cabo: duas pontas ligadas por uma linha, 16 px, traço 2, como `HAND_ICON`). Quando `tool === 'link'` aparece uma segunda linha `dw-bar__row--link`: botão `Novo circuito` (`id="dw-link-new"`, chama `linkEnd`), botão `Repor automático` (`id="dw-link-reset"`, `disabled` sem `manual`; abre uma folha de confirmação igual à de "Limpar a mesa?" — título `Repor as ligações automáticas?`, texto `O desenho manual dos circuitos perde-se.`, botões `Cancelar` / `Repor` → `store.resetManual()` + `toast('Ligações automáticas repostas')`), e ajuda `Toca nos tiles pela ordem do cabo · toca num tile já ligado para cortar aí · solta o dedo para fechar o circuito`.
+- Panel/cabeçalho: com `manual`, a linha de resumo do Draw acrescenta ` · ligações manuais`; com `unlinked > 0` acrescenta ` · <n> tiles por ligar` com classe `is-warn`; **Enviar para o Setup** continua permitido. No Setup, o cabeçalho do projeto (`src/ui/setup/project.ts`) mostra, quando `r.unlinked > 0`, a linha `<n> tiles por ligar — sem circuito nem porta` com classe `is-warn`; a picking list não muda (os itens contam só os circuitos ligados).
+- Não mexe: Calculator, PDF (usa `circuitPath` — já honra o manual), picking list (circuitos só os ligados).
+
+- [ ] **Step 1 — testes falhados (core)** `tests/layout.test.ts`, `tests/layout-compute.test.ts`
+  - `pruneManual`: `{cells:[0,1,2,3], manual:[[0,1,2,3]], maxPort:2}` → `[[0,1],[2,3]]`; `manual:[[0,1,5]]` (5 não adjacente a 1) → `[[0,1],[5]]` se 5 ∈ cells, `[[0,1]]` se não; `manual:[[9]]` com 9 ∉ cells → `undefined`.
+  - `normalizeLayout` rejeita `manual:[[0],[0]]` (duplicado) e `manual:[[300]]`; aceita e devolve `manual` saneado; sem `manual` devolve objeto **sem** a chave.
+  - `routeScreen` com manual num 2×2 (cells 0,1,24,25): `manual:[[25,24,0,1]]` → um circuito com `TilePos` `[{row:1,col:1},{row:1,col:0},{row:0,col:0},{row:0,col:1}]`; `manual:[[0,1]]` → um circuito de 2 e `unlinked = 2` no `computeLayout`; `stockOrder` tem 0 nos tiles 24 e 25; `r.tt === 4`, `r.circuits.length === 1`.
+  - Dois ecrãs: cada circuito manual cai no ecrã do seu primeiro tile; a numeração global segue a ordem dos ecrãs.
+- [ ] **Step 2 — testes falhados (store)** `tests/draw-store.test.ts`
+  - Máquina de estados de `link`: sequência numa linha de 4 tiles com `maxPort 3`: `link(0)→'started'`, `link(1)→'added'`, `link(2)→'added'`, `link(3)→'started'` com `lastReason==='cap'` e `manual` `[[0,1,2],[3]]`; `link(24)` (não pintado) → `'closed'`; `link(1)` → `'cut'` e `manual` `[[0],[3]]`; `link(2)` → `'started'` (`lastReason === null`); `link(26)` pintado mas não adjacente → `'started'` com `lastReason==='jump'`.
+  - `paint(2,false)` com `manual:[[0,1,2,3]]` → `[[0,1],[3]]`; `setMaxPort(2)` com `[[0,1,2,3]]` → `[[0,1],[2,3]]`; `resetManual()` → `'manual' in layout === false`; `setTool('link')` com `view:'plano'` → `view==='sinal'`; rascunho `slc.draw` guarda e repõe `manual`.
+- [ ] **Step 3 — testes falhados (UI)** `tests/draw-view.test.ts`, `tests/draw-panel.test.ts`, `tests/share.test.ts`
+  - Toolbar tem 4 ferramentas; com `link` aparecem `#dw-link-new` e `#dw-link-reset` (disabled sem manual); confirmação de Repor.
+  - Table: `pointerdown` em tile pintado com `link` cria circuito; classes `is-start`/`is-unlinked`; `aria-label` com `· início` / `· por ligar`; arrasto por 3 células + `pointerup` fecha (o toque seguinte noutro tile adjacente começa circuito novo).
+  - Resumo com ` · ligações manuais` e ` · 2 tiles por ligar`.
+  - Share: `encodeShareLink`/`decodeShareLink` e `toLedcalc`/`fromLedcalc` preservam `manual`.
+- [ ] **Step 4:** RED → implementar → `npm test`, `npm run typecheck`, `npx playwright test` (390 e 1280) GREEN; screenshot `tmp/screens/draw-link-390.png` com um circuito manual e tiles por ligar, lido com `read_file`.
+- [ ] **Step 5: Commit** — `draw: ferramenta Ligar para desenhar os circuitos de sinal e power à mão`
+
+---
+
 ### Task 4: Release 2.1.1 (autorizada)
 
-- [ ] `npm version 2.1.1 --no-git-tag-version` + `npm run sync-version`; README: versão 2.1.1, nota dos cabos de rede (20/40 m, malha), rollback cita backup `led-calculator-2.1.0-*.tgz`; `scripts/deploy-prod.ps1` `$live = '2.1.0'`. `npm test`, `typecheck`, `build`, `npx playwright test` completo.
+- [ ] `npm version 2.1.1 --no-git-tag-version` + `npm run sync-version`; README: versão 2.1.1, nota dos cabos de rede (20/40 m, malha), secção Draw com a ferramenta Ligar, rollback cita backup `led-calculator-2.1.0-*.tgz`; `scripts/deploy-prod.ps1` `$live = '2.1.0'`. `npm test`, `typecheck`, `build`, `npx playwright test` completo.
 - [ ] Commit `release: 2.1.1`; `git push -u origin maint-2.1.1`; PR → `main` (merge commit); `git checkout main && git pull --ff-only`.
 - [ ] VPS: `scripts/deploy-prod.ps1` (backup `led-calculator-2.1.0-<data>.tgz`), `nginx -t` (sem alterações de conf), verificar `/` (200, CSP, no-cache, JS com `2.1.1`), smoke ao vivo 1280/390.
 - [ ] `git tag v2.1.1` em `main` + push; acompanhar o workflow; `gh release view v2.1.1` (final, latest), `latest.json` → 2.1.1.
