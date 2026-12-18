@@ -503,3 +503,29 @@ test('resumo: " · ligações manuais" e " · 2 tiles por ligar" (is-warn); sem 
   expect(hint.textContent!.endsWith(' · ligações manuais')).toBe(true);
   expect(hint.querySelector('.is-warn')).toBeNull();
 });
+
+test('Ligar: pointercancel comporta-se como pointerup (arrasto fecha; toque simples deixa aberto)', () => {
+  const store = lineStore([50, 51, 52, 53]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  const table = root.querySelector<HTMLElement>('.dw-table')!;
+  // Arrasto de 2 células interrompido: fecha o circuito, o toque seguinte (adjacente) começa outro.
+  pointer('pointerdown', cell(root, 50));
+  const spy = vi.spyOn(document, 'elementFromPoint').mockReturnValue(cell(root, 51));
+  pointer('pointermove', table, { clientX: 1, clientY: 1 });
+  spy.mockRestore();
+  pointer('pointercancel', table);
+  expect(store.get().layout.manual).toEqual([[50, 51]]);
+  pointer('pointerdown', cell(root, 52));
+  pointer('pointerup', table);
+  expect(store.get().layout.manual).toEqual([[50, 51], [52]]);
+  // Toque simples cancelado: o circuito continua aberto.
+  pointer('pointerdown', cell(root, 53));
+  pointer('pointercancel', table);
+  expect(store.get().layout.manual).toEqual([[50, 51], [52, 53]]);
+  // Depois do cancelamento não há traço pendente: um movimento solto não liga nada.
+  const spy2 = vi.spyOn(document, 'elementFromPoint').mockReturnValue(cell(root, 50));
+  pointer('pointermove', table, { clientX: 2, clientY: 2 });
+  spy2.mockRestore();
+  expect(store.get().layout.manual).toEqual([[50, 51], [52, 53]]);
+});

@@ -318,3 +318,35 @@ test('rascunho guarda e repõe manual; resultado usa-o', () => {
   st.setItem(DRAW_KEY, JSON.stringify({ layout: lineLayout([0, 1], 16, [[0], [0]]) }));
   expect(createDrawStore({}, st).get().layout.cells).toEqual([]);
 });
+
+test('open não fica obsoleto: depois de paint ou setMaxPort o toque seguinte não acrescenta ao circuito errado', () => {
+  const a = createDrawStore({ layout: lineLayout([0, 1, 2, 3]) }, null);
+  a.link(0);
+  a.link(1);
+  a.paint(0, false);
+  expect(a.get().layout.manual).toEqual([[1]]);
+  expect(a.link(2)).toBe('started');
+  expect(a.lastReason).toBeNull();
+  expect(a.get().layout.manual).toEqual([[1], [2]]);
+
+  const b = createDrawStore({ layout: lineLayout([0, 1, 2, 3, 4, 5]) }, null);
+  for (const i of [0, 1, 2, 3, 4]) b.link(i);
+  b.setMaxPort(4);
+  expect(b.get().layout.manual).toEqual([[0, 1, 2, 3], [4]]);
+  expect(b.link(5)).toBe('started');
+  expect(b.get().layout.manual).toEqual([[0, 1, 2, 3], [4], [5]]);
+});
+
+test('dois ecrãs: cada circuito manual cai no seu ecrã e result() numera globalmente pela ordem dos ecrãs', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 10, 11]) }, null);
+  expect(s.link(10)).toBe('started');
+  expect(s.link(11)).toBe('added');
+  expect(s.link(0)).toBe('started');
+  expect(s.lastReason).toBe('jump');
+  expect(s.link(1)).toBe('added');
+  const r = s.result();
+  expect(r.screens.map((x) => x.circuitSizes)).toEqual([[2], [2]]);
+  expect(r.circuits).toEqual([2, 2]);
+  expect(r.unlinked).toBe(0);
+  expect(r.stockOrder).toEqual([[1, 2], [3, 4]]);
+});

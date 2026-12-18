@@ -445,3 +445,33 @@ for (const s of SIZES) {
     await expect(page.locator('.dw-hint')).not.toContainText('ligações manuais');
   });
 }
+
+// ---- Barra de ferramentas numa linha (≥ 1200 px), com Pintar e com Ligar
+for (const w of [1200, 1280]) {
+  test(`barra: ferramentas, marca, tiles por porta e vista numa só linha a ${w} (Pintar e Ligar), sem separador solto`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: 820 });
+    await freshDraw(page);
+    const tops = async () => {
+      const sel = ['[aria-label="Ferramenta"]', '[aria-label="Vista"]', '#dw-maxport', '[aria-labelledby="dw-brand-lbl"]'];
+      const out: number[] = [];
+      for (const s of sel) out.push(Math.round((await page.locator(s).first().boundingBox())!.y));
+      return out;
+    };
+    const sameLine = (t: number[]) => Math.max(...t) - Math.min(...t) <= 12;
+    expect(sameLine(await tops())).toBe(true);
+    await page.locator('.dw-bar').screenshot({ path: `tmp/screens/draw-bar-${w}-pintar.png` });
+    await page.locator('[data-tool="link"]').click();
+    expect(sameLine(await tops())).toBe(true);
+    // Nenhum separador visível é o último filho visível da barra.
+    const lastVisibleIsSep = await page.evaluate(() => {
+      const kids = [...document.querySelector('.dw-bar')!.children].filter((c) => (c as HTMLElement).offsetParent !== null);
+      return kids[kids.length - 1]?.classList.contains('dw-bar__sep') ?? false;
+    });
+    expect(lastVisibleIsSep).toBe(false);
+    await page.locator('.dw-bar').screenshot({ path: `tmp/screens/draw-bar-${w}.png` });
+    if (w === 1280) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: 'tmp/screens/draw-bar-390.png' });
+    }
+  });
+}
