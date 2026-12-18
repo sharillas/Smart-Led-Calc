@@ -110,6 +110,7 @@ test('revalidatePicking num projeto pronto: ordem das chaves guardadas não impo
   const pronto = checkProject(withItems({ b: { status: 'done' }, a: { status: 'done' } }), 'Rui', items);
   expect(revalidatePicking(pronto, items, items).picking.checkedBy).toBe('Rui');
 });
+
 test("setItemStatus 'falta' sem missing define missing = 1; setMissing continua a mandar", () => {
   const p = newProject();
   expect(setItemStatus(p, 'a', 'falta').picking.items.a).toEqual({ status: 'falta', missing: 1 });

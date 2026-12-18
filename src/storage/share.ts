@@ -29,7 +29,7 @@ async function pipe(bytes: Uint8Array, t: CompressionStream | DecompressionStrea
 }
 
 /** Limite do payload descomprimido (link) e do texto de um `.ledcalc`: 1 MiB. */
-export const MAX_PAYLOAD = 1024 * 1024;
+const MAX_PAYLOAD = 1024 * 1024;
 
 /** Descomprime com teto: aborta a leitura assim que passa de `cap` bytes (protege contra "zip bombs"). */
 async function inflateCapped(bytes: Uint8Array, cap: number): Promise<Uint8Array> {
@@ -171,46 +171,42 @@ export function fromLedcalc(text: string): Project {
 }
 
 /** Mesmo `id` atualiza e mantém o `picking` revalidado; id novo cria. */
-export async function upsertImported(incomingRaw: Project): Promise<{ project: Project; action: 'created' | 'updated'; warnings: string[] }> {
+export async function upsertImported(incoming: Project): Promise<{ project: Project; action: 'created' | 'updated'; warnings: string[] }> {
   const at = new Date().toISOString();
-  const warnings = [...(importWarnings.get(incomingRaw) ?? [])];
-  // Marca que o catalogo nao conhece (projeto construido fora de `buildImported`): usa a predefinida e avisa.
-  let incoming = incomingRaw;
-  if (!getCatalog().brands.some((b) => b.id === incoming.brandId)) {
-    incoming = { ...incoming, brandId: newProject().brandId };
-    if (!warnings.includes('marca')) warnings.push('marca');
-  }
+  const warnings = [...(importWarnings.get(incoming) ?? [])];
   const existing = await getProject(incoming.id);
-  // Registo guardado corrompido (picking/layout invalidos ou calculo impossivel): o importado substitui-o.
-  if (existing && !isHealthy(existing)) {
-    const items = projectItems(incoming);
-    const ready = Object.keys(incoming.picking.items).length > 0 ? revalidatePicking(incoming, items, items) : incoming;
-    const createdAt = typeof existing.createdAt === 'string' ? existing.createdAt : incoming.createdAt;
-    const project = await saveProject({ ...ready, createdAt, source: { kind: incoming.source?.kind ?? 'link', at } });
-    return { project, action: 'updated', warnings };
-  }
-  if (!existing) {
+  // Novo, ou registo guardado estruturalmente corrompido (picking/layout invalidos): o importado fica no lugar dele.
+  if (!existing || !isHealthy(existing)) {
     // Picking vindo de .ledcalc: revalida contra a lista calculada ANTES de gravar (tira chaves velhas, prende `missing`).
     // Se o cálculo falhar (ex. marca desconhecida), lança e nada fica gravado.
     const items = projectItems(incoming);
     const ready = Object.keys(incoming.picking.items).length > 0 ? revalidatePicking(incoming, items, items) : incoming;
-    const project = await saveProject({ ...ready, source: { kind: incoming.source?.kind ?? 'link', at } });
-    return { project, action: 'created', warnings };
+    const createdAt = existing && typeof existing.createdAt === 'string' ? existing.createdAt : ready.createdAt;
+    const project = await saveProject({ ...ready, createdAt, source: { kind: incoming.source?.kind ?? 'link', at } });
+    return { project, action: existing ? 'updated' : 'created', warnings };
+  }
+  const nextItems = projectItems(incoming);
+  // Registo guardado so com a marca/controladora desconhecida (ex. versao mais nova): nao da para calcular a lista
+  // antiga; o picking guardado e revalidado contra a nova, sem o apagar.
+  let prevItems = nextItems;
+  try {
+    prevItems = projectItems(existing);
+  } catch {
+    /* mantem prevItems = nextItems */
   }
   const merged = revalidatePicking(
     { ...incoming, createdAt: existing.createdAt, picking: existing.picking, source: { kind: incoming.source?.kind ?? 'link', at } },
-    projectItems(existing),
-    projectItems(incoming),
+    prevItems,
+    nextItems,
   );
   return { project: await saveProject(merged), action: 'updated', warnings };
 }
 
-/** Registo guardado utilizavel: `picking.items` e objeto, `layout` valido (ou nulo) e a lista calcula. */
+/** Registo guardado estruturalmente utilizavel: `picking.items` e objeto e `layout` valido (ou nulo). */
 function isHealthy(p: Project): boolean {
   try {
     if (!isPlainObject(p.picking) || !isPlainObject(p.picking.items)) return false;
     if (p.layout != null) normalizeLayout(p.layout);
-    projectItems(p);
     return true;
   } catch {
     return false;

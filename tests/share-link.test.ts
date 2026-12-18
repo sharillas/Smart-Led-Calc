@@ -372,3 +372,51 @@ describe('robustez (2.1.1)', () => {
     expect(() => fromLedcalc(JSON.stringify(p))).toThrow('Ficheiro inválido');
   });
 });
+
+describe('reparacao so estrutural (2.1.1, ronda 1)', () => {
+  const doneAll = (p: Project): Project['picking'] => ({
+    items: Object.fromEntries(itemsOf(p).filter((i) => !i.warn).map((i) => [i.key, { status: 'done' as const }])),
+    checkedBy: 'Rui',
+    checkedAt: '2026-12-01T10:00:00.000Z',
+  });
+
+  test('registo guardado com marca desconhecida mas estrutura boa NAO e apagado', async () => {
+    const { set } = await import('idb-keyval');
+    const p = composite();
+    const picking = doneAll(p);
+    await set(p.id, { ...p, brandId: 'nao-existe', picking }, projectStore);
+    const r = await upsertImported(fromLedcalc(JSON.stringify(p)));
+    expect(r.action).toBe('updated');
+    const stored = (await getProject(p.id))!;
+    expect(stored.brandId).toBe(p.brandId);
+    expect(stored.picking.checkedBy).toBe('Rui');
+    expect(stored.picking.items).toEqual(picking.items);
+  });
+
+  test('registo guardado saudavel continua a fazer merge (picking guardado vence)', async () => {
+    const p = composite();
+    const picking = doneAll(p);
+    await saveProject({ ...p, picking });
+    const r = await upsertImported(fromLedcalc(JSON.stringify({ ...p, name: 'Renomeado' })));
+    expect(r.action).toBe('updated');
+    expect(r.project.name).toBe('Renomeado');
+    expect(r.project.picking).toEqual(picking);
+  });
+
+  test('link com layout de cells vazio e Link invalido', async () => {
+    const p = { ...newProject({ name: 'Vazio', createdBy: 'draw', screens: [{ wM: 1, hM: 1 }] }), schema: 2, layout: { cols: 24, rows: 12, cells: [], maxPort: 16, pack: 'h' } };
+    const enc = new TextEncoder().encode(JSON.stringify(p));
+    const stream = new Blob([enc]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    const payload = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await expect(decodeShareLink('#p=' + payload)).rejects.toThrow('Link inválido');
+  });
+
+  test('marca desconhecida via link: warnings [marca]', async () => {
+    const enc = await encodeShareLink({ ...composite(), brandId: 'nao-existe' }, BASE);
+    const r = await upsertImported(await decodeShareLink(enc.url));
+    expect(r.warnings).toEqual(['marca']);
+  });
+});
