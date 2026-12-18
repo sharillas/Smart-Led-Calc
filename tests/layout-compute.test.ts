@@ -75,3 +75,58 @@ test('computeLayout devolve o layout como copia', () => {
   expect(r.layout).not.toBe(inputL.layout);
   expect(r.layout!.cells).not.toBe(inputL.layout.cells);
 });
+
+// ---- Ligações manuais
+const sq = (manual?: number[][], maxPort = 16): ProjectInput & { layout: Layout } => ({
+  ...input,
+  layout: { ...L([0, 1, 24, 25], maxPort), ...(manual ? { manual } : {}) },
+});
+
+test('manual completo: um circuito na ordem dada, sem tiles por ligar', () => {
+  const m = computeLayout(sq([[25, 24, 0, 1]]), cat);
+  expect(m.tt).toBe(4);
+  expect(m.circuits).toEqual([4]);
+  expect(m.unlinked).toBe(0);
+  expect(m.screens[0]!.unlinked).toBe(0);
+  expect(m.stockOrder![0]).toEqual([3, 4, 2, 1]);
+  expect(m.layout!.manual).toEqual([[25, 24, 0, 1]]);
+});
+
+test('manual parcial: tiles por ligar contam em tt mas não em circuitos; stockOrder 0 neles', () => {
+  const m = computeLayout(sq([[0, 1]]), cat);
+  expect(m.tt).toBe(4);
+  expect(m.circuits.length).toBe(1);
+  expect(m.circuits).toEqual([2]);
+  expect(m.unlinked).toBe(2);
+  expect(m.screens[0]).toMatchObject({ tt: 4, circuits: 1, circuitSizes: [2], caixas: 1, unlinked: 2 });
+  expect(m.stockOrder![0]).toEqual([1, 2, 0, 0]);
+  expect(m.weightKg).toBeCloseTo(4 * cat.tile.weightKg);
+});
+
+test('sem manual: unlinked é 0 e r.layout não ganha a chave; r.layout.manual é um array novo', () => {
+  const a = computeLayout(sq(), cat);
+  expect(a.unlinked).toBe(0);
+  expect('manual' in a.layout!).toBe(false);
+  const src = [[0, 1]];
+  const b = computeLayout(sq(src), cat);
+  expect(b.layout!.manual).toEqual(src);
+  expect(b.layout!.manual).not.toBe(src);
+  expect(b.layout!.manual![0]).not.toBe(src[0]);
+});
+
+test('manual inconsistente é saneado pelo computeLayout (corta em maxPort e saltos)', () => {
+  const m = computeLayout(sq([[0, 1, 25, 24]], 3), cat);
+  expect(m.circuits).toEqual([3, 1]);
+  expect(m.unlinked).toBe(0);
+});
+
+test('dois ecrãs com manual: a numeração segue a ordem dos ecrãs', () => {
+  const l: Layout = { ...L([0, 1, 10, 11]), manual: [[11, 10], [0, 1]] };
+  const m = computeLayout({ ...input, layout: l }, cat);
+  expect(m.screens.map((s) => s.circuitSizes)).toEqual([[2], [2]]);
+  expect(m.stockOrder).toEqual([[1, 2], [4, 3]]);
+});
+
+test('compute() sem layout devolve unlinked 0', () => {
+  expect(compute({ ...input, screens: [{ wM: 2, hM: 1 }] }, cat).unlinked).toBe(0);
+});

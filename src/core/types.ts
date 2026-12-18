@@ -88,6 +88,8 @@ export type ScreenResult = {
   cells?: boolean[];
   /** Só em ecrãs do Draw: tiles de cada circuito pela ordem de cablagem (posições relativas à caixa). */
   circuitPath?: TilePos[][];
+  /** Só em ecrãs do Draw com ligações manuais: tiles sem circuito; `0` caso contrário. */
+  unlinked?: number;
 };
 
 export type ControllerUnits = {
@@ -143,6 +145,8 @@ export type ProjectResult = {
   socapex: number;
   polvos: number;
   stock: { brand: Brand; ok: boolean; missing: number };
+  /** Tiles sem circuito (só com ligações manuais no Draw); `0` nos restantes resultados. */
+  unlinked: number;
   /** Só com layout: por ecrã (length `tw*th`), ordem global 1-based de cada tile na cablagem; 0 nas células vazias. */
   stockOrder?: number[][];
   /** Só com layout: o layout que deu origem ao resultado. */
@@ -152,7 +156,18 @@ export type ProjectResult = {
 export type RatioInfo = ReturnType<typeof ratioInfo>;
 
 export type Pack = 'h' | 'v';
-export type Layout = { cols: number; rows: number; cells: number[]; maxPort: number; pack: Pack };
+export type Layout = {
+  cols: number;
+  rows: number;
+  cells: number[];
+  maxPort: number;
+  pack: Pack;
+  /**
+   * Circuitos desenhados à mão (ferramenta Ligar): cada um a lista ordenada de células globais `row*24+col`.
+   * Ausente = automático (serpentina). Nunca `[]` (vazio ⇒ sem a chave). Saneado por `pruneManual`.
+   */
+  manual?: number[][];
+};
 export const LAYOUT_COLS = 24;
 export const LAYOUT_ROWS = 12;
 export const MAX_PORT_MIN = 4;

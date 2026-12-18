@@ -18,10 +18,19 @@ const LEGEND: Record<DrawView, string> = {
   power: 'L1 âmbar · L2 azul · L3 verde · CE1+2 = L1, CE3+4 = L2, CE5+6 = L3',
 };
 
+const LEGEND_MANUAL = 'cor + número = circuito de sinal · anel = onde entra o cabo · cinzento = por ligar';
+
 /** Mesma mesa (células, N por porta, pack) e mesma marca: abrir o projeto não perde nada. */
 function sameTable(a: DrawState, l: Layout, brandId: string): boolean {
   const x = a.layout;
-  return x.maxPort === l.maxPort && x.pack === l.pack && a.brandId === brandId && x.cells.length === l.cells.length && x.cells.every((c, i) => c === l.cells[i]);
+  return (
+    x.maxPort === l.maxPort &&
+    x.pack === l.pack &&
+    a.brandId === brandId &&
+    x.cells.length === l.cells.length &&
+    x.cells.every((c, i) => c === l.cells[i]) &&
+    JSON.stringify(x.manual ?? null) === JSON.stringify(l.manual ?? null)
+  );
 }
 
 /**
@@ -62,8 +71,14 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     send,
   );
 
-  const toolbar = createToolbar(store, catalog);
-  const table = createTable(store);
+  const toolbar = createToolbar(store, catalog, { onResetManual: () => askResetManual() });
+  const table = createTable(store, {
+    // Ligar: avisa quando o circuito recomeça por causa do limite por porta ou de um salto.
+    onLink: (res, reason) => {
+      if (res !== 'started' || !reason) return;
+      toast(reason === 'cap' ? `Limite de ${store.get().layout.maxPort} tiles por porta — novo circuito` : 'Tile não adjacente — novo circuito');
+    },
+  });
   const legend = el('div', { class: 'dw-legend' });
   const hint = el('p', { class: 'dw-hint', 'aria-live': 'polite' });
 
@@ -101,6 +116,27 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     });
   }
 
+  function askResetManual(): void {
+    if (!store.get().layout.manual) return;
+    const sheet = openSheet({
+      title: 'Repor as ligações automáticas?',
+      body: el('p', { class: 'sheet__text' }, 'O desenho manual dos circuitos perde-se.'),
+      actions: [
+        { label: 'Cancelar', id: 'dw-reset-cancel', onClick: () => sheet.close() },
+        {
+          label: 'Repor',
+          id: 'dw-reset-go',
+          danger: true,
+          onClick: () => {
+            sheet.close();
+            store.resetManual();
+            toast('Ligações automáticas repostas');
+          },
+        },
+      ],
+    });
+  }
+
   // A mesa só depende do resultado (mesa + marca), da vista e do stock: escrever o nome ou trocar de ferramenta não a refaz.
   let drawn: { r: unknown; view: DrawView; stock: number } | null = null;
 
@@ -113,12 +149,17 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
       table.render(s, r, brand.stock);
       drawn = { r, view: s.view, stock: brand.stock };
     }
-    legend.textContent = LEGEND[s.view];
+    legend.textContent = s.layout.manual && s.view === 'sinal' ? LEGEND_MANUAL : LEGEND[s.view];
     const tt = r.tt;
-    hint.textContent =
-      tt === 0
-        ? 'Mesa vazia — escolhe Pintar e clica nos quadrados.'
-        : `${plural(r.screens.length, 'ecrã', 'ecrãs')} · ${plural(r.circuits.length, 'circuito', 'circuitos')} · ${fmtInt(r.controller.unitsNeeded)}× ${r.controller.ctrl.name} · cada ecrã é um conjunto de tiles ligados entre si`;
+    if (tt === 0) hint.textContent = 'Mesa vazia — escolhe Pintar e clica nos quadrados.';
+    else {
+      const base = `${plural(r.screens.length, 'ecrã', 'ecrãs')} · ${plural(r.circuits.length, 'circuito', 'circuitos')} · ${fmtInt(r.controller.unitsNeeded)}× ${r.controller.ctrl.name} · cada ecrã é um conjunto de tiles ligados entre si`;
+      // Com ligações manuais: aviso do que falta ligar (continua a poder enviar para o Setup).
+      hint.replaceChildren(
+        base + (s.layout.manual ? ' · ligações manuais' : ''),
+        ...(r.unlinked > 0 ? [el('span', { class: 'is-warn' }, ` · ${plural(r.unlinked, 'tile', 'tiles')} por ligar`)] : []),
+      );
+    }
     const editing = s.editing;
     send.disabled = tt === 0 || loading;
     send.textContent = editing ? 'Atualizar no Setup' : 'Enviar para o Setup';

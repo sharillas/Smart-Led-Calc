@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { wiringOrder } from '../src/core/routing';
-import { detectScreens, isAdjacent, layoutToScreens, normalizeLayout, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
+import { detectScreens, isAdjacent, layoutToScreens, normalizeLayout, pruneManual, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
 import type { Layout } from '../src/core/types';
 
 const L = (cells: number[], maxPort = 16): Layout => ({ cols: 24, rows: 12, cells, maxPort, pack: 'h' });
@@ -96,4 +96,48 @@ test('toggleCell fora de [0, 288) lanca RangeError', () => {
   expect(() => toggleCell(L([]), -1, true)).toThrow(RangeError);
   expect(() => toggleCell(L([]), 1.5, true)).toThrow(RangeError);
   expect(toggleCell(L([]), 287, true).cells).toEqual([287]);
+});
+
+// ---- Ligações manuais (ferramenta Ligar)
+const LM = (cells: number[], manual?: number[][], maxPort = 16): Layout => ({ ...L(cells, maxPort), ...(manual ? { manual } : {}) });
+
+test('pruneManual: corta em maxPort, em saltos e remove células apagadas', () => {
+  expect(pruneManual(LM([0, 1, 2, 3], [[0, 1, 2, 3]], 2))).toEqual([[0, 1], [2, 3]]);
+  expect(pruneManual(LM([0, 1, 5], [[0, 1, 5]]))).toEqual([[0, 1], [5]]);
+  expect(pruneManual(LM([0, 1], [[0, 1, 5]]))).toEqual([[0, 1]]);
+  expect(pruneManual(LM([0], [[9]]))).toBeUndefined();
+  expect(pruneManual(L([0, 1]))).toBeUndefined();
+  expect(pruneManual(LM([0, 1, 3], [[0, 1, 2, 3]]))).toEqual([[0, 1], [3]]);
+  expect(pruneManual(LM([0, 1], [[], [0, 1]]))).toEqual([[0, 1]]);
+});
+
+test('normalizeLayout: manual válido é saneado; duplicados e fora de gama rejeitados; sem manual não há chave', () => {
+  const base = { cols: 24, rows: 12, cells: [0, 1, 2, 5], maxPort: 16, pack: 'h' };
+  expect(normalizeLayout({ ...base, manual: [[2, 1], [0]] }).manual).toEqual([[2, 1], [0]]);
+  expect(normalizeLayout({ ...base, manual: [[0, 1, 5]] }).manual).toEqual([[0, 1], [5]]);
+  expect(() => normalizeLayout({ ...base, manual: [[0], [0]] })).toThrow(RangeError);
+  expect(() => normalizeLayout({ ...base, manual: [[300]] })).toThrow('Layout inválido');
+  expect(() => normalizeLayout({ ...base, manual: [[7]] })).toThrow(RangeError);
+  expect(() => normalizeLayout({ ...base, manual: 'x' })).toThrow(RangeError);
+  expect(() => normalizeLayout({ ...base, manual: [[1.5]] })).toThrow(RangeError);
+  expect('manual' in normalizeLayout(base)).toBe(false);
+  expect('manual' in normalizeLayout({ ...base, manual: [] })).toBe(false);
+  expect('manual' in normalizeLayout({ ...base, manual: [[]] })).toBe(false);
+  expect(() => normalizeLayout({ ...base, manual: [[9]] })).toThrow(RangeError);
+});
+
+test('routeScreen com manual: circuitos pela ordem dada, em posições relativas à caixa', () => {
+  const l = LM([0, 1, 24, 25], [[25, 24, 0, 1]]);
+  const [s] = detectScreens(l);
+  expect(routeScreen(s!, 16, l.manual)).toEqual([[{ row: 1, col: 1 }, { row: 1, col: 0 }, { row: 0, col: 0 }, { row: 0, col: 1 }]]);
+  expect(routeScreen(s!, 16, [[0, 1]])).toEqual([[{ row: 0, col: 0 }, { row: 0, col: 1 }]]);
+  // Sem manual continua a serpentina.
+  expect(routeScreen(s!, 16)).toEqual(routeScreen(s!, 16, undefined));
+});
+
+test('routeScreen com manual: cada circuito cai no ecrã do seu primeiro tile', () => {
+  const l = LM([0, 1, 10, 11], [[11, 10], [0, 1]]);
+  const [a, b] = detectScreens(l);
+  expect(routeScreen(a!, 16, l.manual)).toEqual([[{ row: 0, col: 0 }, { row: 0, col: 1 }]]);
+  expect(routeScreen(b!, 16, l.manual)).toEqual([[{ row: 0, col: 1 }, { row: 0, col: 0 }]]);
 });

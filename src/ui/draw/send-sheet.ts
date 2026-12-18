@@ -29,6 +29,7 @@ function itemsOf(p: Project): PickingItem[] {
 export function openSendToSetup(state: DrawState, existing: Project | null): Promise<Project | null> {
   const catalog = getCatalog();
   const layout: Layout = { ...state.layout, cells: [...state.layout.cells] };
+  if (state.layout.manual) layout.manual = state.layout.manual.map((c) => [...c]);
   const screens = detectScreens(layout);
   const brand = catalog.brands.find((b) => b.id === state.brandId);
   let mount: Mount = existing?.mount ?? 'chao';

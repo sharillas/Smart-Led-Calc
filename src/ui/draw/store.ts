@@ -1,11 +1,13 @@
 import { computeLayout } from '../../core/layout-compute';
-import { normalizeLayout } from '../../core/layout';
+import { normalizeLayout, pruneManual } from '../../core/layout';
 import { LAYOUT_COLS, LAYOUT_ROWS, MAX_PORT_MAX, MAX_PORT_MIN } from '../../core/types';
 import type { Catalog, Layout, Pack, ProjectResult } from '../../core/types';
 import { defaultController, getCatalog } from '../../data/catalog';
 
-/** `move`: a mesa só desliza (toque), não pinta. */
-export type DrawTool = 'paint' | 'erase' | 'move';
+/** `move`: a mesa só desliza (toque), não pinta. `link`: desenha os circuitos à mão (tile a tile). */
+export type DrawTool = 'paint' | 'erase' | 'link' | 'move';
+/** Resultado de `link(i)`: tile acrescentado, circuito novo, circuito cortado, circuito fechado, nada feito. */
+export type LinkResult = 'added' | 'started' | 'cut' | 'closed' | 'ignored';
 export type DrawView = 'plano' | 'sinal' | 'power';
 /** Projeto do Setup que esta mesa edita (`#draw/<id>` ou depois de "Atualizar no Setup"). */
 export type DrawEditing = { id: string; name: string };
@@ -22,12 +24,24 @@ function readEditing(v: unknown): DrawEditing | null {
 export const DRAW_KEY = 'slc.draw';
 const SAVE_MS = 150;
 const NAME_MAX = 120;
-const TOOLS: DrawTool[] = ['paint', 'erase', 'move'];
+const TOOLS: DrawTool[] = ['paint', 'erase', 'link', 'move'];
 const VIEWS: DrawView[] = ['plano', 'sinal', 'power'];
 
 function emptyLayout(): Layout {
   return { cols: LAYOUT_COLS, rows: LAYOUT_ROWS, cells: [], maxPort: MAX_PORT_MAX, pack: 'h' };
 }
+
+/** Layout com `manual` saneado por `pruneManual`; sem circuitos a chave desaparece (nunca `manual: []`). */
+function pruned(l: Layout): Layout {
+  const m = pruneManual(l);
+  const out: Layout = { ...l };
+  delete out.manual;
+  if (m) out.manual = m;
+  return out;
+}
+
+const adjacent = (a: number, b: number): boolean =>
+  Math.abs(Math.floor(a / LAYOUT_COLS) - Math.floor(b / LAYOUT_COLS)) + Math.abs((a % LAYOUT_COLS) - (b % LAYOUT_COLS)) === 1;
 
 function clampPort(n: number): number {
   const r = Math.round(n);
@@ -88,6 +102,9 @@ export function createDrawStore(
   const subs = new Set<(s: DrawState) => void>();
   let timer: ReturnType<typeof setTimeout> | null = null;
   let memo: { layout: Layout; brandId: string; r: ProjectResult } | null = null;
+  /** Índice (em `layout.manual`) do circuito em construção; só em memória, não vai para o rascunho. */
+  let open: number | null = null;
+  let lastReason: 'cap' | 'jump' | null = null;
 
   function flush(): void {
     if (timer !== null) {
@@ -113,6 +130,8 @@ export function createDrawStore(
 
   function set(p: Partial<DrawState>): void {
     const next: DrawState = { ...state, ...p };
+    // Outra mesa (pintar, apagar, abrir projeto…): o circuito em construção deixa de existir.
+    if (p.layout !== undefined && p.layout !== state.layout) open = null;
     if (!hasBrand(next.brandId)) next.brandId = state.brandId;
     if (!TOOLS.includes(next.tool)) next.tool = state.tool;
     if (!VIEWS.includes(next.view)) next.view = state.view;
@@ -121,7 +140,15 @@ export function createDrawStore(
     if (!same) commit(next);
   }
 
-  const setLayout = (patch: Partial<Layout>): void => set({ layout: { ...state.layout, ...patch } });
+  const setLayout = (patch: Partial<Layout>): void => set({ layout: pruned({ ...state.layout, ...patch }) });
+
+  /** Grava `manual` (sem a chave quando não há circuitos) e notifica. */
+  const setManual = (manual: number[][]): void => {
+    const l: Layout = { ...state.layout };
+    delete l.manual;
+    if (manual.length) l.manual = manual;
+    set({ layout: l });
+  };
 
   return {
     get: (): DrawState => state,
@@ -142,7 +169,7 @@ export function createDrawStore(
     },
     /** Limpar mesa: apaga os tiles e o projeto em edição (a mesa seguinte é um projeto novo). */
     clear(): void {
-      if (state.layout.cells.length || state.editing) set({ layout: { ...state.layout, cells: [] }, editing: null });
+      if (state.layout.cells.length || state.editing) set({ layout: pruned({ ...state.layout, cells: [] }), editing: null });
     },
     /** Projeto do Setup que esta mesa edita; fica no rascunho (`#draw` volta a "a editar"). */
     setEditing(editing: DrawEditing | null): void {
@@ -153,7 +180,7 @@ export function createDrawStore(
     },
     /** Depois de criar o projeto no Setup: mesa vazia, sem nome nem projeto em edição, e o rascunho apagado do `localStorage`. */
     discardDraft(): void {
-      set({ layout: { ...state.layout, cells: [] }, name: '', editing: null });
+      set({ layout: pruned({ ...state.layout, cells: [] }), name: '', editing: null });
       if (timer !== null) {
         clearTimeout(timer);
         timer = null;
@@ -171,7 +198,63 @@ export function createDrawStore(
     setPack(p: Pack): void {
       if ((p === 'h' || p === 'v') && p !== state.layout.pack) setLayout({ pack: p });
     },
-    setTool: (tool: DrawTool): void => set({ tool }),
+    /** Mudar de ferramenta fecha o circuito aberto; Ligar não se vê no Plano, por isso passa para Sinal. */
+    setTool(tool: DrawTool): void {
+      open = null;
+      set(tool === 'link' && state.view === 'plano' ? { tool, view: 'sinal' } : { tool });
+    },
+    get lastReason(): 'cap' | 'jump' | null {
+      return lastReason;
+    },
+    /**
+     * Ligar: toque (ou passo de um arrasto) no tile `i`.
+     * `closed` tile vazio fecha o circuito aberto; `cut` tile já ligado trunca o circuito antes dele (e fecha);
+     * `added` continua o circuito aberto (tile 4-adjacente ao último e abaixo do limite por porta);
+     * `started` começa um circuito novo (`lastReason`: `cap` limite por porta, `jump` não adjacente, `null` sem circuito aberto).
+     */
+    link(i: number): LinkResult {
+      lastReason = null;
+      if (!Number.isInteger(i) || i < 0 || i >= LAYOUT_COLS * LAYOUT_ROWS) return 'ignored';
+      const l = state.layout;
+      if (!l.cells.includes(i)) {
+        open = null;
+        return 'closed';
+      }
+      const manual = (l.manual ?? []).map((c) => [...c]);
+      const ci = manual.findIndex((c) => c.includes(i));
+      if (ci >= 0) {
+        const c = manual[ci] as number[];
+        manual[ci] = c.slice(0, c.indexOf(i));
+        setManual(manual.filter((x) => x.length > 0));
+        open = null;
+        return 'cut';
+      }
+      const cur = open !== null ? manual[open] : undefined;
+      const last = cur?.[cur.length - 1];
+      if (cur && last !== undefined && adjacent(last, i)) {
+        if (cur.length < l.maxPort) {
+          cur.push(i);
+          const keep = open;
+          setManual(manual);
+          open = keep;
+          return 'added';
+        }
+        lastReason = 'cap';
+      } else if (cur && last !== undefined) lastReason = 'jump';
+      manual.push([i]);
+      setManual(manual);
+      open = manual.length - 1;
+      return 'started';
+    },
+    /** Fecha o circuito em construção (o toque seguinte começa outro). */
+    linkEnd(): void {
+      open = null;
+    },
+    /** Volta à serpentina automática: apaga o desenho manual. */
+    resetManual(): void {
+      open = null;
+      if (state.layout.manual) setManual([]);
+    },
     setView: (view: DrawView): void => set({ view }),
     setBrand: (brandId: string): void => set({ brandId }),
     setName: (name: string): void => set({ name }),

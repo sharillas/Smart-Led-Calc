@@ -400,3 +400,48 @@ test('projeto do Draw no Setup: Plano/Sinal/Power e PDF com a forma real (Review
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'tmp/screens/setup-draw-sinal-390.png' });
 });
+
+// ---- Ferramenta Ligar
+for (const s of SIZES) {
+  test(`Ligar: desenhar circuitos à mão, tiles por ligar, recarregar e repor automático (${s.width}×${s.height})`, async ({ page }) => {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await freshDraw(page);
+    // 8 × 3 tiles (linhas 3–5, colunas 3–10).
+    for (let r = 2; r < 5; r++) await drag(page, idx(r, 2), idx(r, 9));
+    await expect(page.locator('.dw-cell.is-on')).toHaveCount(24);
+
+    await page.locator('[data-tool="link"]').click();
+    await expect(page.locator('#dw-link-new')).toBeVisible();
+    await expect(page.locator('#dw-link-reset')).toBeDisabled();
+    // Dois circuitos em arrasto (largar fecha o circuito); a linha de cima fica por ligar.
+    await drag(page, idx(4, 2), idx(4, 9));
+    await drag(page, idx(3, 9), idx(3, 2));
+    await expect(page.locator('.dw-cell.is-start')).toHaveCount(2);
+    await expect(cell(page, idx(4, 2))).toHaveClass(/is-start/);
+    await expect(cell(page, idx(4, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 5 · circuito 1 · início');
+    await expect(cell(page, idx(3, 9))).toHaveAttribute('aria-label', 'Tile pintado · coluna 10 linha 4 · circuito 2 · início');
+    await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(8);
+    await expect(cell(page, idx(2, 5))).toHaveAttribute('aria-label', 'Tile pintado · coluna 6 linha 3 · por ligar');
+    await expect(page.locator('.dw-hint')).toContainText('2 circuitos');
+    await expect(page.locator('.dw-hint')).toContainText('ligações manuais');
+    await expect(page.locator('.dw-hint .is-warn')).toHaveText(' · 8 tiles por ligar');
+    await expect(page.locator('#dw-send')).toBeEnabled();
+    await page.screenshot({ path: `tmp/screens/draw-link-${s.width}.png`, fullPage: true });
+
+    // O desenho manual sobrevive ao recarregar (rascunho).
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await page.reload();
+    await expect(page.locator('.dw-cell')).toHaveCount(288);
+    await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(8);
+    await expect(page.locator('.dw-cell.is-start')).toHaveCount(2);
+
+    // Repor automático: folha de confirmação.
+    await page.locator('[data-tool="link"]').click();
+    await page.locator('#dw-link-reset').click();
+    await expect(page.locator('.sheet__title')).toHaveText('Repor as ligações automáticas?');
+    await page.locator('#dw-reset-go').click();
+    await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(0);
+    await expect(page.locator('.dw-cell.is-start')).toHaveCount(0);
+    await expect(page.locator('.dw-hint')).not.toContainText('ligações manuais');
+  });
+}

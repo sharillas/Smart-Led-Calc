@@ -440,6 +440,10 @@
   color: var(--text2);
 }
 
+.pl-meta.is-warn {
+  color: var(--warn-text);
+}
+
 /* ---- Separadores */
 .pl-tabs {
   display: grid;

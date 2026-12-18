@@ -211,3 +211,110 @@ test('brandId valida-se contra o catálogo passado, não o global', () => {
   // E o mesmo rascunho com o catálogo global: `tambem-aqui` não existe lá.
   expect(createDrawStore({}, st, g).get().brandId).toBe(g.brands[0]!.id);
 });
+
+// ---- Ferramenta Ligar
+const lineLayout = (cells: number[], maxPort = 16, manual?: number[][]) => ({
+  cols: 24, rows: 12, cells, maxPort, pack: 'h' as const, ...(manual ? { manual } : {}),
+});
+
+test('link: máquina de estados (cap, não pintado, cortar, recomeçar, salto)', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2, 3, 28], 3) }, null);
+  expect(s.link(0)).toBe('started');
+  expect(s.lastReason).toBeNull();
+  expect(s.link(1)).toBe('added');
+  expect(s.link(2)).toBe('added');
+  expect(s.link(3)).toBe('started');
+  expect(s.lastReason).toBe('cap');
+  expect(s.get().layout.manual).toEqual([[0, 1, 2], [3]]);
+  expect(s.link(24)).toBe('closed');
+  expect(s.get().layout.manual).toEqual([[0, 1, 2], [3]]);
+  expect(s.link(1)).toBe('cut');
+  expect(s.get().layout.manual).toEqual([[0], [3]]);
+  expect(s.link(2)).toBe('started');
+  expect(s.lastReason).toBeNull();
+  expect(s.get().layout.manual).toEqual([[0], [3], [2]]);
+  expect(s.link(28)).toBe('started');
+  expect(s.lastReason).toBe('jump');
+  expect(s.get().layout.manual).toEqual([[0], [3], [2], [28]]);
+});
+
+test('link: cortar no primeiro tile apaga o circuito; sem circuitos some a chave manual; linkEnd fecha', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.link(0);
+  s.link(1);
+  s.linkEnd();
+  expect(s.link(2)).toBe('started');
+  expect(s.get().layout.manual).toEqual([[0, 1], [2]]);
+  expect(s.link(0)).toBe('cut');
+  expect(s.get().layout.manual).toEqual([[2]]);
+  expect(s.link(2)).toBe('cut');
+  expect('manual' in s.get().layout).toBe(false);
+});
+
+test('link: tile já ligado corta mesmo com circuito aberto, e fecha-o', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2, 3]) }, null);
+  s.link(0);
+  s.link(1);
+  s.link(2);
+  expect(s.link(1)).toBe('cut');
+  expect(s.get().layout.manual).toEqual([[0]]);
+  // open === null: o seguinte começa circuito novo, não continua o [0].
+  expect(s.link(1)).toBe('started');
+  expect(s.get().layout.manual).toEqual([[0], [1]]);
+});
+
+test('paint/setMaxPort/clear passam pelo pruneManual; resetManual e setTool', () => {
+  const a = createDrawStore({ layout: lineLayout([0, 1, 2, 3], 16, [[0, 1, 2, 3]]) }, null);
+  a.paint(2, false);
+  expect(a.get().layout.manual).toEqual([[0, 1], [3]]);
+  a.paint(2, true);
+  expect(a.get().layout.manual).toEqual([[0, 1], [3]]);
+
+  const b = createDrawStore({ layout: lineLayout([0, 1, 2, 3, 4, 5], 16, [[0, 1, 2, 3, 4, 5]]) }, null);
+  b.setMaxPort(4);
+  expect(b.get().layout.manual).toEqual([[0, 1, 2, 3], [4, 5]]);
+  b.resetManual();
+  expect('manual' in b.get().layout).toBe(false);
+  expect(b.get().layout.maxPort).toBe(4);
+
+  const c = createDrawStore({ layout: lineLayout([0, 1], 16, [[0, 1]]) }, null);
+  c.clear();
+  expect('manual' in c.get().layout).toBe(false);
+
+  const d = createDrawStore({ view: 'plano' }, null);
+  d.setTool('link');
+  expect(d.get().tool).toBe('link');
+  expect(d.get().view).toBe('sinal');
+  d.setView('power');
+  d.setTool('paint');
+  d.setTool('link');
+  expect(d.get().view).toBe('power');
+});
+
+test('setTool fecha o circuito aberto', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.setTool('link');
+  s.link(0);
+  s.setTool('paint');
+  s.setTool('link');
+  expect(s.link(1)).toBe('started');
+  expect(s.get().layout.manual).toEqual([[0], [1]]);
+});
+
+test('rascunho guarda e repõe manual; resultado usa-o', () => {
+  const st = memStorage();
+  const s = createDrawStore({ layout: lineLayout([0, 1, 24, 25]) }, st);
+  s.setTool('link');
+  s.link(0);
+  s.link(1);
+  s.flush();
+  expect(JSON.parse(st.getItem(DRAW_KEY)!).layout.manual).toEqual([[0, 1]]);
+  const again = createDrawStore({}, st);
+  expect(again.get().layout.manual).toEqual([[0, 1]]);
+  expect(again.get().tool).toBe('link');
+  expect(again.result().unlinked).toBe(2);
+  expect(again.result().circuits).toEqual([2]);
+  // Rascunho com manual inválido (célula repetida): ignora a mesa toda.
+  st.setItem(DRAW_KEY, JSON.stringify({ layout: lineLayout([0, 1], 16, [[0], [0]]) }));
+  expect(createDrawStore({}, st).get().layout.cells).toEqual([]);
+});

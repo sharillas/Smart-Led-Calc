@@ -365,3 +365,141 @@ test('re-render da mesa não corre quando só o nome (ou a ferramenta) muda', ()
   expect(spy).toHaveBeenCalled();
   spy.mockRestore();
 });
+// ---- Ferramenta Ligar
+const lineStore = (cells: number[], manual?: number[][], maxPort = 16) =>
+  createDrawStore({ layout: { cols: 24, rows: 12, cells, maxPort, pack: 'h', ...(manual ? { manual } : {}) } }, null);
+const pickLink = () => root.querySelector<HTMLButtonElement>('[data-tool="link"]')!.click();
+
+test('barra: 4 ferramentas (Pintar, Apagar, Ligar, Mover); a linha Ligar só aparece com Ligar', () => {
+  mountDraw(root, { catalog, store: createDrawStore({}, null) });
+  const tools = [...root.querySelectorAll<HTMLButtonElement>('[data-tool]')];
+  expect(tools.map((b) => b.dataset.tool)).toEqual(['paint', 'erase', 'link', 'move']);
+  expect(tools.map((b) => b.textContent)).toEqual(['Pintar', 'Apagar', 'Ligar', 'Mover']);
+  expect(tools[2]!.querySelector('svg')).not.toBeNull();
+  const row = root.querySelector<HTMLElement>('.dw-bar__row--link')!;
+  expect(row.hidden).toBe(true);
+  pickLink();
+  expect(row.hidden).toBe(false);
+  expect(root.querySelector<HTMLButtonElement>('#dw-link-new')!.textContent).toBe('Novo circuito');
+  expect(root.querySelector<HTMLButtonElement>('#dw-link-reset')!.textContent).toBe('Repor automático');
+  expect(root.querySelector<HTMLButtonElement>('#dw-link-reset')!.disabled).toBe(true);
+  expect(row.textContent).toContain('Toca nos tiles pela ordem do cabo · toca num tile já ligado para cortar aí · solta o dedo para fechar o circuito');
+  root.querySelector<HTMLButtonElement>('[data-tool="paint"]')!.click();
+  expect(row.hidden).toBe(true);
+});
+
+test('Ligar: toque cria circuito; tiles por ligar a cinzento; início e aria-label; Plano passa a Sinal', () => {
+  const store = lineStore([50, 51, 52, 74]);
+  store.setView('plano');
+  mountDraw(root, { catalog, store });
+  pickLink();
+  expect(store.get().view).toBe('sinal');
+  pointer('pointerdown', cell(root, 51));
+  pointer('pointerup', root.querySelector('.dw-table')!);
+  expect(store.get().layout.manual).toEqual([[51]]);
+  expect(cell(root, 51).classList.contains('is-start')).toBe(true);
+  expect(cell(root, 51).classList.contains('c-0')).toBe(true);
+  expect(cell(root, 51).getAttribute('aria-label')).toBe('Tile pintado · coluna 4 linha 3 · circuito 1 · início');
+  for (const i of [50, 52, 74]) {
+    expect(cell(root, i).classList.contains('is-unlinked')).toBe(true);
+    expect(cell(root, i).classList.contains('is-start')).toBe(false);
+    expect(cell(root, i).textContent).toBe('');
+    expect(cell(root, i).getAttribute('aria-label')!.endsWith(' · por ligar')).toBe(true);
+  }
+  // Um toque simples deixa o circuito aberto: o seguinte adjacente continua-o.
+  pointer('pointerdown', cell(root, 52));
+  pointer('pointerup', root.querySelector('.dw-table')!);
+  expect(store.get().layout.manual).toEqual([[51, 52]]);
+  expect(cell(root, 52).classList.contains('is-start')).toBe(false);
+  expect(cell(root, 52).textContent).toBe('1');
+  // Power: L1 e o tile por ligar continua cinzento.
+  (root.querySelector('[data-view="power"]') as HTMLButtonElement).click();
+  expect(cell(root, 51).textContent).toBe('L1');
+  expect(cell(root, 50).classList.contains('is-unlinked')).toBe(true);
+  expect(root.querySelector<HTMLButtonElement>('#dw-link-reset')!.disabled).toBe(false);
+});
+
+test('Ligar: arrasto por 3 células fecha o circuito ao largar; o toque seguinte começa outro', () => {
+  const store = lineStore([50, 51, 52, 53]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  drag(root, [50, 51, 52]);
+  expect(store.get().layout.manual).toEqual([[50, 51, 52]]);
+  pointer('pointerdown', cell(root, 53));
+  pointer('pointerup', root.querySelector('.dw-table')!);
+  expect(store.get().layout.manual).toEqual([[50, 51, 52], [53]]);
+});
+
+test('Ligar: toque noutro tile já ligado corta aí; teclado Espaço/Enter liga e Esc fecha', () => {
+  const store = lineStore([50, 51, 52], [[50, 51, 52]]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  pointer('pointerdown', cell(root, 51));
+  pointer('pointerup', root.querySelector('.dw-table')!);
+  expect(store.get().layout.manual).toEqual([[50]]);
+  const key = (k: string, i: number) => cell(root, i).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+  key(' ', 51);
+  expect(store.get().layout.manual).toEqual([[50], [51]]);
+  key('Enter', 52);
+  expect(store.get().layout.manual).toEqual([[50], [51, 52]]);
+  key('Escape', 52);
+  key(' ', 50);
+  expect(store.get().layout.manual).toEqual([[51, 52]]);
+});
+
+test('Ligar: avisos de limite por porta e de salto; Novo circuito fecha', () => {
+  const store = lineStore([50, 51, 52, 53, 100], undefined, 2);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  const click = (i: number) => {
+    pointer('pointerdown', cell(root, i));
+    pointer('pointerup', root.querySelector('.dw-table')!);
+  };
+  click(50);
+  click(51);
+  click(52);
+  expect(document.querySelector('.toast__msg')!.textContent).toBe('Limite de 2 tiles por porta — novo circuito');
+  click(100);
+  expect(document.querySelector('.toast__msg')!.textContent).toBe('Tile não adjacente — novo circuito');
+  expect(store.get().layout.manual).toEqual([[50, 51], [52], [100]]);
+  root.querySelector<HTMLButtonElement>('#dw-link-new')!.click();
+  click(53);
+  expect(store.get().layout.manual).toEqual([[50, 51], [52], [100], [53]]);
+});
+
+test('Repor automático: folha de confirmação; Repor apaga o manual e avisa', () => {
+  const store = lineStore([50, 51], [[50, 51]]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  const reset = root.querySelector<HTMLButtonElement>('#dw-link-reset')!;
+  expect(reset.disabled).toBe(false);
+  reset.click();
+  expect(document.querySelector('.sheet__title')!.textContent).toBe('Repor as ligações automáticas?');
+  expect(document.querySelector('.sheet__text')!.textContent).toBe('O desenho manual dos circuitos perde-se.');
+  (document.querySelector('#dw-reset-cancel') as HTMLButtonElement).click();
+  expect(store.get().layout.manual).toEqual([[50, 51]]);
+  reset.click();
+  (document.querySelector('#dw-reset-go') as HTMLButtonElement).click();
+  expect('manual' in store.get().layout).toBe(false);
+  expect(reset.disabled).toBe(true);
+  expect(document.querySelector('.toast__msg')!.textContent).toBe('Ligações automáticas repostas');
+  expect(cell(root, 50).classList.contains('is-unlinked')).toBe(false);
+});
+
+test('resumo: " · ligações manuais" e " · 2 tiles por ligar" (is-warn); sem manual não aparecem', () => {
+  const store = lineStore([50, 51, 52, 53]);
+  mountDraw(root, { catalog, store });
+  const hint = root.querySelector<HTMLElement>('.dw-hint')!;
+  expect(hint.textContent).not.toContain('ligações manuais');
+  expect(hint.querySelector('.is-warn')).toBeNull();
+  store.link(50);
+  store.link(51);
+  expect(hint.textContent).toContain(' · ligações manuais');
+  expect(hint.textContent!.endsWith(' · 2 tiles por ligar')).toBe(true);
+  expect(hint.querySelector('.is-warn')!.textContent).toBe(' · 2 tiles por ligar');
+  expect(root.querySelector<HTMLButtonElement>('#dw-send')!.disabled).toBe(false);
+  store.link(52);
+  store.link(53);
+  expect(hint.textContent!.endsWith(' · ligações manuais')).toBe(true);
+  expect(hint.querySelector('.is-warn')).toBeNull();
+});

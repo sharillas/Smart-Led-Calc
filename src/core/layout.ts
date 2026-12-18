@@ -94,7 +94,14 @@ export function isAdjacent(a: TilePos, b: TilePos): boolean {
  * 70 cm, por isso um salto para um tile não adjacente (ex.: do fundo da perna de um L para o braço)
  * fecha o circuito e o tile seguinte começa outro (nova porta). Nos retângulos nunca há saltos.
  */
-export function routeScreen(s: LayoutScreen, maxPort: number): TilePos[][] {
+export function routeScreen(s: LayoutScreen, maxPort: number, manual?: number[][], cols = LAYOUT_COLS): TilePos[][] {
+  if (manual) {
+    // Circuitos desenhados à mão: os do ecrã são os que começam num tile dele. Tiles sem circuito ficam de fora.
+    const mine = new Set(s.cells);
+    return manual
+      .filter((c) => c.length > 0 && mine.has(c[0] as number))
+      .map((c) => c.map((i) => ({ row: Math.floor(i / cols) - s.minRow, col: (i % cols) - s.minCol })));
+  }
   const order = serpentineOrder(s);
   const n = Math.max(1, Math.floor(maxPort));
   const circuits: TilePos[][] = [];
@@ -109,6 +116,35 @@ export function routeScreen(s: LayoutScreen, maxPort: number): TilePos[][] {
   }
   if (cur.length) circuits.push(cur);
   return circuits;
+}
+
+/**
+ * Saneamento dos circuitos manuais (a única regra, usada por `normalizeLayout`, pelo store e por `computeLayout`):
+ * tira as células que já não estão em `cells`, corta cada circuito onde dois tiles consecutivos não são 4-adjacentes
+ * e onde passa `maxPort`, descarta os vazios. `undefined` quando não sobra nenhum.
+ */
+export function pruneManual(l: Layout): number[][] | undefined {
+  if (!l.manual) return undefined;
+  const cols = l.cols;
+  const has = new Set(l.cells);
+  const n = Math.max(1, Math.floor(l.maxPort));
+  const adj = (a: number, b: number): boolean =>
+    Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) + Math.abs((a % cols) - (b % cols)) === 1;
+  const out: number[][] = [];
+  for (const circuit of l.manual) {
+    let cur: number[] = [];
+    for (const i of circuit) {
+      if (!has.has(i)) continue;
+      const prev = cur[cur.length - 1];
+      if (cur.length === n || (prev !== undefined && !adj(prev, i))) {
+        out.push(cur);
+        cur = [];
+      }
+      cur.push(i);
+    }
+    if (cur.length) out.push(cur);
+  }
+  return out.length ? out : undefined;
 }
 
 export function layoutToScreens(l: Layout): ScreenInput[] {
@@ -134,7 +170,23 @@ export function normalizeLayout(l: unknown): Layout {
   const mp = o.maxPort;
   if (typeof mp !== 'number' || !Number.isInteger(mp) || mp < MAX_PORT_MIN || mp > MAX_PORT_MAX) return bad();
   if (o.pack !== 'h' && o.pack !== 'v') return bad();
-  return { cols: LAYOUT_COLS, rows: LAYOUT_ROWS, cells: [...seen].sort((a, b) => a - b), maxPort: mp, pack: o.pack as Pack };
+  const out: Layout = { cols: LAYOUT_COLS, rows: LAYOUT_ROWS, cells: [...seen].sort((a, b) => a - b), maxPort: mp, pack: o.pack as Pack };
+  if (o.manual !== undefined) {
+    if (!Array.isArray(o.manual)) return bad();
+    const used = new Set<number>();
+    const manual: number[][] = [];
+    for (const c of o.manual as unknown[]) {
+      if (!Array.isArray(c)) return bad();
+      for (const v of c as unknown[]) {
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v >= max || !seen.has(v) || used.has(v)) return bad();
+        used.add(v);
+      }
+      manual.push([...(c as number[])]);
+    }
+    const pruned = pruneManual({ ...out, manual });
+    if (pruned) out.manual = pruned;
+  }
+  return out;
 }
 
 export function toggleCell(l: Layout, i: number, on: boolean): Layout {

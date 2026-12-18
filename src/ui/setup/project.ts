@@ -177,7 +177,16 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       'header',
       { class: 'pl-head' },
       el('a', { class: 'pl-back', href: '#setup' }, '‹ Setup'),
-      el('div', { class: 'pl-head__txt' }, el('h2', { class: 'pl-title', id: 'pl-title' }, p.name || 'Sem nome'), el('p', { class: 'pl-meta' }, meta)),
+      el(
+        'div',
+        { class: 'pl-head__txt' },
+        el('h2', { class: 'pl-title', id: 'pl-title' }, p.name || 'Sem nome'),
+        el('p', { class: 'pl-meta' }, meta),
+        // Ligações manuais incompletas (Draw): estes tiles não entram em nenhum circuito nem porta.
+        ...(result && result.unlinked > 0
+          ? [el('p', { class: 'pl-meta is-warn', id: 'pl-unlinked' }, `${plural(result.unlinked, 'tile', 'tiles')} por ligar — sem circuito nem porta`)]
+          : []),
+      ),
       el(
         'div',
         { class: 'pl-head__acts' },

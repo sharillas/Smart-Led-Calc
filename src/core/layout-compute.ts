@@ -1,6 +1,6 @@
 import { brandById, controllerById } from '../data/catalog';
 import { assembleResult, screenStructure } from './assemble';
-import { detectScreens, routeScreen } from './layout';
+import { detectScreens, pruneManual, routeScreen } from './layout';
 import type { Catalog, Layout, ProjectInput, ProjectResult, ScreenResult } from './types';
 
 /**
@@ -10,15 +10,20 @@ import type { Catalog, Layout, ProjectInput, ProjectResult, ScreenResult } from 
  * exatamente o de `compute()` sobre a lista global de circuitos. `p.screens` é ignorado.
  */
 export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog): ProjectResult {
-  const { layout } = p;
+  // Circuitos manuais saneados (células apagadas, saltos, maxPort); sem eles, serpentina.
+  const manual = pruneManual(p.layout);
+  const layout: Layout = { ...p.layout, cells: [...p.layout.cells] };
+  if (manual) layout.manual = manual;
+  else delete layout.manual;
   const rules = c.rules;
   const brand = brandById(c, p.brandId);
   const ctrl = controllerById(c, p.controllerId);
   const tileM = c.tile.sizeMm / 1000;
 
   const screens: ScreenResult[] = detectScreens(layout).map((s) => {
-    const circuitPath = routeScreen(s, layout.maxPort);
+    const circuitPath = routeScreen(s, layout.maxPort, manual);
     const sizes = circuitPath.map((x) => x.length);
+    const unlinked = manual ? s.tt - sizes.reduce((a, n) => a + n, 0) : 0;
     const hM = s.th * tileM;
     const st = screenStructure(s.tw, hM, rules);
     return {
@@ -41,6 +46,7 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
       pesosCount: st.pesosCount,
       cells: [...s.mask],
       circuitPath,
+      unlinked,
     };
   });
 
@@ -63,5 +69,6 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
     return order;
   });
   r.layout = { ...layout, cells: [...layout.cells] };
+  if (layout.manual) r.layout.manual = layout.manual.map((c) => [...c]);
   return r;
 }

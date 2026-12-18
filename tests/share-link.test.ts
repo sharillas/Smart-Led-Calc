@@ -420,3 +420,36 @@ describe('reparacao so estrutural (2.1.1, ronda 1)', () => {
     expect(r.warnings).toEqual(['marca']);
   });
 });
+
+describe('layout do Draw com ligações manuais', () => {
+  // 2 × 3 tiles (linhas 2–3, colunas 2–4); circuito manual em U e dois tiles por ligar.
+  const cells = [50, 51, 52, 74, 75, 76];
+  const manual = [[52, 51, 50, 74]];
+  const layout = (): Layout => ({ cols: 24, rows: 12, cells, maxPort: 16, pack: 'h', manual: manual.map((c) => [...c]) });
+  const mProject = () => newProject({ name: 'Manual', createdBy: 'draw', screens: [{ wM: 1.5, hM: 1 }], layout: layout() });
+
+  test('link round-trip preserva manual e o resultado conta os tiles por ligar', async () => {
+    const enc = await encodeShareLink(mProject(), BASE);
+    expect(enc.ok).toBe(true);
+    const back = await decodeShareLink(enc.url);
+    expect(back.layout).toEqual(layout());
+    const r = projectResult(back);
+    expect(r.circuits).toEqual([4]);
+    expect(r.unlinked).toBe(2);
+    expect(r.tt).toBe(6);
+  });
+
+  test('.ledcalc round-trip preserva manual; sem manual continua sem a chave', async () => {
+    const back = fromLedcalc(await toLedcalc(mProject()).text());
+    expect(back.layout).toEqual(layout());
+    const { manual: _m, ...plain } = layout();
+    const noManual = newProject({ name: 'Auto', createdBy: 'draw', screens: [{ wM: 1.5, hM: 1 }], layout: plain });
+    const again = fromLedcalc(await toLedcalc(noManual).text());
+    expect('manual' in again.layout!).toBe(false);
+  });
+
+  test('manual com tile repetido é rejeitado como layout inválido', async () => {
+    const bad = { ...mProject(), layout: { ...layout(), manual: [[50], [50]] } };
+    expect(() => fromLedcalc(JSON.stringify(bad))).toThrow();
+  });
+});

@@ -532,3 +532,28 @@ test('Apagar projeto: Esc durante a eliminação em curso não liberta o botão 
     window.location.hash = '';
   }
 });
+
+test('projeto do Draw com ligações manuais incompletas: aviso "tiles por ligar" no cabeçalho (is-warn)', async () => {
+  const layout: Layout = { ...L_LAYOUT, manual: [[0, 1, 2]] };
+  const p = await saveProject(
+    newProject({ name: 'Draw manual', brandId: 'reto', layout, screens: layoutToScreens(layout), createdBy: 'draw', source: { kind: 'draw', at: '2026-12-17T10:00:00.000Z' } }),
+  );
+  await open(p);
+  const warn = $('#pl-unlinked');
+  expect(warn.textContent).toBe('3 tiles por ligar — sem circuito nem porta');
+  expect(warn.classList.contains('is-warn')).toBe(true);
+  // A meta (primeira linha) não muda.
+  expect($('.pl-meta').textContent).toContain('6 tiles · forma livre');
+  window.location.hash = '';
+});
+
+test('projeto do Draw sem manual, ou com todos os tiles ligados: sem aviso', async () => {
+  const p = await drawProject();
+  await open(p);
+  expect($('#pl-unlinked')).toBeNull();
+  const full: Layout = { ...L_LAYOUT, cells: [0, 1, 2], manual: [[0, 1, 2]] };
+  const q = await saveProject(newProject({ name: 'Cheio', brandId: 'reto', layout: full, screens: layoutToScreens(full), createdBy: 'draw' }));
+  await open(q);
+  expect($('#pl-unlinked')).toBeNull();
+  window.location.hash = '';
+});
