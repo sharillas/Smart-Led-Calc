@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { getCatalog } from '../src/data/catalog';
 import { createDrawStore } from '../src/ui/draw/store';
+import { cellsOnLine } from '../src/ui/draw/table';
 import { mountDraw } from '../src/ui/draw/view';
 
 const catalog = getCatalog();
@@ -262,4 +263,37 @@ test('destroy tira as subscrições', () => {
   m.destroy();
   store.paint(0, true);
   expect(cell(root, 0)?.classList.contains('is-on') ?? false).toBe(false);
+});
+
+test('arrasto rápido: duas amostras a 6 colunas na mesma linha pintam as 7 células; diagonal (0,0)→(3,3) pinta 4', () => {
+  const store = createDrawStore({}, null);
+  const fn = vi.fn();
+  store.subscribe(fn);
+  mountDraw(root, { catalog, store });
+  drag(root, [50, 56]); // linha 2: colunas 2 → 8
+  expect(on(root)).toEqual([50, 51, 52, 53, 54, 55, 56]);
+  expect(fn).toHaveBeenCalledTimes(7);
+  // Voltar atrás no mesmo traço não repinta nada (dedupe por traço).
+  drag(root, [100, 104, 100]);
+  expect(on(root).filter((i) => i >= 100)).toEqual([100, 101, 102, 103, 104]);
+  expect(fn).toHaveBeenCalledTimes(12);
+  // Apagar também preenche o caminho.
+  root.querySelector<HTMLButtonElement>('[data-tool="erase"]')!.click();
+  drag(root, [50, 56]);
+  expect(on(root)).toEqual([100, 101, 102, 103, 104]);
+  root.querySelector<HTMLButtonElement>('[data-tool="paint"]')!.click();
+  drag(root, [0, 75]);
+  expect(on(root).filter((i) => i < 100)).toEqual([0, 25, 50, 75]);
+});
+
+test('cellsOnLine: reta em coordenadas de célula, extremos incluídos', () => {
+  expect(cellsOnLine(50, 56)).toEqual([50, 51, 52, 53, 54, 55, 56]);
+  expect(cellsOnLine(56, 50)).toEqual([56, 55, 54, 53, 52, 51, 50]);
+  expect(cellsOnLine(0, 75)).toEqual([0, 25, 50, 75]);
+  expect(cellsOnLine(2, 2 + 24 * 5)).toEqual([2, 26, 50, 74, 98, 122]);
+  expect(cellsOnLine(7, 7)).toEqual([7]);
+  // Declive 1:2 — sem buracos (cada passo muda no máximo 1 coluna e 1 linha).
+  const l = cellsOnLine(0, 2 * 24 + 4);
+  expect(l).toHaveLength(5);
+  for (let k = 1; k < l.length; k++) expect(Math.abs((l[k]! % 24) - (l[k - 1]! % 24))).toBeLessThanOrEqual(1);
 });

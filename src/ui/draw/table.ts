@@ -32,6 +32,25 @@ export function cellInfo(state: DrawState, r: ProjectResult): (CellInfo | undefi
   return out;
 }
 
+/**
+ * Células da mesa na reta de `a` a `b` (inclusive, por esta ordem), em coordenadas de célula: um passo por
+ * unidade do maior desvio (|Δcol| ou |Δlinha|). Serve para o arrasto rápido não deixar buracos entre
+ * duas amostras do ponteiro.
+ */
+export function cellsOnLine(a: number, b: number): number[] {
+  const r0 = Math.floor(a / LAYOUT_COLS);
+  const c0 = a % LAYOUT_COLS;
+  const dr = Math.floor(b / LAYOUT_COLS) - r0;
+  const dc = (b % LAYOUT_COLS) - c0;
+  const steps = Math.max(Math.abs(dr), Math.abs(dc));
+  const out: number[] = [];
+  for (let k = 0; k <= steps; k++) {
+    const t = steps === 0 ? 0 : k / steps;
+    out.push((r0 + Math.round(dr * t)) * LAYOUT_COLS + c0 + Math.round(dc * t));
+  }
+  return out;
+}
+
 function label(i: number, on: boolean): string {
   return `${on ? 'Tile pintado' : 'Vazio'} · coluna ${(i % LAYOUT_COLS) + 1} linha ${Math.floor(i / LAYOUT_COLS) + 1}`;
 }
@@ -80,12 +99,18 @@ export function createTable(store: DrawStore) {
     if (focus) b.focus({ preventScroll: false });
   }
 
-  // ---- Ponteiro: um traço pinta (ou apaga) cada célula uma só vez.
-  let stroke: { pointerId: number; on: boolean; done: Set<number> } | null = null;
+  // ---- Ponteiro: um traço pinta (ou apaga) cada célula uma só vez. Entre duas amostras do ponteiro
+  // que caem em células afastadas (arrasto rápido) pintam-se também as células da reta entre elas.
+  let stroke: { pointerId: number; on: boolean; done: Set<number>; last: number } | null = null;
   const apply = (i: number): void => {
-    if (!stroke || i < 0 || stroke.done.has(i)) return;
-    stroke.done.add(i);
-    store.paint(i, stroke.on);
+    if (!stroke || i < 0) return;
+    const from = stroke.last;
+    stroke.last = i;
+    for (const j of from >= 0 && from !== i ? cellsOnLine(from, i) : [i]) {
+      if (stroke.done.has(j)) continue;
+      stroke.done.add(j);
+      store.paint(j, stroke.on);
+    }
   };
   const onDown = (e: PointerEvent): void => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -94,7 +119,7 @@ export function createTable(store: DrawStore) {
     const i = indexOf(e.target);
     if (i < 0) return;
     e.preventDefault();
-    stroke = { pointerId: e.pointerId, on: store.get().tool === 'paint', done: new Set() };
+    stroke = { pointerId: e.pointerId, on: store.get().tool === 'paint', done: new Set(), last: -1 };
     try {
       node.setPointerCapture(e.pointerId);
     } catch {
