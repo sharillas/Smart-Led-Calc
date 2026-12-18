@@ -78,6 +78,10 @@ Canais:
 
 ## Draw
 
+[![Draw com a ferramenta Ligar](docs/screenshots/draw-ligar-1280.png)](docs/screenshots/draw-ligar-1280.png)
+
+*Ligar: um circuito desenhado à mão no pilar (anel = entrada do cabo); os tiles a cinzento ainda estão por ligar.*
+
 - **A mesa** — 24 × 12 m, 1 quadrado = 1 tile (500 × 500 mm). Pinta-se e apaga-se com clique, arrasto ou
   toque. Pensado para portátil; no telemóvel usa a ferramenta **Mover** para deslocar a mesa (com *Pintar*
   e *Apagar* o dedo pinta/apaga).
