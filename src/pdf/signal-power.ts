@@ -33,6 +33,27 @@ const metres = (m: number): string => (Number.isInteger(m) ? String(m) : fmt(m, 
 const phaseRgb = (ph: number): RGB => hexRgb(PHASE_COLORS[ph] ?? PHASE_COLORS[0]!);
 const unitsOf = (r: Row): number => (r.kind === 'band' ? 1.25 : 1);
 
+/** 1 pt = 0,3528 mm. */
+const PT_MM = 0.3528;
+/** Marcadores e rótulos nunca passam de 60 % da aresta do tile (e o diâmetro nunca passa do tile). */
+const MARK_CAP = 0.6;
+
+/**
+ * Tamanhos (mm; `labelPt` em pt) dos marcadores ●/▲ e do rótulo `CEn` para um tile de `tile` mm.
+ * `rad` = raio do ●, `tri` = meia-largura do ▲, `labelPt` = corpo do rótulo, `labelH` = altura da pastilha.
+ * Os mínimos de legibilidade (1,1 mm, 0,7 mm, 2,5 pt) cedem ao teto de 60 % do tile.
+ */
+export function markerSizes(tile: number): { rad: number; tri: number; labelPt: number; labelH: number } {
+  const cap = tile * MARK_CAP;
+  const radRaw = tile >= 3 ? Math.max(1.1, tile * 0.36) : tile * 0.42;
+  const triRaw = tile >= 3.5 ? Math.max(0.7, tile * 0.2) : tile * 0.22;
+  const rad = Math.min(radRaw, cap, tile / 2);
+  const tri = Math.min(triRaw, cap, tile / 2);
+  const labelPt = Math.min(Math.max(2.5, Math.min(8, tile * 1.25)), cap / PT_MM);
+  const labelH = Math.min(cap, labelPt * PT_MM + 0.9);
+  return { rad, tri, labelPt, labelH };
+}
+
 /** Parte os ecrãs (pela ordem) em `k` linhas com larguras parecidas. */
 function splitRows(tws: number[], k: number): number[][] {
   const total = tws.reduce((a, b) => a + b, 0);
@@ -110,9 +131,16 @@ export function tableLayout(rows: Row[], top: number): TableLayout {
   let col = cols[0]!;
   let y = col.top;
   let band: string | null = null;
-  for (const row of rows) {
+  for (let ri = 0; ri < rows.length; ri++) {
+    const row = rows[ri]!;
     const h = unitsOf(row) * rowH;
-    const need = row.kind === 'band' ? h + rowH : h;
+    // Uma faixa precisa de espaço para ela e para as suas 2 primeiras linhas (ou as que tiver).
+    let need = h;
+    if (row.kind === 'band') {
+      let follow = 0;
+      while (follow < 2 && rows[ri + 1 + follow] && rows[ri + 1 + follow]!.kind !== 'band') follow++;
+      need += follow * rowH;
+    }
     if (y + need > col.bottom + 1e-6 && col.items.length) {
       col = slot(cols.length);
       cols.push(col);
@@ -248,12 +276,15 @@ export function signalRows(r: ProjectResult): Row[] {
   // Se o espelho completo não cabe em 2 colunas da página principal, os backups resumem-se numa faixa.
   const cap = (2 * (TABLE_MAIN.bottom - TABLE_TOP - HEAD_H)) / MIN_ROW_H;
   if (mirrored.reduce((a, x) => a + unitsOf(x), 0) <= cap) return mirrored;
+  const note: Row = { kind: 'note', text: atEnd ? 'Mesmas portas, no fim de cada circuito.' : 'Mesmas portas (reserva 1:1).' };
+  // Backups em número diferente dos main: a correspondência lista-se explicitamente (BACKUP k → MAIN j).
+  if (backups !== k.unitsMain) {
+    const explicit: Row[] = [...full];
+    for (let b = 0; b < backups; b++) explicit.push({ kind: 'band', text: `BACKUP ${b + 1} → MAIN ${(b % Math.max(1, k.unitsMain)) + 1}` });
+    return [...explicit, note];
+  }
   const band = backups === 1 ? 'BACKUP 1 · espelho do Main 1' : `BACKUP 1–${backups} · espelho dos Main 1–${k.unitsMain}`;
-  return [
-    ...full,
-    { kind: 'band', text: band },
-    { kind: 'note', text: atEnd ? 'Mesmas portas, no fim de cada circuito.' : 'Mesmas portas (reserva 1:1).' },
-  ];
+  return [...full, { kind: 'band', text: band }, note];
 }
 
 /** Linhas da tabela de power: CE → ecrã → fase → A, e o total por fase. */
@@ -370,8 +401,7 @@ export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: 
   }
   frameScreens();
   // Marcadores proporcionais ao tile (nunca maiores do que ele); o número só quando é legível.
-  const rad = s0 >= 3 ? Math.max(1.1, s0 * 0.36) : s0 * 0.42;
-  const tri = s0 >= 3.5 ? Math.max(0.7, s0 * 0.2) : s0 * 0.22;
+  const { rad, tri } = markerSizes(s0);
   eachCircuit(r, D, (_box, c, path, cx, cy) => {
     const first = path[0];
     const last = path[path.length - 1];
@@ -439,10 +469,9 @@ export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: 
     // Rótulo CEn sobre uma pastilha branca no tile de início (do tamanho do tile, no máximo).
     const label = `CE${c + 1}`;
     pdf.setFont('helvetica', 'bold');
-    const size = Math.max(2.5, Math.min(8, s0 * 1.25));
+    const { labelPt: size, labelH: th } = markerSizes(s0);
     pdf.setFontSize(size);
     const tw = Math.min(s0 * 0.96, pdf.getTextWidth(label) + 1);
-    const th = Math.min(s0 * 0.7, size * 0.3528 + 0.9);
     const rr = Math.min(0.6, th / 3);
     pdf.setFillColor(255, 255, 255);
     pdf.setDrawColor(...col);

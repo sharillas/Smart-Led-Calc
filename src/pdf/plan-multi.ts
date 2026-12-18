@@ -1,5 +1,5 @@
 import type { jsPDF } from 'jspdf';
-import { isMasked, planGeometry, screenTiles, SOFT_PAPER } from '../core/plan-geometry';
+import { isMasked, labelAnchor, planGeometry, screenTiles, SOFT_PAPER } from '../core/plan-geometry';
 import type { ProjectResult } from '../core/types';
 import { BODY, DIM, FAINT, fitText, fmtM, INK, MUTED, pdfCopyright, pdfFrame } from './draw';
 import { pdfHeader, pdfTitleBlock } from './header';
@@ -131,14 +131,20 @@ export function drawPlanMultiPdf(
       return;
     }
     pdf.setFontSize(9.6);
-    pdf.text(`ECRAN ${i + 1}`, cx, y + s.h * 0.4, { align: 'center' });
+    // Centrado no centróide das células reais (num retângulo, o centro da caixa).
+    const a = labelAnchor(sc);
+    const ax = x + a.x * tile;
+    const ay = y + a.y * tile;
+    // Forma livre: bloco de texto compacto (mm) para não escorregar para as células vazias; retângulo: proporcional à altura.
+    const dy = masked ? [-2.4, 1.4, 4.6] : [-s.h * 0.1, s.h * 0.07, s.h * 0.24];
+    pdf.text(`ECRAN ${i + 1}`, ax, ay + dy[0]!, { align: 'center' });
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.4);
     pdf.setTextColor(...BODY);
-    pdf.text(pxTxt, cx, y + s.h * 0.57, { align: 'center' });
+    pdf.text(pxTxt, ax, ay + dy[1]!, { align: 'center' });
     pdf.setFontSize(6.8);
     pdf.setTextColor(...MUTED);
-    pdf.text(masked ? `${sc.tt} tiles (forma livre)` : `${sc.tt} tiles (${sc.tw}×${sc.th})`, cx, y + s.h * 0.74, { align: 'center' });
+    pdf.text(masked ? `${sc.tt} tiles (forma livre)` : `${sc.tt} tiles (${sc.tw}×${sc.th})`, ax, ay + dy[2]!, { align: 'center' });
   });
 
   // ---- cotas (cadeia horizontal + alturas + total, vírgula decimal)
@@ -183,7 +189,8 @@ export function drawPlanMultiPdf(
       pdf.setFontSize(7.4);
       if (pdf.getTextWidth(gapTxt(r.gapM)) + 1 <= gapMM) pdf.text(gapTxt(r.gapM), x + s.w + gapMM / 2, dimY1 - 1.2, { align: 'center' });
     }
-    // Altura no vão à direita do ecrã.
+    // Altura no vão à direita do ecrã; com vãos estreitos (muitos ecrãs) só no último — as outras ficam nas notas.
+    if (gapMM < 10 && i < n - 1) return;
     const vx = x + s.w + (i < n - 1 ? gapMM / 2 : 6);
     dimColor();
     pdf.setLineWidth(0.12);
@@ -221,9 +228,9 @@ export function drawPlanMultiPdf(
   ];
   notas.forEach((t, i) => pdf.text(t, 14, 168.5 + i * 4.5));
 
-  // ---- escala gráfica (0 · u · 2u à escala do desenho; u = maior de 5/2/1/0,5 m que cabe em 30 mm)
+  // ---- escala gráfica (0 · u · 2u à escala do desenho; u = maior de 100/50/20/10/5/2/1/0,5 m que cabe em 30 mm)
   const mmPerM = (1000 / TILE_MM) * tile;
-  const unitM = [5, 2, 1, 0.5].find((u) => u * mmPerM <= 30) ?? 0.5;
+  const unitM = [100, 50, 20, 10, 5, 2, 1, 0.5].find((u) => u * mmPerM <= 30) ?? 0.5;
   const seg = unitM * mmPerM;
   const sx = 14;
   const sy = 189;

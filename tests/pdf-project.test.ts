@@ -1,6 +1,6 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { jsPDF } from 'jspdf';
 import { expect, test } from 'vitest';
 import { compute } from '../src/core/compute';
@@ -9,9 +9,9 @@ import { getCatalog } from '../src/data/catalog';
 import { drawPickingListPdf } from '../src/pdf/list';
 import { drawPlanMultiPdf, PLAN_AREA, planMultiLayout } from '../src/pdf/plan-multi';
 import { buildProjectPdf, projectPdfFileName } from '../src/pdf/project';
-import { screenTiles } from '../src/core/plan-geometry';
+import { isMasked, labelAnchor, screenTiles } from '../src/core/plan-geometry';
 import { projectResult } from '../src/storage/project-input';
-import { DIAG_AREA, diagLayout, diagTiles, drawSignalPowerPdf, powerRows, signalRows, TABLE_CONT, TABLE_MAIN, TABLE_TOP, tableLayout } from '../src/pdf/signal-power';
+import { DIAG_AREA, diagLayout, diagTiles, drawSignalPowerPdf, markerSizes, powerRows, type Row, signalRows, TABLE_CONT, TABLE_MAIN, TABLE_TOP, tableLayout } from '../src/pdf/signal-power';
 import { newProject, type Project } from '../src/storage/projects';
 import { qrDataUrl } from '../src/ui/shared/qr';
 
@@ -261,4 +261,105 @@ test('projeto do Draw em L: o salto da serpentina fecha o circuito (5 circuitos 
   expect(() => drawSignalPowerPdf(doc, r)).not.toThrow();
   // Só a caixa envolvente do L vai a tracejado (1 em Sinal + 1 em Power); nenhum fio.
   expect(dashes.filter((a) => a.length > 0)).toEqual([[1, 0.8], [1, 0.8]]);
+});
+
+// ---- Task 3: rótulos sobre tiles reais, backups explícitos, bandas, marcadores, CI
+test('labelAnchor: retângulo = centro; L = célula pintada (centróide fora do L cai na célula real mais próxima)', () => {
+  expect(labelAnchor({ tw: 6, th: 4, cells: undefined })).toEqual({ x: 3, y: 2 });
+  const L = projectResult(drawProject(), catalog).screens[0]!;
+  expect(isMasked(L)).toBe(true);
+  const a = labelAnchor(L);
+  expect(L.cells![Math.floor(a.y) * L.tw + Math.floor(a.x)]).toBe(true);
+  // Dentro da caixa envolvente.
+  expect(a.x).toBeGreaterThan(0);
+  expect(a.x).toBeLessThan(L.tw);
+  expect(a.y).toBeGreaterThan(0);
+  expect(a.y).toBeLessThan(L.th);
+  // O centro da caixa do L fica no vazio: é isso que o âncora corrige.
+  expect(L.cells![Math.floor(L.th / 2) * L.tw + Math.floor(L.tw / 2)]).toBe(false);
+});
+
+test('plano do Draw em L: o texto "ECRAN 1" é escrito sobre um tile real', () => {
+  const r = projectResult(drawProject(), catalog);
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const seen: { t: string; x: number; y: number }[] = [];
+  const orig = pdf.text.bind(pdf);
+  pdf.text = ((t: string | string[], x: number, y: number, o?: unknown) => {
+    if (typeof t === 'string') seen.push({ t, x, y });
+    return (orig as (...a: unknown[]) => unknown)(t, x, y, o);
+  }) as typeof pdf.text;
+  drawPlanMultiPdf(pdf, r, 'L', noLogos);
+  const lab = seen.find((s) => s.t === 'ECRAN 1');
+  expect(lab).toBeDefined();
+  const L = planMultiLayout(r);
+  const s = L.screens[0]!;
+  const sc = r.screens[0]!;
+  const col = Math.floor((lab!.x - s.x) / L.tile);
+  const row = Math.floor((lab!.y - s.y) / L.tile);
+  expect(sc.cells![row * sc.tw + col]).toBe(true);
+});
+
+test('tabela de sinal: backups em número diferente dos main listam "BACKUP k → MAIN j"; iguais mantêm o espelho', () => {
+  const r = resultOf(twelve({ redundancy: 'ports' }));
+  const m = r.controller.unitsMain;
+  const bands = (rr: typeof r) => signalRows(rr).filter((x) => x.kind === 'band').map((x) => (x as { text: string }).text);
+  const eq = bands(r).filter((t) => t.startsWith('BACKUP'));
+  expect(eq).toHaveLength(1);
+  expect(eq[0]).toMatch(m === 1 ? /espelho do Main 1/ : new RegExp(`espelho dos Main 1–${m}`));
+  const diff = { ...r, controller: { ...r.controller, units: m + m + 1 } };
+  const b = bands(diff).filter((t) => t.startsWith('BACKUP'));
+  expect(b).toHaveLength(m + 1);
+  expect(b[0]).toBe('BACKUP 1 → MAIN 1');
+  expect(b[m]).toBe(`BACKUP ${m + 1} → MAIN 1`);
+  expect(b.some((t) => t.includes('espelho'))).toBe(false);
+});
+
+test('tableLayout: uma banda nunca fica com menos de 2 linhas no fundo de uma coluna', () => {
+  let checked = 0;
+  for (let blocks = 4; blocks <= 40; blocks += 3) {
+    for (let per = 2; per <= 9; per++) {
+      const rows: Row[] = [];
+      for (let b = 0; b < blocks; b++) {
+        rows.push({ kind: 'band', text: `B${b}` });
+        for (let i = 0; i < per; i++) rows.push({ kind: 'row', cells: ['a', 'b', 'c', 'd'] });
+      }
+      const L = tableLayout(rows, TABLE_TOP);
+      for (const col of L.cols) {
+        col.items.forEach((it, i) => {
+          if (it.row.kind !== 'band' || it.row.text.endsWith('(cont.)')) return;
+          checked++;
+          // Cada banda tem `per` linhas a seguir; se `per` ≥ 2, têm de caber ≥ 2 na mesma coluna.
+          const after = col.items.slice(i + 1).filter((x) => x.row.kind === 'row').length;
+          expect(after).toBeGreaterThanOrEqual(Math.min(2, per));
+        });
+      }
+    }
+  }
+  expect(checked).toBeGreaterThan(100);
+});
+
+test('markerSizes: marcadores e rótulos nunca passam de 60 % do tile (tile minúsculo e grande)', () => {
+  const tiny = markerSizes(2);
+  expect(tiny.rad).toBeLessThanOrEqual(2 * 0.6 + 1e-9);
+  expect(tiny.labelPt * 0.3528).toBeLessThanOrEqual(2 * 0.6 + 1e-9);
+  const big = markerSizes(16);
+  expect(big.rad).toBeGreaterThan(tiny.rad);
+  expect(big.rad).toBeGreaterThan(4);
+  expect(big.labelPt).toBe(8);
+  for (const t of [0.5, 1, 2, 3, 3.5, 5, 8, 16]) {
+    const m = markerSizes(t);
+    // Raio e meia-largura do triângulo ≤ 60 % do tile e o diâmetro nunca passa do tile.
+    expect(m.rad).toBeLessThanOrEqual(t * 0.6 + 1e-9);
+    expect(m.rad * 2).toBeLessThanOrEqual(t + 1e-9);
+    expect(m.tri).toBeLessThanOrEqual(t * 0.6 + 1e-9);
+    expect(m.tri * 2).toBeLessThanOrEqual(t + 1e-9);
+    expect(m.labelPt * 0.3528).toBeLessThanOrEqual(t * 0.6 + 1e-9);
+    expect(m.labelH).toBeLessThanOrEqual(t * 0.6 + 1e-9);
+  }
+});
+
+test('CI: o job android corre quando não é cancelado e o check passou', () => {
+  const yml = readFileSync('.github/workflows/release.yml', 'utf8');
+  const android = yml.slice(yml.indexOf('\n  android:'));
+  expect(android).toContain("if: ${{ !cancelled() && needs.check.result == 'success' }}");
 });
