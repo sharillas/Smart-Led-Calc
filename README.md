@@ -1,5 +1,22 @@
 # Smart Led Calc — SmartChoice LED Calculator
 
+[![Release](https://img.shields.io/github/v/release/sharillas/Smart-Led-Calc?label=release&color=36C5D9)](https://github.com/sharillas/Smart-Led-Calc/releases/latest)
+[![Build](https://img.shields.io/github/actions/workflow/status/sharillas/Smart-Led-Calc/release.yml?label=build)](https://github.com/sharillas/Smart-Led-Calc/actions/workflows/release.yml)
+[![Linguagem principal](https://img.shields.io/github/languages/top/sharillas/Smart-Led-Calc)](https://github.com/sharillas/Smart-Led-Calc)
+[![Web app](https://img.shields.io/badge/web%20app-led.smartvideo.tech-36C5D9)](https://led.smartvideo.tech)
+
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-5A0FC8?logo=pwa&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri%202-24C8D8?logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white)
+![CSS](https://img.shields.io/badge/CSS-1572B6?logo=css&logoColor=white)
+![HTML](https://img.shields.io/badge/HTML-E34F26?logo=html5&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)
+![jsPDF](https://img.shields.io/badge/jsPDF-b30b00)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
+
 Ferramenta da Smartchoice para preparar ecrãs LED de eventos: tiles 500×500 mm (P2.6), controladoras
 NovaStar, circuitos, quadro elétrico por fases, estrutura e material de armazém.
 
@@ -21,6 +38,18 @@ Canais:
   com atualização automática).
 - **Android:** o APK só é anexado às **pré-releases** (`x.y.z-beta.N`) e é uma pré-visualização sem assinatura:
   o Android não o instala tal como está. As releases finais saem sem APK.
+
+## Screenshots
+
+| Calculator | Setup — picking list | Draw |
+| --- | --- | --- |
+| [![Calculator](docs/screenshots/calculator-1280.png)](docs/screenshots/calculator-1280.png) | [![Setup](docs/screenshots/setup-1280.png)](docs/screenshots/setup-1280.png) | [![Draw](docs/screenshots/draw-1280.png)](docs/screenshots/draw-1280.png) |
+| Um ecrã: medidas, tiles, resolução, proporção, peso, potência, ficha e stock, com o palco em 3D. | Projetos do armazém com ✓ / em falta, Conferir, PDF e partilha por link, QR ou ficheiro. | Mesa 24 × 12 m: ecrãs detetados, circuitos por N tiles por porta, pixel map para o media server. |
+
+| Setup — Sinal | Draw — Power | Telemóvel |
+| --- | --- | --- |
+| [![Sinal](docs/screenshots/setup-sinal-1280.png)](docs/screenshots/setup-sinal-1280.png) | [![Power](docs/screenshots/draw-power-1280.png)](docs/screenshots/draw-power-1280.png) | [![Calculator no telemóvel](docs/screenshots/calculator-390.png)](docs/screenshots/calculator-390.png) [![Setup no telemóvel](docs/screenshots/setup-390.png)](docs/screenshots/setup-390.png) [![Draw no telemóvel](docs/screenshots/draw-390.png)](docs/screenshots/draw-390.png) |
+| Circuitos de sinal com a forma real de cada ecrã (um L fica um L). | Fases L1/L2/L3 por circuito, CE1+2 = L1, CE3+4 = L2, CE5+6 = L3. | A mesma app instalada como PWA: Calculator, picking list e Draw com a ferramenta Mover. |
 
 ## Setup
 
