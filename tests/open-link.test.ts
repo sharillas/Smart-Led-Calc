@@ -126,3 +126,46 @@ test('marca e controladora desconhecidas caem nas predefinidas (não falha depoi
   expect(toastText()).toBe('Projeto guardado');
   expect((await getProject(p.id))?.brandId).toBe(catalog.brands[0]!.id);
 });
+
+const live = () => [...document.querySelectorAll<HTMLElement>('.sheet-scrim:not([aria-hidden="true"])')];
+
+test('#p= com a folha "Guardar nos meus projetos" aberta: fecha a anterior (resolve) e abre a nova', async () => {
+  const a = await hashOf(newProject({ name: 'Primeiro', screens: [{ wM: 2, hM: 2 }] }));
+  const b = await hashOf(newProject({ name: 'Segundo', screens: [{ wM: 3, hM: 2 }] }));
+  const first = openReceivedLink(a.hash);
+  await until(() => live().length === 1);
+  expect(live()[0]!.textContent).toContain('Primeiro');
+  const second = openReceivedLink(b.hash);
+  await first; // a anterior resolveu
+  await until(() => live().length === 1 && (live()[0]!.textContent ?? '').includes('Segundo'));
+  // Nada navegou: o hash continua o de origem.
+  expect(window.location.hash).toBe('#p=x');
+  expect(await listProjects()).toHaveLength(0);
+  // A folha anterior sai do DOM depois da transição de saída.
+  await until(() => document.querySelectorAll('.sheet-scrim').length === 1);
+  $<HTMLButtonElement>('#ol-go').click();
+  await second;
+  expect(window.location.hash).toBe('#setup/' + b.p.id);
+  expect((await getProject(b.p.id))?.name).toBe('Segundo');
+  expect(await getProject(a.p.id)).toBeUndefined();
+});
+
+test('Cancelar só escreve #setup se o hash ainda for o de origem (não desfaz um Back)', async () => {
+  const { hash } = await hashOf();
+  const done = openReceivedLink(hash);
+  await until(() => !!$('[role="dialog"]'));
+  // O utilizador navegou para outro sítio com a folha aberta.
+  window.location.hash = '#calculator';
+  $<HTMLButtonElement>('#ol-cancel').click();
+  await done;
+  expect(window.location.hash).toBe('#calculator');
+});
+
+test('Esc com o hash de origem inalterado volta a #setup', async () => {
+  const { hash } = await hashOf();
+  const done = openReceivedLink(hash);
+  await until(() => !!$('[role="dialog"]'));
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await done;
+  expect(window.location.hash).toBe('#setup');
+});

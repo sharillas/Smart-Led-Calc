@@ -1,3 +1,4 @@
+import { getCatalog } from '../../data/catalog';
 import type { Project } from '../../storage/projects';
 import { decodeShareLink, fromLedcalc, upsertImported } from '../../storage/share';
 import { el } from '../shared/dom';
@@ -11,10 +12,14 @@ const UNSUPPORTED = 'Versão de projeto não suportada';
 /** Grava o projeto importado, avisa e abre-o. */
 async function finish(incoming: Project): Promise<void> {
   // `upsertImported` valida e revalida o picking antes de gravar (uma só escrita).
-  const { project, action } = await upsertImported(incoming);
+  const { project, action, warnings } = await upsertImported(incoming);
   // Se o projeto já está aberto (painel largo, mesmo `#setup/<id>`), o painel recarrega-o do IndexedDB.
   emitProjectImported(project.id);
-  toast(action === 'created' ? 'Projeto importado' : 'Projeto atualizado');
+  if (warnings.includes('marca')) {
+    // Marca que este catálogo não conhece: o aviso substitui o toast de sucesso (mostra a marca usada).
+    const brand = getCatalog().brands.find((b) => b.id === project.brandId);
+    toast(`Marca desconhecida — usada ${brand?.name ?? project.brandId}`, 4000);
+  } else toast(action === 'created' ? 'Projeto importado' : 'Projeto atualizado');
   window.location.hash = '#setup/' + project.id;
 }
 
@@ -112,10 +117,14 @@ export function openImport(deps: ImportDeps = {}): Promise<void> {
       scanner = scan(
         video,
         (text) => {
+          // O detetor continua a ler o mesmo QR várias vezes por segundo: com uma importação a decorrer, avisa.
+          if (busy) {
+            toast('Importação em curso');
+            return;
+          }
           scanner = null;
           stopScan();
           void (async () => {
-            if (busy) return;
             busy = true;
             sync();
             try {

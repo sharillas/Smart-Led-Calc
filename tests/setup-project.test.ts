@@ -6,10 +6,11 @@ import { pickingItems } from '../src/core/picking';
 import type { PickingItem } from '../src/core/types';
 import { getCatalog } from '../src/data/catalog';
 import { projectStore } from '../src/storage/db';
-import { getProject, newProject, saveProject, type Project } from '../src/storage/projects';
+import { getProject, newProject, pickingRows, saveProject, type Project } from '../src/storage/projects';
 import { faltasText, mountSetupProject, type SetupProject } from '../src/ui/setup/project';
 import { originText, projectCard, summarize } from '../src/ui/setup/cards';
 import { layoutToScreens } from '../src/core/layout';
+import { projectInput, projectResult } from '../src/storage/project-input';
 import type { Layout } from '../src/core/types';
 
 // O PDF (jsPDF) é testado em pdf-project.test.ts; aqui só a ligação do botão.
@@ -497,4 +498,146 @@ test('cartão: origem "criado no Draw" e tiles reais do layout', async () => {
   const card = projectCard(summarize(p, catalog));
   expect(card.querySelector('.pcard__note')!.textContent).toBe('criado no Draw');
   expect(card.querySelector('.pcard__meta')!.textContent).toContain('2 ecrãs · 6 tiles');
+});
+
+test('Apagar projeto: Esc durante a eliminação em curso não liberta o botão (busy mantém-se até terminar)', async () => {
+  const projects = await import('../src/storage/projects');
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const spy = vi.spyOn(projects, 'deleteProject').mockImplementation(() => gate);
+  try {
+    const p = await drawProject();
+    window.location.hash = '#setup/' + p.id;
+    await open(p);
+    $<HTMLButtonElement>('#pl-delete').click();
+    await until(() => !!$('[role="dialog"]'));
+    $<HTMLButtonElement>('#pd-go').click();
+    await until(() => spy.mock.calls.length === 1);
+    // Esc com a eliminação ainda a decorrer: a folha fecha, a página continua "ocupada".
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await until(() => !$('[role="dialog"]'));
+    $<HTMLButtonElement>('#pl-draw').click();
+    expect(window.location.hash).toBe('#setup/' + p.id);
+    $<HTMLButtonElement>('#pl-delete').click();
+    await new Promise((r) => setTimeout(r, 20));
+    expect($('[role="dialog"]')).toBeNull();
+    // Terminada a eliminação, a página volta a responder.
+    release();
+    await until(() => window.location.hash === '#setup');
+    await until(() => document.body.textContent?.includes('Projeto apagado') ?? false);
+    $<HTMLButtonElement>('#pl-draw').click();
+    expect(window.location.hash).toBe('#draw/' + p.id);
+  } finally {
+    release();
+    spy.mockRestore();
+    window.location.hash = '';
+  }
+});
+
+test('projeto do Draw com ligações manuais incompletas: aviso "tiles por ligar" no cabeçalho (is-warn)', async () => {
+  const layout: Layout = { ...L_LAYOUT, manual: [[0, 1, 2]] };
+  const p = await saveProject(
+    newProject({ name: 'Draw manual', brandId: 'reto', layout, screens: layoutToScreens(layout), createdBy: 'draw', source: { kind: 'draw', at: '2026-12-17T10:00:00.000Z' } }),
+  );
+  await open(p);
+  const warn = $('#pl-unlinked');
+  expect(warn.textContent).toBe('3 tiles por ligar — sem circuito nem porta');
+  expect(warn.classList.contains('is-warn')).toBe(true);
+  // A meta (primeira linha) não muda.
+  expect($('.pl-meta').textContent).toContain('6 tiles · forma livre');
+  window.location.hash = '';
+});
+
+test('projeto do Draw sem manual, ou com todos os tiles ligados: sem aviso', async () => {
+  const p = await drawProject();
+  await open(p);
+  expect($('#pl-unlinked')).toBeNull();
+  const full: Layout = { ...L_LAYOUT, cells: [0, 1, 2], manual: [[0, 1, 2]] };
+  const q = await saveProject(newProject({ name: 'Cheio', brandId: 'reto', layout: full, screens: layoutToScreens(full), createdBy: 'draw' }));
+  await open(q);
+  expect($('#pl-unlinked')).toBeNull();
+  window.location.hash = '';
+});
+
+// ---- Ecrã sem circuitos no Setup (ligações manuais incompletas)
+test.each([
+  ['1.º ecrã ligado', [[25, 24, 0, 1]], 0],
+  ['2.º ecrã ligado (o 1.º fica sem circuitos)', [[10, 11, 35, 34]], 1],
+])('Setup abre projeto do Draw com um ecrã sem circuitos (%s): sem rebentar, com aviso e linha de picking', async (_n, manual, linked) => {
+  const layout: Layout = { cols: 24, rows: 12, cells: [0, 1, 10, 11, 24, 25, 34, 35], maxPort: 16, pack: 'h', manual };
+  const p = await saveProject(newProject({ name: 'Parcial', brandId: 'reto', layout, screens: layoutToScreens(layout), createdBy: 'draw', routing: 2 }));
+  const r = projectResult(p, catalog);
+  expect(r.unlinked).toBe(r.screens[1 - linked]!.tt);
+  expect(r.circuits.length).toBe(r.screens[linked]!.circuits);
+  await open(p);
+  expect($('#pl-unlinked').textContent).toBe('4 tiles por ligar — sem circuito nem porta');
+  // Aviso na picking list (não conta para o progresso) e as três vistas 2D desenham sem erro.
+  const warn = $('.item--warn[data-key="layout:porligar"]');
+  expect(warn.textContent).toContain('Tiles por ligar');
+  expect(warn.textContent).toContain('sem circuito nem porta — liga-os no Draw');
+  expect(warn.textContent).toContain('4 tiles');
+  expect(progress()).toBe(`separados 0 de ${pickingRows(pickingItems(r, catalog)).length}`);
+  for (const tab of ['plano', 'sinal', 'power']) $<HTMLButtonElement>(`#pl-tab-${tab}`).click();
+  window.location.hash = '';
+});
+
+// ---- C-2: projetos do Draw guardados pela 2.1.0 mudam de quantidades ao abrir
+/** Ponte por cima: braços de 4 tiles ligados pelo tile do topo. Paridade pura: 2 circuitos; com sentido por coluna: 1. */
+const BRIDGE: Layout = { cols: 24, rows: 12, cells: [0, 1, 2, 24, 26, 48, 50, 72, 74], maxPort: 16, pack: 'h' };
+
+function qtys(p: Project, legacy: boolean): Record<string, number> {
+  const r = compute({ ...projectInput(p), legacyRouting: legacy }, catalog);
+  return Object.fromEntries(pickingItems(r, catalog).filter((i) => !i.warn).map((i) => [i.key, i.qty]));
+}
+
+async function bridgeProject(partial: Partial<Project> = {}): Promise<Project> {
+  const base = newProject({ name: 'Ponte', brandId: 'reto', layout: BRIDGE, screens: layoutToScreens(BRIDGE), createdBy: 'draw', ...partial });
+  const old = qtys(base, true);
+  const done = Object.fromEntries(Object.keys(old).map((k) => [k, { status: 'done' as const }]));
+  return saveProject({ ...base, picking: { items: done, checkedBy: 'Ana', checkedAt: '2026-12-01T10:00:00.000Z' } });
+}
+
+test('C-2: projeto 2.1.0 (sem routing) com quantidades que mudaram: ✓ limpo nas linhas alteradas, "mudou", Pronto perde o conferido e fica marcado', async () => {
+  const p = await bridgeProject();
+  const oldQ = qtys(p, true);
+  const newQ = qtys(p, false);
+  const changed = Object.keys(oldQ).filter((k) => oldQ[k] !== newQ[k]);
+  expect(changed.length).toBeGreaterThan(0);
+  expect(p.routing).toBeUndefined();
+
+  await open(p);
+  await view!.settled();
+  const saved = (await getProject(p.id))!;
+  expect(saved.routing).toBe(2);
+  expect(saved.picking.checkedBy).toBeNull();
+  for (const [k, e] of Object.entries(saved.picking.items)) {
+    if (changed.includes(k)) expect(e).toEqual({ status: 'todo', changed: true });
+    else expect(e.status).toBe('done');
+  }
+  // Marcado: voltar a marcar e reabrir não volta a limpar nada.
+  const k0 = changed[0]!;
+  await saveProject({ ...saved, picking: { ...saved.picking, items: { ...saved.picking.items, [k0]: { status: 'done' } } } });
+  view!.destroy();
+  await open(p);
+  await view!.settled();
+  expect((await getProject(p.id))!.picking.items[k0]).toEqual({ status: 'done' });
+  window.location.hash = '';
+});
+
+test('C-2: projeto já marcado (routing 2), sem desenho ou com manual não é revalidado', async () => {
+  const marked = await bridgeProject({ routing: 2 });
+  await open(marked);
+  await view!.settled();
+  const same = (await getProject(marked.id))!;
+  expect(same.picking.checkedBy).toBe('Ana');
+  expect(Object.values(same.picking.items).every((e) => e.status === 'done')).toBe(true);
+  view!.destroy();
+
+  const manual = await bridgeProject({ layout: { ...BRIDGE, manual: [[0, 24, 48, 72], [1, 2, 26, 50, 74]] } });
+  await open(manual);
+  await view!.settled();
+  const m = (await getProject(manual.id))!;
+  expect(m.routing).toBe(2);
+  expect(m.picking.checkedBy).toBe('Ana');
+  window.location.hash = '';
 });

@@ -51,7 +51,7 @@ for (const s of SIZES) {
     );
     await expect(page.locator('#dw-send')).toBeEnabled();
     await expect(cell(page, idx(5, 2))).toHaveText('1');
-    await expect(cell(page, idx(5, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 6');
+    await expect(cell(page, idx(5, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 6 · circuito 1');
 
     await page.locator('[data-view="power"]').click();
     await expect(cell(page, idx(2, 2))).toHaveText('L1');
@@ -400,3 +400,78 @@ test('projeto do Draw no Setup: Plano/Sinal/Power e PDF com a forma real (Review
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'tmp/screens/setup-draw-sinal-390.png' });
 });
+
+// ---- Ferramenta Ligar
+for (const s of SIZES) {
+  test(`Ligar: desenhar circuitos à mão, tiles por ligar, recarregar e repor automático (${s.width}×${s.height})`, async ({ page }) => {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await freshDraw(page);
+    // 8 × 3 tiles (linhas 3–5, colunas 3–10).
+    for (let r = 2; r < 5; r++) await drag(page, idx(r, 2), idx(r, 9));
+    await expect(page.locator('.dw-cell.is-on')).toHaveCount(24);
+
+    await page.locator('[data-tool="link"]').click();
+    await expect(page.locator('#dw-link-new')).toBeVisible();
+    await expect(page.locator('#dw-link-reset')).toBeDisabled();
+    // Dois circuitos em arrasto (largar fecha o circuito); a linha de cima fica por ligar.
+    await drag(page, idx(4, 2), idx(4, 9));
+    await drag(page, idx(3, 9), idx(3, 2));
+    await expect(page.locator('.dw-cell.is-start')).toHaveCount(2);
+    await expect(cell(page, idx(4, 2))).toHaveClass(/is-start/);
+    await expect(cell(page, idx(4, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 5 · circuito 1 · início');
+    await expect(cell(page, idx(3, 9))).toHaveAttribute('aria-label', 'Tile pintado · coluna 10 linha 4 · circuito 2 · início');
+    await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(8);
+    await expect(cell(page, idx(2, 5))).toHaveAttribute('aria-label', 'Tile pintado · coluna 6 linha 3 · por ligar');
+    await expect(page.locator('.dw-hint')).toContainText('2 circuitos');
+    await expect(page.locator('.dw-hint')).toContainText('ligações manuais');
+    await expect(page.locator('.dw-hint .is-warn')).toHaveText(' · 8 tiles por ligar');
+    await expect(page.locator('#dw-send')).toBeEnabled();
+    await page.screenshot({ path: `tmp/screens/draw-link-${s.width}.png`, fullPage: true });
+
+    // O desenho manual sobrevive ao recarregar (rascunho).
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    await page.reload();
+    await expect(page.locator('.dw-cell')).toHaveCount(288);
+    await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(8);
+    await expect(page.locator('.dw-cell.is-start')).toHaveCount(2);
+
+    // Repor automático: folha de confirmação.
+    await page.locator('[data-tool="link"]').click();
+    await page.locator('#dw-link-reset').click();
+    await expect(page.locator('.sheet__title')).toHaveText('Repor as ligações automáticas?');
+    await page.locator('#dw-reset-go').click();
+    await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(0);
+    await expect(page.locator('.dw-cell.is-start')).toHaveCount(0);
+    await expect(page.locator('.dw-hint')).not.toContainText('ligações manuais');
+  });
+}
+
+// ---- Barra de ferramentas numa linha (≥ 1200 px), com Pintar e com Ligar
+for (const w of [1200, 1280]) {
+  test(`barra: ferramentas, marca, tiles por porta e vista numa só linha a ${w} (Pintar e Ligar), sem separador solto`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: 820 });
+    await freshDraw(page);
+    const tops = async () => {
+      const sel = ['[aria-label="Ferramenta"]', '[aria-label="Vista"]', '#dw-maxport', '[aria-labelledby="dw-brand-lbl"]'];
+      const out: number[] = [];
+      for (const s of sel) out.push(Math.round((await page.locator(s).first().boundingBox())!.y));
+      return out;
+    };
+    const sameLine = (t: number[]) => Math.max(...t) - Math.min(...t) <= 12;
+    expect(sameLine(await tops())).toBe(true);
+    await page.locator('.dw-bar').screenshot({ path: `tmp/screens/draw-bar-${w}-pintar.png` });
+    await page.locator('[data-tool="link"]').click();
+    expect(sameLine(await tops())).toBe(true);
+    // Nenhum separador visível é o último filho visível da barra.
+    const lastVisibleIsSep = await page.evaluate(() => {
+      const kids = [...document.querySelector('.dw-bar')!.children].filter((c) => (c as HTMLElement).offsetParent !== null);
+      return kids[kids.length - 1]?.classList.contains('dw-bar__sep') ?? false;
+    });
+    expect(lastVisibleIsSep).toBe(false);
+    await page.locator('.dw-bar').screenshot({ path: `tmp/screens/draw-bar-${w}.png` });
+    if (w === 1280) {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: 'tmp/screens/draw-bar-390.png' });
+    }
+  });
+}

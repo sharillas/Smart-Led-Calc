@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { detectScreens, isAdjacent, layoutToScreens, normalizeLayout, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
+import { wiringOrder } from '../src/core/routing';
+import { detectScreens, isAdjacent, layoutToScreens, normalizeLayout, pruneManual, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
 import type { Layout } from '../src/core/types';
 
 const L = (cells: number[], maxPort = 16): Layout => ({ cols: 24, rows: 12, cells, maxPort, pack: 'h' });
@@ -70,3 +71,143 @@ test('normalizeLayout valida e ordena', () => {
   expect(() => normalizeLayout({ cols: 20, rows: 12, cells: [], maxPort: 16, pack: 'h' })).toThrow(RangeError);
 });
 test('toggleCell é imutável', () => { const a = L([1]); const b = toggleCell(a, 2, true); expect(a.cells).toEqual([1]); expect(b.cells).toEqual([1, 2]); expect(toggleCell(b, 1, false).cells).toEqual([2]); });
+
+test('serpentina por coluna: retangulo 5x3 igual a wiringOrder', () => {
+  const [s] = detectScreens(L(rect(0, 3, 0, 5)));
+  expect(serpentineOrder(s!)).toEqual(wiringOrder(5, 3));
+});
+// U: dois bracos 6x2 ligados por baixo por 2 filas (32 tiles)
+const USHAPE = [...rect(0, 6, 0, 2), ...rect(4, 6, 2, 6), ...rect(0, 6, 6, 8)];
+test('U: o circuito segue continuo pela ponte e so corta pelo maxPort', () => {
+  const [s] = detectScreens(L(USHAPE));
+  expect(s!.tt).toBe(32);
+  const order = serpentineOrder(s!);
+  for (let i = 1; i < order.length; i++) expect(isAdjacent(order[i - 1]!, order[i]!)).toBe(true);
+  expect(routeScreen(s!, 16).map((c) => c.length)).toEqual([16, 16]);
+  expect(routeScreen(s!, 10).map((c) => c.length)).toEqual([10, 10, 10, 2]);
+  for (const mp of [4, 8, 16]) {
+    const cs = routeScreen(s!, mp);
+    expect(cs.length).toBe(Math.ceil(32 / mp));
+    for (const c of cs) for (let i = 1; i < c.length; i++) expect(isAdjacent(c[i - 1]!, c[i]!)).toBe(true);
+  }
+});
+test('toggleCell fora de [0, 288) lanca RangeError', () => {
+  expect(() => toggleCell(L([]), 288, true)).toThrow(RangeError);
+  expect(() => toggleCell(L([]), -1, true)).toThrow(RangeError);
+  expect(() => toggleCell(L([]), 1.5, true)).toThrow(RangeError);
+  expect(toggleCell(L([]), 287, true).cells).toEqual([287]);
+});
+
+// ---- Ligações manuais (ferramenta Ligar)
+const LM = (cells: number[], manual?: number[][], maxPort = 16): Layout => ({ ...L(cells, maxPort), ...(manual ? { manual } : {}) });
+
+test('pruneManual: corta em maxPort, em saltos e remove células apagadas', () => {
+  expect(pruneManual(LM([0, 1, 2, 3], [[0, 1, 2, 3]], 2))).toEqual([[0, 1], [2, 3]]);
+  expect(pruneManual(LM([0, 1, 5], [[0, 1, 5]]))).toEqual([[0, 1], [5]]);
+  expect(pruneManual(LM([0, 1], [[0, 1, 5]]))).toEqual([[0, 1]]);
+  expect(pruneManual(LM([0], [[9]]))).toBeUndefined();
+  expect(pruneManual(L([0, 1]))).toBeUndefined();
+  expect(pruneManual(LM([0, 1, 3], [[0, 1, 2, 3]]))).toEqual([[0, 1], [3]]);
+  expect(pruneManual(LM([0, 1], [[], [0, 1]]))).toEqual([[0, 1]]);
+});
+
+test('normalizeLayout: manual válido é saneado; duplicados e fora de gama rejeitados; sem manual não há chave', () => {
+  const base = { cols: 24, rows: 12, cells: [0, 1, 2, 5], maxPort: 16, pack: 'h' };
+  expect(normalizeLayout({ ...base, manual: [[2, 1], [0]] }).manual).toEqual([[2, 1], [0]]);
+  expect(normalizeLayout({ ...base, manual: [[0, 1, 5]] }).manual).toEqual([[0, 1], [5]]);
+  expect(() => normalizeLayout({ ...base, manual: [[0], [0]] })).toThrow(RangeError);
+  expect(() => normalizeLayout({ ...base, manual: [[300]] })).toThrow('Layout inválido');
+  expect(() => normalizeLayout({ ...base, manual: [[7]] })).toThrow(RangeError);
+  expect(() => normalizeLayout({ ...base, manual: 'x' })).toThrow(RangeError);
+  expect(() => normalizeLayout({ ...base, manual: [[1.5]] })).toThrow(RangeError);
+  expect('manual' in normalizeLayout(base)).toBe(false);
+  expect('manual' in normalizeLayout({ ...base, manual: [] })).toBe(false);
+  expect('manual' in normalizeLayout({ ...base, manual: [[]] })).toBe(false);
+  expect(() => normalizeLayout({ ...base, manual: [[9]] })).toThrow(RangeError);
+});
+
+test('routeScreen com manual: circuitos pela ordem dada, em posições relativas à caixa', () => {
+  const l = LM([0, 1, 24, 25], [[25, 24, 0, 1]]);
+  const [s] = detectScreens(l);
+  expect(routeScreen(s!, 16, l.manual)).toEqual([[{ row: 1, col: 1 }, { row: 1, col: 0 }, { row: 0, col: 0 }, { row: 0, col: 1 }]]);
+  expect(routeScreen(s!, 16, [[0, 1]])).toEqual([[{ row: 0, col: 0 }, { row: 0, col: 1 }]]);
+  // Sem manual continua a serpentina.
+  expect(routeScreen(s!, 16)).toEqual(routeScreen(s!, 16, undefined));
+});
+
+test('routeScreen com manual: cada circuito cai no ecrã do seu primeiro tile', () => {
+  const l = LM([0, 1, 10, 11], [[11, 10], [0, 1]]);
+  const [a, b] = detectScreens(l);
+  expect(routeScreen(a!, 16, l.manual)).toEqual([[{ row: 0, col: 0 }, { row: 0, col: 1 }]]);
+  expect(routeScreen(b!, 16, l.manual)).toEqual([[{ row: 0, col: 1 }, { row: 0, col: 0 }]]);
+});
+
+// ---- Formas aleatórias (semente fixa): a escolha de sentido por coluna nunca é pior do que a paridade pura
+function lcg(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+/** Regra antiga (2.1.0): sentido da coluna só pela paridade; mesmo corte por maxPort e por salto. */
+function parityCircuits(s: ReturnType<typeof detectScreens>[number], maxPort: number): number {
+  let count = 0;
+  let cur = 0;
+  let prev: { row: number; col: number } | null = null;
+  for (let c = 0; c < s.tw; c++) {
+    for (let k = 0; k < s.th; k++) {
+      const row = c % 2 === 0 ? s.th - 1 - k : k;
+      if (!s.mask[row * s.tw + c]) continue;
+      const t = { row, col: c };
+      if (cur === maxPort || (prev && !isAdjacent(prev, t))) {
+        count++;
+        cur = 0;
+      }
+      cur++;
+      prev = t;
+    }
+  }
+  return cur > 0 ? count + 1 : count;
+}
+
+test('50 formas 4-ligadas aleatórias: circuitos adjacentes, ≤ maxPort, cada tile uma vez, e nunca mais circuitos do que a paridade', () => {
+  const rnd = lcg(20261218);
+  let fewer = 0;
+  for (let n = 0; n < 50; n++) {
+    const target = 5 + Math.floor(rnd() * 80);
+    const cells = new Set<number>([Math.floor(rnd() * 288)]);
+    while (cells.size < target) {
+      const all = [...cells];
+      const from = all[Math.floor(rnd() * all.length)]!;
+      const r = Math.floor(from / 24);
+      const c = from % 24;
+      const opts = [c > 0 ? from - 1 : -1, c < 23 ? from + 1 : -1, r > 0 ? from - 24 : -1, r < 11 ? from + 24 : -1].filter((x) => x >= 0);
+      cells.add(opts[Math.floor(rnd() * opts.length)]!);
+    }
+    const maxPort = 4 + Math.floor(rnd() * 13);
+    const screens = detectScreens(L([...cells].sort((a, b) => a - b), maxPort));
+    expect(screens.length).toBe(1);
+    const s = screens[0]!;
+    const circuits = routeScreen(s, maxPort);
+    const seen = new Set<string>();
+    for (const circuit of circuits) {
+      expect(circuit.length).toBeGreaterThan(0);
+      expect(circuit.length).toBeLessThanOrEqual(maxPort);
+      circuit.forEach((t, i) => {
+        if (i > 0) expect(isAdjacent(circuit[i - 1]!, t)).toBe(true);
+        const key = `${t.row},${t.col}`;
+        expect(seen.has(key)).toBe(false);
+        seen.add(key);
+        expect(s.mask[t.row * s.tw + t.col]).toBe(true);
+      });
+    }
+    expect(seen.size).toBe(s.tt);
+    const old = parityCircuits(s, maxPort);
+    expect(circuits.length, `forma ${n}: ${[...cells].join(',')} maxPort ${maxPort}`).toBeLessThanOrEqual(old);
+    if (circuits.length < old) fewer++;
+  }
+  // Informativo: com 50 formas irregulares há pelo menos uma melhorada.
+  expect(fewer).toBeGreaterThan(0);
+});

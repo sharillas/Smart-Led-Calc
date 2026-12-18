@@ -3,7 +3,7 @@ import { circuitOffsets, circuitPaths } from '../../core/plan-geometry';
 import { LAYOUT_COLS, LAYOUT_ROWS } from '../../core/types';
 import type { ProjectResult } from '../../core/types';
 import { cls, el } from '../shared/dom';
-import type { DrawState, DrawStore } from './store';
+import type { DrawState, DrawStore, LinkResult } from './store';
 
 const N = LAYOUT_COLS * LAYOUT_ROWS;
 /** Cores de circuito (`.c-0…c-7` em draw.css, iguais a `DIAG_PAL`). */
@@ -33,8 +33,7 @@ export function cellInfo(state: DrawState, r: ProjectResult): (CellInfo | undefi
 }
 
 /**
- * Células da mesa na reta de `a` a `b` (inclusive, por esta ordem), em coordenadas de célula: um passo por
- * unidade do maior desvio (|Δcol| ou |Δlinha|). Serve para o arrasto rápido não deixar buracos entre
+ * Células da mesa na reta de `a` a `b` (inclusive, por esta ordem), em coordenadas de célula: caminho 4-ligado (cada passo muda só a coluna ou só a linha; uma diagonal (0,0)→(3,3) dá 7 células). Serve para o arrasto rápido não deixar buracos entre
  * duas amostras do ponteiro.
  */
 export function cellsOnLine(a: number, b: number): number[] {
@@ -42,28 +41,45 @@ export function cellsOnLine(a: number, b: number): number[] {
   const c0 = a % LAYOUT_COLS;
   const dr = Math.floor(b / LAYOUT_COLS) - r0;
   const dc = (b % LAYOUT_COLS) - c0;
-  const steps = Math.max(Math.abs(dr), Math.abs(dc));
-  const out: number[] = [];
-  for (let k = 0; k <= steps; k++) {
-    const t = steps === 0 ? 0 : k / steps;
-    out.push((r0 + Math.round(dr * t)) * LAYOUT_COLS + c0 + Math.round(dc * t));
+  // Caminho 4-ligado: cada passo muda só a coluna OU só a linha (nunca as duas), para um traço na diagonal
+  // não deixar tiles só em contacto pelo canto (que não são o mesmo ecrã). Em cada passo avança-se no eixo
+  // cujo meio-passo fica mais atrás na reta ideal; num empate, primeiro em x e depois em y.
+  const nx = Math.abs(dc);
+  const ny = Math.abs(dr);
+  const sx = Math.sign(dc);
+  const sy = Math.sign(dr);
+  let r = r0;
+  let c = c0;
+  let ix = 0;
+  let iy = 0;
+  const out: number[] = [r * LAYOUT_COLS + c];
+  while (ix < nx || iy < ny) {
+    if (iy >= ny || (ix < nx && (1 + 2 * ix) * ny <= (1 + 2 * iy) * nx)) {
+      c += sx;
+      ix++;
+    } else {
+      r += sy;
+      iy++;
+    }
+    out.push(r * LAYOUT_COLS + c);
   }
   return out;
 }
 
-function label(i: number, on: boolean): string {
-  return `${on ? 'Tile pintado' : 'Vazio'} · coluna ${(i % LAYOUT_COLS) + 1} linha ${Math.floor(i / LAYOUT_COLS) + 1}`;
+/** `extra`: o circuito (vista Sinal: `circuito 3`) ou a fase (vista Power: `L2`) do tile, para quem não vê as cores. */
+function label(i: number, on: boolean, extra = ''): string {
+  return `${on ? 'Tile pintado' : 'Vazio'} · coluna ${(i % LAYOUT_COLS) + 1} linha ${Math.floor(i / LAYOUT_COLS) + 1}${extra ? ` · ${extra}` : ''}`;
 }
 
 /**
  * Mesa 24 × 12: 288 `<button>` criados uma vez. Pinta por `pointerdown` + arrasto (`pointermove` com
  * captura e `elementFromPoint`, funciona com toque); teclado com foco itinerante (setas) e Espaço/Enter.
  */
-export function createTable(store: DrawStore) {
+export function createTable(store: DrawStore, opts: { onLink?: (res: LinkResult, reason: 'cap' | 'jump' | null) => void } = {}) {
   const cells: HTMLButtonElement[] = [];
   const nums: HTMLSpanElement[] = [];
   // Chave "classes|número" por célula; todas começam vazias.
-  const cache: string[] = new Array<string>(N).fill('dw-cell|');
+  const cache: string[] = new Array<string>(N).fill('dw-cell||');
   const rows: HTMLElement[] = [];
   let focusI = 0;
 
@@ -101,15 +117,29 @@ export function createTable(store: DrawStore) {
 
   // ---- Ponteiro: um traço pinta (ou apaga) cada célula uma só vez. Entre duas amostras do ponteiro
   // que caem em células afastadas (arrasto rápido) pintam-se também as células da reta entre elas.
-  let stroke: { pointerId: number; on: boolean; done: Set<number>; last: number } | null = null;
+  // Com Ligar o traço liga cada célula (`store.link`) em vez de pintar; `done.size` conta as células percorridas.
+  // `ended`: um arrasto de Ligar que toca num tile já ligado fecha o circuito e deixa de aplicar células até largar.
+  let stroke: { pointerId: number; on: boolean; link: boolean; done: Set<number>; last: number; ended: boolean } | null = null;
+  const link = (i: number): void => {
+    const res = store.link(i);
+    opts.onLink?.(res, store.lastReason);
+  };
   const apply = (i: number): void => {
     if (!stroke || i < 0) return;
     const from = stroke.last;
     stroke.last = i;
     for (const j of from >= 0 && from !== i ? cellsOnLine(from, i) : [i]) {
       if (stroke.done.has(j)) continue;
+      if (stroke.ended) break;
+      const first = stroke.done.size === 0;
       stroke.done.add(j);
-      store.paint(j, stroke.on);
+      if (!stroke.link) store.paint(j, stroke.on);
+      // Só o primeiro tile do traço (toque) corta um circuito; arrastando, um tile já ligado fecha o circuito em
+      // desenho e termina o traço (não se apagam circuitos por passar o dedo por cima).
+      else if (!first && store.get().layout.manual?.some((c) => c.includes(j))) {
+        store.linkEnd();
+        stroke.ended = true;
+      } else link(j);
     }
   };
   const onDown = (e: PointerEvent): void => {
@@ -119,7 +149,8 @@ export function createTable(store: DrawStore) {
     const i = indexOf(e.target);
     if (i < 0) return;
     e.preventDefault();
-    stroke = { pointerId: e.pointerId, on: store.get().tool === 'paint', done: new Set(), last: -1 };
+    const tool = store.get().tool;
+    stroke = { pointerId: e.pointerId, on: tool === 'paint', link: tool === 'link', done: new Set(), last: -1, ended: false };
     try {
       node.setPointerCapture(e.pointerId);
     } catch {
@@ -133,7 +164,11 @@ export function createTable(store: DrawStore) {
     apply(indexOf(document.elementFromPoint(e.clientX, e.clientY)));
   };
   const onEnd = (e: PointerEvent): void => {
-    if (stroke && e.pointerId === stroke.pointerId) stroke = null;
+    if (!stroke || e.pointerId !== stroke.pointerId) return;
+    // Ligar: largar o dedo depois de um arrasto (≥ 2 células) fecha o circuito; um toque simples deixa-o aberto.
+    const closes = stroke.link && stroke.done.size >= 2;
+    stroke = null;
+    if (closes) store.linkEnd();
   };
   node.addEventListener('pointerdown', onDown);
   node.addEventListener('pointermove', onMove);
@@ -156,7 +191,11 @@ export function createTable(store: DrawStore) {
     else if (e.key === 'End') next = r * LAYOUT_COLS + LAYOUT_COLS - 1;
     else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
-      store.paint(i, !store.get().layout.cells.includes(i));
+      if (store.get().tool === 'link') link(i);
+      else store.paint(i, !store.get().layout.cells.includes(i));
+      return;
+    } else if (e.key === 'Escape' && store.get().tool === 'link') {
+      store.linkEnd();
       return;
     } else if (e.key.startsWith('Arrow')) {
       e.preventDefault();
@@ -169,10 +208,14 @@ export function createTable(store: DrawStore) {
   /** Atualiza só as células cujo estado (classe/número) mudou. */
   function render(state: DrawState, r: ProjectResult, stock: number): void {
     const info = cellInfo(state, r);
+    // Com ligações manuais há tiles pintados sem circuito ("por ligar"); o início de cada circuito ganha um anel.
+    const manual = Boolean(state.layout.manual);
+    const painted = manual ? new Set(state.layout.cells) : null;
     for (let i = 0; i < N; i++) {
       const x = info[i];
       let klass = 'dw-cell';
       let n = '';
+      let extra = '';
       if (x) {
         klass += ' is-on';
         if (state.view === 'plano') {
@@ -181,21 +224,29 @@ export function createTable(store: DrawStore) {
           klass += ` c-${x.circuit % PAL_N}`;
           // Como no artboard: o número do circuito em todos os tiles dele.
           n = String(x.circuit + 1);
+          extra = `circuito ${n}`;
         } else {
           klass += ` ph-${x.phase}`;
           n = `L${x.phase + 1}`;
+          extra = n;
         }
+        if (manual && x.start && state.view !== 'plano') {
+          klass += ' is-start';
+          extra += ' · início';
+        }
+      } else if (painted?.has(i)) {
+        klass += state.view === 'plano' ? ' is-on' : ' is-on is-unlinked';
+        extra = 'por ligar';
       }
-      const key = `${klass}|${n}`;
+      const key = `${klass}|${n}|${extra}`;
       if (cache[i] === key) continue;
       const b = cells[i];
       const span = nums[i];
       if (!b || !span) continue;
-      const wasOn = (cache[i] ?? '').includes(' is-on');
       cache[i] = key;
       b.className = klass;
       span.textContent = n;
-      if (wasOn !== Boolean(x)) b.setAttribute('aria-label', label(i, Boolean(x)));
+      b.setAttribute('aria-label', label(i, Boolean(x) || Boolean(painted?.has(i)), extra));
     }
   }
 

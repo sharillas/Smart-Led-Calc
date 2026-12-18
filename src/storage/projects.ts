@@ -35,6 +35,11 @@ export type Project = {
     checkedAt: string | null;
   };
   source?: { kind: 'link' | 'file' | 'calculator' | 'manual' | 'draw'; at: string };
+  /**
+   * Só projetos do Draw: `2` = o picking já foi validado com a escolha de sentido por coluna (2.1.1). Ausente nos
+   * projetos guardados pela 2.1.0 — ao abri-los o Setup revalida o picking (`upgradeRouting`) e grava o marcador.
+   */
+  routing?: 2;
 };
 
 export type ProjectState = 'por-separar' | 'em-curso' | 'pronto';
@@ -42,7 +47,8 @@ export type ProjectState = 'por-separar' | 'em-curso' | 'pronto';
 export async function listProjects(): Promise<Project[]> {
   const ids = await keys(projectStore);
   const all = (await getMany<Project>(ids, projectStore)).filter((p): p is Project => !!p);
-  return all.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+  // Mais recente primeiro; com `updatedAt` igual, por `id` (ordem determinista).
+  return all.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 export function getProject(id: string): Promise<Project | undefined> {
@@ -86,7 +92,8 @@ export function newProject(partial: Partial<Project> = {}): Project {
     layout: null,
     picking: { items: {}, checkedBy: null, checkedAt: null },
   };
-  const p = { ...base, ...partial };
+  // `picking` faz merge (um `picking` parcial nao perde `checkedBy`/`checkedAt`).
+  const p = { ...base, ...partial, picking: { ...base.picking, ...partial.picking } };
   return { ...p, schema: schemaFor(p) };
 }
 

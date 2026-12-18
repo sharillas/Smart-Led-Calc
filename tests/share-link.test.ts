@@ -316,3 +316,140 @@ describe('layout do Draw', () => {
     expect(r.project.picking.items[tiles.key]).toEqual({ status: 'falta', missing: 60 });
   });
 });
+
+describe('robustez (2.1.1)', () => {
+  const deflate = async (text: string): Promise<string> => {
+    const stream = new Blob([new TextEncoder().encode(text)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+
+  test('link: payload descomprimido acima de 1 MiB e Link invalido', async () => {
+    const big = JSON.stringify({ ...composite(), name: 'x'.repeat(1024 * 1024 + 10) });
+    await expect(decodeShareLink('#p=' + (await deflate(big)))).rejects.toThrow('Link inválido');
+  });
+
+  test('ficheiro: acima de 1 MiB e Ficheiro invalido', () => {
+    const big = JSON.stringify({ ...composite(), name: 'x'.repeat(1024 * 1024 + 10) });
+    expect(() => fromLedcalc(big)).toThrow('Ficheiro inválido');
+  });
+
+  test('ledcalcFileName: slug limitado a 60 caracteres', () => {
+    const p = newProject({ name: 'Palco principal '.repeat(10) });
+    const name = ledcalcFileName(p);
+    expect(name.endsWith('.ledcalc')).toBe(true);
+    const slug = name.slice(0, -'.ledcalc'.length);
+    expect(slug.length).toBeLessThanOrEqual(60);
+    expect(slug.endsWith('-')).toBe(false);
+    expect(slug.startsWith('palco-principal-palco')).toBe(true);
+  });
+
+  test('marca desconhecida: upsertImported devolve warnings [marca]', async () => {
+    const r = await upsertImported(fromLedcalc(JSON.stringify({ ...composite(), brandId: 'nao-existe' })));
+    expect(r.warnings).toEqual(['marca']);
+    const ok = await upsertImported(fromLedcalc(JSON.stringify(newProject({ name: 'ok', screens: [{ wM: 2, hM: 2 }] }))));
+    expect(ok.warnings).toEqual([]);
+  });
+
+  test('registo guardado corrompido e reparado pelo importado em vez de lancar', async () => {
+    const { set } = await import('idb-keyval');
+    for (const damage of [{ picking: { items: null, checkedBy: null, checkedAt: null } }, { layout: { cols: 1, rows: 1, cells: [], maxPort: 1, pack: 'x' } }]) {
+      const p = composite();
+      await set(p.id, { ...p, ...damage }, projectStore);
+      const r = await upsertImported(fromLedcalc(JSON.stringify(p)));
+      expect(r.project.id).toBe(p.id);
+      const stored = (await getProject(p.id))!;
+      expect(stored.layout).toBeNull();
+      expect(typeof stored.picking.items).toBe('object');
+      expect(stored.picking.items).not.toBeNull();
+    }
+  });
+
+  test('layout.cells vazio e Ficheiro invalido', () => {
+    const p = { ...newProject({ name: 'Vazio', createdBy: 'draw', screens: [{ wM: 1, hM: 1 }] }), schema: 2, layout: { cols: 24, rows: 12, cells: [], maxPort: 16, pack: 'h' } };
+    expect(() => fromLedcalc(JSON.stringify(p))).toThrow('Ficheiro inválido');
+  });
+});
+
+describe('reparacao so estrutural (2.1.1, ronda 1)', () => {
+  const doneAll = (p: Project): Project['picking'] => ({
+    items: Object.fromEntries(itemsOf(p).filter((i) => !i.warn).map((i) => [i.key, { status: 'done' as const }])),
+    checkedBy: 'Rui',
+    checkedAt: '2026-12-01T10:00:00.000Z',
+  });
+
+  test('registo guardado com marca desconhecida mas estrutura boa NAO e apagado', async () => {
+    const { set } = await import('idb-keyval');
+    const p = composite();
+    const picking = doneAll(p);
+    await set(p.id, { ...p, brandId: 'nao-existe', picking }, projectStore);
+    const r = await upsertImported(fromLedcalc(JSON.stringify(p)));
+    expect(r.action).toBe('updated');
+    const stored = (await getProject(p.id))!;
+    expect(stored.brandId).toBe(p.brandId);
+    expect(stored.picking.checkedBy).toBe('Rui');
+    expect(stored.picking.items).toEqual(picking.items);
+  });
+
+  test('registo guardado saudavel continua a fazer merge (picking guardado vence)', async () => {
+    const p = composite();
+    const picking = doneAll(p);
+    await saveProject({ ...p, picking });
+    const r = await upsertImported(fromLedcalc(JSON.stringify({ ...p, name: 'Renomeado' })));
+    expect(r.action).toBe('updated');
+    expect(r.project.name).toBe('Renomeado');
+    expect(r.project.picking).toEqual(picking);
+  });
+
+  test('link com layout de cells vazio e Link invalido', async () => {
+    const p = { ...newProject({ name: 'Vazio', createdBy: 'draw', screens: [{ wM: 1, hM: 1 }] }), schema: 2, layout: { cols: 24, rows: 12, cells: [], maxPort: 16, pack: 'h' } };
+    const enc = new TextEncoder().encode(JSON.stringify(p));
+    const stream = new Blob([enc]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    const payload = btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    await expect(decodeShareLink('#p=' + payload)).rejects.toThrow('Link inválido');
+  });
+
+  test('marca desconhecida via link: warnings [marca]', async () => {
+    const enc = await encodeShareLink({ ...composite(), brandId: 'nao-existe' }, BASE);
+    const r = await upsertImported(await decodeShareLink(enc.url));
+    expect(r.warnings).toEqual(['marca']);
+  });
+});
+
+describe('layout do Draw com ligações manuais', () => {
+  // 2 × 3 tiles (linhas 2–3, colunas 2–4); circuito manual em U e dois tiles por ligar.
+  const cells = [50, 51, 52, 74, 75, 76];
+  const manual = [[52, 51, 50, 74]];
+  const layout = (): Layout => ({ cols: 24, rows: 12, cells, maxPort: 16, pack: 'h', manual: manual.map((c) => [...c]) });
+  const mProject = () => newProject({ name: 'Manual', createdBy: 'draw', screens: [{ wM: 1.5, hM: 1 }], layout: layout() });
+
+  test('link round-trip preserva manual e o resultado conta os tiles por ligar', async () => {
+    const enc = await encodeShareLink(mProject(), BASE);
+    expect(enc.ok).toBe(true);
+    const back = await decodeShareLink(enc.url);
+    expect(back.layout).toEqual(layout());
+    const r = projectResult(back);
+    expect(r.circuits).toEqual([4]);
+    expect(r.unlinked).toBe(2);
+    expect(r.tt).toBe(6);
+  });
+
+  test('.ledcalc round-trip preserva manual; sem manual continua sem a chave', async () => {
+    const back = fromLedcalc(await toLedcalc(mProject()).text());
+    expect(back.layout).toEqual(layout());
+    const { manual: _m, ...plain } = layout();
+    const noManual = newProject({ name: 'Auto', createdBy: 'draw', screens: [{ wM: 1.5, hM: 1 }], layout: plain });
+    const again = fromLedcalc(await toLedcalc(noManual).text());
+    expect('manual' in again.layout!).toBe(false);
+  });
+
+  test('manual com tile repetido é rejeitado como layout inválido', async () => {
+    const bad = { ...mProject(), layout: { ...layout(), manual: [[50], [50]] } };
+    expect(() => fromLedcalc(JSON.stringify(bad))).toThrow();
+  });
+});

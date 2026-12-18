@@ -3,8 +3,11 @@ import { hasOpenSheets, whenSheetsClosed } from './sheet';
 /** O que usamos de um `MediaQueryList` (injetável nos testes). */
 export type MqLike = {
   readonly matches: boolean;
-  addEventListener(type: 'change', cb: () => void): void;
-  removeEventListener(type: 'change', cb: () => void): void;
+  addEventListener?(type: 'change', cb: () => void): void;
+  removeEventListener?(type: 'change', cb: () => void): void;
+  /** Safari < 14: só tem `addListener` / `removeListener`. */
+  addListener?(cb: () => void): void;
+  removeListener?(cb: () => void): void;
 };
 
 /**
@@ -32,9 +35,11 @@ export function watchBreakpoint(mq: MqLike, onSwitch: (wide: boolean) => void): 
     waiting = true;
     whenSheetsClosed(apply);
   };
-  mq.addEventListener('change', onChange);
+  if (mq.addEventListener) mq.addEventListener('change', onChange);
+  else mq.addListener?.(onChange);
   return () => {
     alive = false;
-    mq.removeEventListener('change', onChange);
+    if (mq.removeEventListener) mq.removeEventListener('change', onChange);
+    else mq.removeListener?.(onChange);
   };
 }

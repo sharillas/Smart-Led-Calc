@@ -1,17 +1,17 @@
 // @vitest-environment node
 import 'fake-indexeddb/auto';
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { jsPDF } from 'jspdf';
 import { expect, test } from 'vitest';
 import { compute } from '../src/core/compute';
 import { pickingItems } from '../src/core/picking';
 import { getCatalog } from '../src/data/catalog';
 import { drawPickingListPdf } from '../src/pdf/list';
-import { drawPlanMultiPdf, PLAN_AREA, planMultiLayout } from '../src/pdf/plan-multi';
+import { drawPlanMultiPdf, heightDims, heightGroups, PLAN_AREA, planMultiLayout, scaleBarUnit } from '../src/pdf/plan-multi';
 import { buildProjectPdf, projectPdfFileName } from '../src/pdf/project';
-import { screenTiles } from '../src/core/plan-geometry';
+import { isMasked, labelAnchor, screenTiles } from '../src/core/plan-geometry';
 import { projectResult } from '../src/storage/project-input';
-import { DIAG_AREA, diagLayout, diagTiles, drawSignalPowerPdf, powerRows, signalRows, TABLE_CONT, TABLE_MAIN, TABLE_TOP, tableLayout } from '../src/pdf/signal-power';
+import { DIAG_AREA, diagLayout, diagTiles, drawSignalPowerPdf, markerSizes, powerRows, type Row, signalRows, TABLE_CONT, TABLE_MAIN, TABLE_TOP, tableLayout } from '../src/pdf/signal-power';
 import { newProject, type Project } from '../src/storage/projects';
 import { qrDataUrl } from '../src/ui/shared/qr';
 
@@ -261,4 +261,237 @@ test('projeto do Draw em L: o salto da serpentina fecha o circuito (5 circuitos 
   expect(() => drawSignalPowerPdf(doc, r)).not.toThrow();
   // Só a caixa envolvente do L vai a tracejado (1 em Sinal + 1 em Power); nenhum fio.
   expect(dashes.filter((a) => a.length > 0)).toEqual([[1, 0.8], [1, 0.8]]);
+});
+
+// ---- Task 3: rótulos sobre tiles reais, backups explícitos, bandas, marcadores, CI
+test('labelAnchor: retângulo = centro; L = célula pintada (centróide fora do L cai na célula real mais próxima)', () => {
+  expect(labelAnchor({ tw: 6, th: 4, cells: undefined })).toEqual({ x: 3, y: 2 });
+  const L = projectResult(drawProject(), catalog).screens[0]!;
+  expect(isMasked(L)).toBe(true);
+  const a = labelAnchor(L);
+  expect(L.cells![Math.floor(a.y) * L.tw + Math.floor(a.x)]).toBe(true);
+  // Dentro da caixa envolvente.
+  expect(a.x).toBeGreaterThan(0);
+  expect(a.x).toBeLessThan(L.tw);
+  expect(a.y).toBeGreaterThan(0);
+  expect(a.y).toBeLessThan(L.th);
+  // O centro da caixa do L fica no vazio: é isso que o âncora corrige.
+  expect(L.cells![Math.floor(L.th / 2) * L.tw + Math.floor(L.tw / 2)]).toBe(false);
+});
+
+test('plano do Draw em L: o texto "ECRAN 1" é escrito sobre um tile real', () => {
+  const r = projectResult(drawProject(), catalog);
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const seen: { t: string; x: number; y: number }[] = [];
+  const orig = pdf.text.bind(pdf);
+  pdf.text = ((t: string | string[], x: number, y: number, o?: unknown) => {
+    if (typeof t === 'string') seen.push({ t, x, y });
+    return (orig as (...a: unknown[]) => unknown)(t, x, y, o);
+  }) as typeof pdf.text;
+  drawPlanMultiPdf(pdf, r, 'L', noLogos);
+  const lab = seen.find((s) => s.t === 'ECRAN 1');
+  expect(lab).toBeDefined();
+  const L = planMultiLayout(r);
+  const s = L.screens[0]!;
+  const sc = r.screens[0]!;
+  const col = Math.floor((lab!.x - s.x) / L.tile);
+  const row = Math.floor((lab!.y - s.y) / L.tile);
+  expect(sc.cells![row * sc.tw + col]).toBe(true);
+});
+
+test('tabela de sinal: backups em número diferente dos main listam "BACKUP k → MAIN j"; iguais mantêm o espelho', () => {
+  const r = resultOf(twelve({ redundancy: 'ports' }));
+  const m = r.controller.unitsMain;
+  const bands = (rr: typeof r) => signalRows(rr).filter((x) => x.kind === 'band').map((x) => (x as { text: string }).text);
+  const eq = bands(r).filter((t) => t.startsWith('BACKUP'));
+  expect(eq).toHaveLength(1);
+  expect(eq[0]).toMatch(m === 1 ? /espelho do Main 1/ : new RegExp(`espelho dos Main 1–${m}`));
+  const diff = { ...r, controller: { ...r.controller, units: m + m + 1 } };
+  const b = bands(diff).filter((t) => t.startsWith('BACKUP'));
+  expect(b).toHaveLength(m + 1);
+  expect(b[0]).toBe('BACKUP 1 → MAIN 1');
+  expect(b[m]).toBe(`BACKUP ${m + 1} → MAIN 1`);
+  expect(b.some((t) => t.includes('espelho'))).toBe(false);
+});
+
+test('tableLayout: uma banda nunca fica com menos de 2 linhas no fundo de uma coluna', () => {
+  let checked = 0;
+  for (let blocks = 4; blocks <= 40; blocks += 3) {
+    for (let per = 2; per <= 9; per++) {
+      const rows: Row[] = [];
+      for (let b = 0; b < blocks; b++) {
+        rows.push({ kind: 'band', text: `B${b}` });
+        for (let i = 0; i < per; i++) rows.push({ kind: 'row', cells: ['a', 'b', 'c', 'd'] });
+      }
+      const L = tableLayout(rows, TABLE_TOP);
+      for (const col of L.cols) {
+        col.items.forEach((it, i) => {
+          if (it.row.kind !== 'band' || it.row.text.endsWith('(cont.)')) return;
+          checked++;
+          // Cada banda tem `per` linhas a seguir; se `per` ≥ 2, têm de caber ≥ 2 na mesma coluna.
+          const after = col.items.slice(i + 1).filter((x) => x.row.kind === 'row').length;
+          expect(after).toBeGreaterThanOrEqual(Math.min(2, per));
+        });
+      }
+    }
+  }
+  expect(checked).toBeGreaterThan(100);
+});
+
+test('markerSizes: marcadores e rótulos nunca passam de 60 % do tile (tile minúsculo e grande)', () => {
+  const tiny = markerSizes(2);
+  expect(tiny.rad).toBeLessThanOrEqual(2 * 0.6 + 1e-9);
+  expect(tiny.labelPt * 0.3528).toBeLessThanOrEqual(2 * 0.6 + 1e-9);
+  const big = markerSizes(16);
+  expect(big.rad).toBeGreaterThan(tiny.rad);
+  expect(big.rad).toBeGreaterThan(4);
+  expect(big.labelPt).toBe(8);
+  for (const t of [0.5, 1, 2, 3, 3.5, 5, 8, 16]) {
+    const m = markerSizes(t);
+    // Raio e meia-largura do triângulo ≤ 60 % do tile e o diâmetro nunca passa do tile.
+    expect(m.rad).toBeLessThanOrEqual(t * 0.6 + 1e-9);
+    expect(m.rad * 2).toBeLessThanOrEqual(t + 1e-9);
+    expect(m.tri).toBeLessThanOrEqual(t * 0.6 + 1e-9);
+    expect(m.tri * 2).toBeLessThanOrEqual(t + 1e-9);
+    expect(m.labelPt * 0.3528).toBeLessThanOrEqual(t * 0.6 + 1e-9);
+    expect(m.labelH).toBeLessThanOrEqual(t * 0.6 + 1e-9);
+  }
+});
+
+test('CI: o job android corre quando não é cancelado e o check passou', () => {
+  const yml = readFileSync('.github/workflows/release.yml', 'utf8');
+  const start = yml.indexOf('\n  android:');
+  expect(start).toBeGreaterThan(-1);
+  const rest = yml.slice(start + 1);
+  // O bloco do job termina na próxima chave de job (2 espaços de indentação) ou no fim do ficheiro.
+  const end = rest.slice(1).search(/\r?\n {2}[a-z][\w-]*:/);
+  const android = end < 0 ? rest : rest.slice(0, end + 1);
+  expect(android).toContain("if: ${{ !cancelled() && needs.check.result == 'success' }}");
+  expect(android).toMatch(/needs: \[check, desktop\]/);
+});
+
+test('labelAnchor: U e braço de 1 tile de largura também caem numa célula pintada', () => {
+  const mk = (tw: number, th: number, on: (r: number, c: number) => boolean) => ({ tw, th, cells: Array.from({ length: tw * th }, (_, i) => on(Math.floor(i / tw), i % tw)) });
+  const u = mk(8, 6, (r, c) => c < 2 || c >= 6 || r >= 4);
+  const thin = mk(5, 5, (r, c) => c === 0 || r === 4);
+  for (const s of [u, thin]) {
+    expect(isMasked(s)).toBe(true);
+    const a = labelAnchor(s);
+    expect(s.cells[Math.floor(a.y) * s.tw + Math.floor(a.x)]).toBe(true);
+  }
+  // No U o centróide (4; 3,5) cai no vazio entre os braços.
+  expect(u.cells[3 * 8 + 4]).toBe(false);
+});
+
+test('heightDims: vão estreito + mesma altura → só o último; alturas diferentes ou poucos ecrãs → todos', () => {
+  const gapOf = (screens: { wM: number; hM: number }[]) => planMultiLayout(resultOf(project({ screens }))).gapMM;
+  const same = Array.from({ length: 30 }, () => ({ wM: 5, hM: 3 }));
+  expect(gapOf(same)).toBeLessThan(10);
+  const a = heightDims(resultOf(project({ screens: same })).screens, gapOf(same));
+  expect(a.filter(Boolean)).toHaveLength(1);
+  expect(a[29]).toBe(true);
+  const mixed = Array.from({ length: 30 }, (_, i) => ({ wM: 5, hM: i % 2 ? 3 : 4.5 }));
+  expect(gapOf(mixed)).toBeLessThan(10);
+  // Vão estreito: só o último, mesmo com alturas diferentes; as alturas vão para a nota "Alturas".
+  const m = heightDims(resultOf(project({ screens: mixed })).screens, gapOf(mixed));
+  expect(m.filter(Boolean)).toHaveLength(1);
+  expect(m[29]).toBe(true);
+  expect(heightGroups(resultOf(project({ screens: mixed })).screens)).toContain('E1 4,5 m · E2 3,0 m');
+  for (const n of [1, 3]) {
+    const sc = Array.from({ length: n }, () => ({ wM: 5, hM: 3 }));
+    expect(gapOf(sc)).toBeGreaterThanOrEqual(10);
+    expect(heightDims(resultOf(project({ screens: sc })).screens, gapOf(sc))).toEqual(sc.map(() => true));
+  }
+});
+
+test('heightGroups: agrupa ecrãs consecutivos com a mesma altura; iguais → vazio', () => {
+  expect(heightGroups([{ hM: 3 }, { hM: 3 }, { hM: 3 }])).toBe('');
+  expect(heightGroups([3, 3, 2.5, 2.5, 2.5, 3].map((hM) => ({ hM })))).toBe('E1–E2 3,0 m · E3–E5 2,5 m · E6 3,0 m');
+});
+
+test('plano denso com alturas diferentes: linha "Alturas" nas notas; iguais: sem linha', () => {
+  const textOf = (screens: { wM: number; hM: number }[]) => {
+    const p = project({ screens });
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    drawPlanMultiPdf(pdf, resultOf(p), p.name, noLogos);
+    return text(pdf);
+  };
+  expect(textOf(Array.from({ length: 30 }, (_, i) => ({ wM: 5, hM: i < 10 ? 3 : 2.5 })))).toContain('Alturas: E1–E10 3,0 m · E11–E30 2,5 m');
+  expect(textOf(Array.from({ length: 30 }, () => ({ wM: 5, hM: 3 })))).not.toContain('Alturas:');
+  expect(textOf([{ wM: 5, hM: 3 }, { wM: 5, hM: 2 }])).not.toContain('Alturas:');
+});
+
+test('barra de escala: plano 1:49 mantém 0/1/2 m; plano ~1:1172 (150 circuitos) passa a 0/20/40 m', () => {
+  const small = planMultiLayout(projectResult(drawProject(), catalog));
+  expect(small.scaleTxt).toBe('1:49');
+  expect(scaleBarUnit(small.tile)).toBe(1);
+  // Plano típico de 6×3 m (um só ecrã): a unidade nunca passa de 5 m e a barra cabe em 30 mm (como antes). O plano de Calculator (`plan.ts`) não tem barra de escala.
+  const typ = planMultiLayout(resultOf(project({ screens: [{ wM: 6, hM: 3 }] })));
+  expect(scaleBarUnit(typ.tile)).toBeLessThanOrEqual(5);
+  expect(scaleBarUnit(typ.tile) * ((1000 / 500) * typ.tile)).toBeLessThanOrEqual(30);
+  const big = planMultiLayout(resultOf(project({ screens: Array.from({ length: 30 }, () => ({ wM: 5, hM: 3 })) })));
+  expect(big.scaleTxt).toBe('1:1172');
+  expect(scaleBarUnit(big.tile)).toBe(20);
+});
+
+// ---- Ecrãs sem circuitos (ligações manuais incompletas) e aviso de tiles por ligar
+import { layoutToScreens } from '../src/core/layout';
+import type { Layout } from '../src/core/types';
+
+const TWO_SCREENS = [0, 1, 24, 25, 10, 11, 34, 35];
+const partial = (manual: number[][]): Project => {
+  const layout: Layout = { cols: 24, rows: 12, cells: [...TWO_SCREENS].sort((a, b) => a - b), maxPort: 16, pack: 'h', manual };
+  return newProject({ name: 'Parcial', createdBy: 'draw', layout, screens: layoutToScreens(layout) });
+};
+
+test.each([
+  ['só o 1.º ecrã ligado', [[25, 24, 0, 1]], 0],
+  ['só o 2.º ecrã ligado (1.º sem circuitos)', [[10, 11, 35, 34]], 1],
+])('ecrã sem circuitos (%s): resultado, picking e PDF não rebentam e avisam', (_n, manual, linkedScreen) => {
+  const p = partial(manual);
+  const r = projectResult(p, catalog);
+  expect(r.tt).toBe(8);
+  expect(r.unlinked).toBe(4);
+  expect(r.circuits).toEqual([4]);
+  expect(r.screens[linkedScreen]!.circuits).toBe(1);
+  expect(r.screens[1 - linkedScreen]).toMatchObject({ circuits: 0, circuitSizes: [], unlinked: 4 });
+  const items = pickingItems(r, catalog);
+  expect(items.find((i) => i.key === 'layout:porligar')).toMatchObject({
+    group: 'ctrl', name: 'Tiles por ligar', rule: 'sem circuito nem porta — liga-os no Draw', qty: 4, unit: 'tiles', warn: true,
+  });
+  // Cabos link contam todos os tiles; portas só os ligados.
+  expect(items.find((i) => i.key === 'cab:link70')!.qty).toBe(8);
+  expect(signalRows(r).length).toBeGreaterThan(0);
+  expect(powerRows(r).length).toBeGreaterThan(0);
+  expect(diagTiles(r, diagLayout(r)).length).toBe(4);
+  const pdf = buildProjectPdf(p, r, { logos: noLogos, qr: null });
+  expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(4);
+  // Aviso nas páginas Sinal e Power.
+  expect(text(pdf).split('4 tiles por ligar').length - 1).toBe(2);
+});
+
+test('sem ligações manuais ou todas ligadas: sem item layout:porligar nem aviso no PDF', () => {
+  const layout: Layout = { cols: 24, rows: 12, cells: [0, 1, 24, 25], maxPort: 16, pack: 'h' };
+  const auto = newProject({ name: 'Auto', createdBy: 'draw', layout, screens: layoutToScreens(layout) });
+  const full = newProject({ name: 'Cheio', createdBy: 'draw', layout: { ...layout, manual: [[24, 25, 1, 0]] }, screens: layoutToScreens(layout) });
+  for (const p of [auto, full]) {
+    const r = projectResult(p, catalog);
+    expect(r.unlinked).toBe(0);
+    expect(pickingItems(r, catalog).some((i) => i.key === 'layout:porligar')).toBe(false);
+    expect(text(buildProjectPdf(p, r, { logos: noLogos, qr: null }))).not.toContain('por ligar');
+  }
+});
+
+test('PDF Sinal/Power de um ecrã retangular do Draw desenha pelo circuitPath (manual), não por uma serpentina refeita', () => {
+  // Retângulo 2×2 sem células vazias (não mascarado) com circuito manual "ao contrário": o início é o tile 25.
+  const p = partial([[25, 24, 0, 1]]);
+  const r = projectResult(p, catalog);
+  const s = r.screens[0]!;
+  expect(isMasked(s)).toBe(false);
+  expect(s.circuitPath![0]![0]).toEqual({ row: 1, col: 1 });
+  const L = diagLayout(r);
+  const first = diagTiles(r, L).filter((t) => t.screen === 0)[0]!;
+  // O primeiro tile desenhado do circuito 1 é o do canto inferior direito (o início manual).
+  expect(first.y).toBeGreaterThan(L.screens[0]!.y);
+  expect(first.x).toBeGreaterThan(L.screens[0]!.x);
 });

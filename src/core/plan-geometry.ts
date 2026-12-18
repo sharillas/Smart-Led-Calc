@@ -75,6 +75,35 @@ export function isMasked(s: Pick<ScreenResult, 'cells'>): boolean {
   return !!s.cells && s.cells.some((c) => !c);
 }
 
+/**
+ * Ponto do rótulo "ECRAN n", em unidades de tile relativas ao canto superior esquerdo da caixa do ecrã
+ * (x → colunas, y → linhas): o centróide das células reais. Num retângulo é o centro da caixa; se o
+ * centróide cair numa célula vazia (L, U), usa o centro da célula real mais próxima, para o rótulo ficar
+ * sempre sobre um tile pintado (`cells[floor(y) * tw + floor(x)] === true`).
+ */
+export function labelAnchor(s: Pick<ScreenResult, 'tw' | 'th' | 'cells'>): { x: number; y: number } {
+  const tiles = screenTiles(s);
+  if (!tiles.length || tiles.length === s.tw * s.th) return { x: s.tw / 2, y: s.th / 2 };
+  let sx = 0;
+  let sy = 0;
+  for (const t of tiles) {
+    sx += t.col + 0.5;
+    sy += t.row + 0.5;
+  }
+  const c = { x: sx / tiles.length, y: sy / tiles.length };
+  if (s.cells![Math.floor(c.y) * s.tw + Math.floor(c.x)]) return c;
+  let best = c;
+  let bd = Infinity;
+  for (const t of tiles) {
+    const d = (t.col + 0.5 - c.x) ** 2 + (t.row + 0.5 - c.y) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = { x: t.col + 0.5, y: t.row + 0.5 };
+    }
+  }
+  return best;
+}
+
 /** Tiles reais do ecrã (posições relativas à caixa, `row * tw + col`): sem máscara, a caixa toda. */
 export function screenTiles(s: Pick<ScreenResult, 'tw' | 'th' | 'cells'>): TilePos[] {
   const out: TilePos[] = [];

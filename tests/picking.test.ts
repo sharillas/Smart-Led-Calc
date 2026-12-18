@@ -62,7 +62,7 @@ test('calc-5x3: lista completa com nomes, regras e quantidades da v1.6.0', () =>
     { key: 'est:stacks', group: 'est', name: 'Stacks (1m)', rule: '1 por metro de altura × 1 por cada 3 colunas (mín. 1)', qty: 12, unit: 'un', qtyText: '12 un' },
     { key: 'est:pesos', group: 'est', name: 'Pesos 10kg', rule: '2 por metro de altura por stack (mín. 2)', qty: 24, unit: 'un', qtyText: '24 un (240 kg)' },
     { key: 'est:garras', group: 'est', name: 'Garras', rule: '2 por stack', qty: 24, unit: 'un', qtyText: '24 un' },
-    { key: 'cab:rede20', group: 'cab', name: 'Cabos rede 20m', rule: '5 main + 0 backup (1 por porta)', qty: 5, unit: 'un', qtyText: '5 un' },
+    { key: 'cab:rede20', group: 'cab', name: 'Cabos rede 20m', rule: '1 por porta (5 main + 0 backup) · 20 m ou 40 m; 6 cabos podem ir numa malha de 30/40 m', qty: 5, unit: 'un', qtyText: '5 un' },
     { key: 'cab:link70', group: 'cab', name: 'Cabos rede link 70cm', rule: '1 por tile', qty: 60, unit: 'un', qtyText: '60 un' },
     { key: 'cab:powercon10', group: 'cab', name: 'PowerCon CE 10m', rule: '1 por circuito de power (igual ao sinal · ' + fmt(r.electrical.maxCircuitA, 1) + 'A máx)', qty: 5, unit: 'un', qtyText: '5 un' },
     { key: 'cab:linkp70', group: 'cab', name: 'Cabos link power 70cm', rule: '1 por tile', qty: 60, unit: 'un', qtyText: '60 un' },
@@ -93,7 +93,7 @@ test('composite-ports (chão): 14 itens na ordem, stacks sim, spens não; avisos
   const rede = byKey(items, 'cab:rede20')!;
   expect(rede.qty).toBe(g.portsTotal);
   expect(rede.qty).toBe(r.controller.portsTotal);
-  expect(rede.rule).toBe(`${g.portsMain} main + ${g.portsBackup} backup (1 por porta)`);
+  expect(rede.rule).toBe(`1 por porta (${g.portsMain} main + ${g.portsBackup} backup) · 20 m ou 40 m; 6 cabos podem ir numa malha de 30/40 m`);
   expect(byKey(items, 'cab:powercon10')!.qty).toBe(g.chainsPwr);
   const ctrl = byKey(items, 'ctrl:unidades')!;
   expect(ctrl.qty).toBe(Math.max(r.controller.unitsNeeded, r.controller.units));
@@ -105,7 +105,7 @@ test('composite-ports (chão): 14 itens na ordem, stacks sim, spens não; avisos
   expect(items.map((x) => x.key)).toEqual([...KEYS_CHAO, 'ctrl:capacidade', 'pwr:over16']);
   expect(byKey(items, 'ctrl:capacidade')).toEqual({
     key: 'ctrl:capacidade', group: 'ctrl', name: 'Capacidade excedida',
-    rule: `232 tiles > ${g.unitsMain} × 128 tiles (rever!)`, qty: 0, unit: '', qtyText: '', warn: true,
+    rule: `232 tiles > ${g.unitsMain} × 128 — precisas de ${r.controller.unitsNeeded} unidades`, qty: 0, unit: '', qtyText: '', warn: true,
   });
   expect(byKey(items, 'pwr:over16')).toEqual({
     key: 'pwr:over16', group: 'pwr', name: '⚠ PowerCon acima de 16A',

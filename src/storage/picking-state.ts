@@ -1,4 +1,8 @@
-import type { PickingItem } from '../core/types';
+import { compute } from '../core/compute';
+import { pickingItems } from '../core/picking';
+import type { Catalog, PickingItem } from '../core/types';
+import { getCatalog } from '../data/catalog';
+import { projectInput } from './project-input';
 import { pickingRows, projectProgress, type ItemStatus, type PickingEntry, type Project } from './projects';
 
 function withItems(p: Project, items: Record<string, PickingEntry>): Project {
@@ -24,7 +28,9 @@ function touched(before: Project, after: Project): Project {
 }
 
 export function setItemStatus(p: Project, key: string, status: ItemStatus): Project {
-  const entry: PickingEntry = { status };
+  // `falta` sem quantidade definida conta pelo menos 1; um `missing` ja definido (setMissing) mantem-se.
+  const prev = p.picking.items[key]?.missing;
+  const entry: PickingEntry = status === 'falta' ? { status, missing: prev !== undefined && prev > 0 ? prev : 1 } : { status };
   return touched(p, withItems(p, { ...p.picking.items, [key]: entry }));
 }
 
@@ -67,6 +73,24 @@ export function revalidatePicking(p: Project, prevItems: PickingItem[], nextItem
   const unchanged = sameItems(items, p.picking.items);
   const allDone = Object.values(items).every((e) => e.status === 'done');
   return unchanged && allDone && next.length > 0 ? out : uncheckProject(out);
+}
+
+/**
+ * Projeto do Draw guardado pela 2.1.0 (sem `routing`): os circuitos de agora podem ser menos do que quando o picking
+ * foi marcado (sentido de cada coluna). Compara as quantidades pela regra antiga com as atuais e revalida o picking
+ * (`done` com qty diferente → por separar + `changed`; Pronto perde o conferido). Devolve o projeto com `routing: 2`,
+ * ou `null` quando não há nada a fazer (sem desenho, ou já marcado). Com circuitos manuais as quantidades não mudam.
+ */
+export function upgradeRouting(p: Project, c: Catalog = getCatalog()): Project | null {
+  if (!p.layout || p.routing === 2) return null;
+  if (p.layout.manual) return { ...p, routing: 2 };
+  const input = projectInput(p);
+  const prev = pickingItems(compute({ ...input, legacyRouting: true }, c), c);
+  const next = pickingItems(compute(input, c), c);
+  const a = pickingRows(prev);
+  const b = pickingRows(next);
+  const same = a.length === b.length && a.every((x, i) => x.key === b[i]?.key && x.qty === b[i]?.qty);
+  return { ...(same ? p : revalidatePicking(p, prev, next)), routing: 2 };
 }
 
 /** Marca o projeto como conferido; só se há linhas, todas `done` (sem avisos) e zero `falta`. */

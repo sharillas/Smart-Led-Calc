@@ -186,3 +186,21 @@ test('destroy tira a subscrição', () => {
   store.paint(0, true);
   expect(txt('#dw-tt')).toBe('76');
 });
+
+test('sem navigator.clipboard: "Não foi possível copiar" (sem rebentar)', async () => {
+  Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  mountDrawPanel(root, storeWith(SHAPE), catalog);
+  q<HTMLButtonElement>('#dw-copy').click();
+  await vi.waitFor(() => expect(document.querySelector('.toast__msg')?.textContent).toBe('Não foi possível copiar'));
+  expect(writeText).not.toHaveBeenCalled();
+});
+
+test('ligações manuais: a linha do ecrã mostra os tiles por ligar e o painel só conta os circuitos ligados', () => {
+  const store = storeWith([0, 1, 24, 25]);
+  store.set({ layout: { ...store.get().layout, manual: [[0, 1]] } });
+  mountDrawPanel(root, store, catalog);
+  expect(txt('#dw-tt')).toBe('4');
+  expect(root.querySelector('.dw-scr__txt')!.textContent).toBe('4 tiles · 1 circ. · 1,0 × 1,0 m · 2 por ligar');
+  store.resetManual();
+  expect(root.querySelector('.dw-scr__txt')!.textContent).not.toContain('por ligar');
+});

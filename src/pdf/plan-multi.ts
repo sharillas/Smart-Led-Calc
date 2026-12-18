@@ -1,5 +1,5 @@
 import type { jsPDF } from 'jspdf';
-import { isMasked, planGeometry, screenTiles, SOFT_PAPER } from '../core/plan-geometry';
+import { isMasked, labelAnchor, planGeometry, screenTiles, SOFT_PAPER } from '../core/plan-geometry';
 import type { ProjectResult } from '../core/types';
 import { BODY, DIM, FAINT, fitText, fmtM, INK, MUTED, pdfCopyright, pdfFrame } from './draw';
 import { pdfHeader, pdfTitleBlock } from './header';
@@ -49,6 +49,41 @@ export function planMultiLayout(r: Pick<ProjectResult, 'screens' | 'gapM'>): Pla
     scaleTxt: '1:' + Math.round(TILE_MM / g.scale),
     screens: g.screens.map((s) => ({ x: ox + s.x, y: top + s.y, w: s.w, h: s.h })),
   };
+}
+
+/**
+ * Que ecrãs levam a cota de altura (no vão à direita). Todos quando o vão é ≥ 10 mm; com vão estreito
+ * (< 10 mm, muitos ecrãs) só o último, porque os textos rodados colidiriam — as alturas vão então para as
+ * notas (`heightGroups`).
+ */
+export function heightDims(screens: unknown[], gapMM: number): boolean[] {
+  return screens.map((_, i) => gapMM >= 10 || i === screens.length - 1);
+}
+
+/**
+ * Alturas por ecrã agrupadas em intervalos consecutivos: `E1–E2 3,0 m · E3–E5 2,5 m · E6 3,0 m`.
+ * Vazio quando todos os ecrãs têm a mesma altura (a altura máxima já está nas notas).
+ */
+export function heightGroups(screens: { hM: number }[]): string {
+  if (screens.every((s) => s.hM === screens[0]!.hM)) return '';
+  const out: string[] = [];
+  for (let i = 0; i < screens.length; ) {
+    let j = i;
+    while (j + 1 < screens.length && screens[j + 1]!.hM === screens[i]!.hM) j++;
+    out.push(`${j > i ? `E${i + 1}–E${j + 1}` : `E${i + 1}`} ${fmtM(screens[i]!.hM)}`);
+    i = j + 1;
+  }
+  return out.join(' · ');
+}
+
+/**
+ * Unidade `u` (m) da barra de escala (0 · u · 2u): a maior de 100/50/20/10/5/2/1/0,5 m que cabe em 30 mm.
+ * Os valores ≥ 10 m existem para planos muito pequenos à escala (~1:1000), onde 5 m ficava ilegível;
+ * para planos até ~1:333 o resultado é o de sempre.
+ */
+export function scaleBarUnit(tile: number): number {
+  const mmPerM = (1000 / TILE_MM) * tile;
+  return [100, 50, 20, 10, 5, 2, 1, 0.5].find((u) => u * mmPerM <= 30) ?? 0.5;
 }
 
 /**
@@ -131,14 +166,20 @@ export function drawPlanMultiPdf(
       return;
     }
     pdf.setFontSize(9.6);
-    pdf.text(`ECRAN ${i + 1}`, cx, y + s.h * 0.4, { align: 'center' });
+    // Centrado no centróide das células reais (num retângulo, o centro da caixa).
+    const a = labelAnchor(sc);
+    const ax = x + a.x * tile;
+    const ay = y + a.y * tile;
+    // Forma livre: bloco de texto compacto (mm) para não escorregar para as células vazias; retângulo: proporcional à altura.
+    const dy = masked ? [-2.4, 1.4, 4.6] : [-s.h * 0.1, s.h * 0.07, s.h * 0.24];
+    pdf.text(`ECRAN ${i + 1}`, ax, ay + dy[0]!, { align: 'center' });
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7.4);
     pdf.setTextColor(...BODY);
-    pdf.text(pxTxt, cx, y + s.h * 0.57, { align: 'center' });
+    pdf.text(pxTxt, ax, ay + dy[1]!, { align: 'center' });
     pdf.setFontSize(6.8);
     pdf.setTextColor(...MUTED);
-    pdf.text(masked ? `${sc.tt} tiles (forma livre)` : `${sc.tt} tiles (${sc.tw}×${sc.th})`, cx, y + s.h * 0.74, { align: 'center' });
+    pdf.text(masked ? `${sc.tt} tiles (forma livre)` : `${sc.tt} tiles (${sc.tw}×${sc.th})`, ax, ay + dy[2]!, { align: 'center' });
   });
 
   // ---- cotas (cadeia horizontal + alturas + total, vírgula decimal)
@@ -167,6 +208,7 @@ export function drawPlanMultiPdf(
   };
 
   const dimY1 = groundY + 8;
+  const hDims = heightDims(secs, gapMM);
   g.screens.forEach((s, i) => {
     const sc = secs[i]!;
     const { x, y } = s;
@@ -183,7 +225,8 @@ export function drawPlanMultiPdf(
       pdf.setFontSize(7.4);
       if (pdf.getTextWidth(gapTxt(r.gapM)) + 1 <= gapMM) pdf.text(gapTxt(r.gapM), x + s.w + gapMM / 2, dimY1 - 1.2, { align: 'center' });
     }
-    // Altura no vão à direita do ecrã.
+    // Altura no vão à direita do ecrã (omitida só quando todos têm a mesma altura e o vão é estreito: ver `heightDims`).
+    if (!hDims[i]) return;
     const vx = x + s.w + (i < n - 1 ? gapMM / 2 : 6);
     dimColor();
     pdf.setLineWidth(0.12);
@@ -220,10 +263,23 @@ export function drawPlanMultiPdf(
     `4. Total: ${r.tt} tiles · ${fmtM(totalM)} largura · ${fmtM(maxM)} alt. máx. · ${r.mount === 'suspenso' ? 'suspenso' : 'no chão'}.`,
   ];
   notas.forEach((t, i) => pdf.text(t, 14, 168.5 + i * 4.5));
+  // Planta densa (vão < 10 mm) com alturas diferentes: as cotas de altura vão para uma linha de notas
+  // (uma só linha, truncada com " …" se não couber na caixa).
+  const alturas = gapMM < 10 ? heightGroups(secs) : '';
+  if (alturas) {
+    const maxW = 153;
+    let t = `Alturas: ${alturas}`;
+    if (pdf.getTextWidth(t) > maxW) {
+      const parts = alturas.split(' · ');
+      while (parts.length > 1 && pdf.getTextWidth(`Alturas: ${parts.join(' · ')} …`) > maxW) parts.pop();
+      t = `Alturas: ${parts.join(' · ')} …`;
+    }
+    pdf.text(t, 14, 168.5 + notas.length * 4.5);
+  }
 
-  // ---- escala gráfica (0 · u · 2u à escala do desenho; u = maior de 5/2/1/0,5 m que cabe em 30 mm)
+  // ---- escala gráfica (0 · u · 2u à escala do desenho; u = maior de 100/50/20/10/5/2/1/0,5 m que cabe em 30 mm)
   const mmPerM = (1000 / TILE_MM) * tile;
-  const unitM = [5, 2, 1, 0.5].find((u) => u * mmPerM <= 30) ?? 0.5;
+  const unitM = scaleBarUnit(tile);
   const seg = unitM * mmPerM;
   const sx = 14;
   const sy = 189;

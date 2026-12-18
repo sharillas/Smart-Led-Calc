@@ -115,3 +115,21 @@ test('newProject({ layout }) mantém o layout e createdBy draw', async () => {
   expect(p.createdBy).toBe('draw');
   expect((await saveProject(p)).layout).toEqual(layout);
 });
+
+test('listProjects: updatedAt igual ordena por id (determinista)', async () => {
+  const { set } = await import('idb-keyval');
+  const at = '2026-12-01T10:00:00.000Z';
+  const mk = (id: string) => ({ ...newProject({ name: id }), id, updatedAt: at });
+  for (const id of ['c', 'a', 'b']) await set(id, mk(id), projectStore);
+  expect((await listProjects()).map((p) => p.id)).toEqual(['a', 'b', 'c']);
+  const newer = { ...mk('z'), updatedAt: '2026-12-02T10:00:00.000Z' };
+  await set('z', newer, projectStore);
+  expect((await listProjects()).map((p) => p.id)).toEqual(['z', 'a', 'b', 'c']);
+});
+
+test('newProject faz merge do objeto picking: nao perde checkedBy/checkedAt', () => {
+  const p = newProject({ picking: { items: { a: { status: 'done' } } } as never });
+  expect(p.picking).toEqual({ items: { a: { status: 'done' } }, checkedBy: null, checkedAt: null });
+  const q = newProject({ picking: { items: {}, checkedBy: 'Rui' } as never });
+  expect(q.picking).toEqual({ items: {}, checkedBy: 'Rui', checkedAt: null });
+});

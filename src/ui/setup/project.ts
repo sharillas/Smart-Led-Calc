@@ -2,7 +2,7 @@ import { projectResult } from '../../storage/project-input';
 import { pickingItems } from '../../core/picking';
 import type { Catalog, PickingGroup, PickingItem, ProjectResult } from '../../core/types';
 import { getCatalog } from '../../data/catalog';
-import { checkProject, setItemStatus, setMissing } from '../../storage/picking-state';
+import { checkProject, setItemStatus, setMissing, upgradeRouting } from '../../storage/picking-state';
 import { deleteProject, getProject, projectProgress, projectState, saveProject, type Project } from '../../storage/projects';
 import { shareSummary } from '../calculator/share';
 import { cls, el, svg } from '../shared/dom';
@@ -177,7 +177,16 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       'header',
       { class: 'pl-head' },
       el('a', { class: 'pl-back', href: '#setup' }, '‹ Setup'),
-      el('div', { class: 'pl-head__txt' }, el('h2', { class: 'pl-title', id: 'pl-title' }, p.name || 'Sem nome'), el('p', { class: 'pl-meta' }, meta)),
+      el(
+        'div',
+        { class: 'pl-head__txt' },
+        el('h2', { class: 'pl-title', id: 'pl-title' }, p.name || 'Sem nome'),
+        el('p', { class: 'pl-meta' }, meta),
+        // Ligações manuais incompletas (Draw): estes tiles não entram em nenhum circuito nem porta.
+        ...(result && result.unlinked > 0
+          ? [el('p', { class: 'pl-meta is-warn', id: 'pl-unlinked' }, `${plural(result.unlinked, 'tile', 'tiles')} por ligar — sem circuito nem porta`)]
+          : []),
+      ),
       el(
         'div',
         { class: 'pl-head__acts' },
@@ -576,9 +585,12 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
     if (busy) return;
     busy = true;
     const name = p.name || 'Sem nome';
+    // Com a eliminação em curso, Esc fecha a folha mas `busy` só se liberta quando ela termina.
+    let deleting = false;
     const go = async (): Promise<void> => {
       sheet.buttons.forEach((b) => (b.disabled = true));
       deleted = true;
+      deleting = true;
       try {
         // Gravações pendentes primeiro: nenhuma volta a criar o projeto depois de apagado.
         await saving;
@@ -591,6 +603,7 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
         sheet.close();
         toast('Não foi possível apagar o projeto');
       } finally {
+        deleting = false;
         busy = false;
       }
     };
@@ -608,7 +621,9 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
         },
         { label: 'Apagar', id: 'pd-go', danger: true, onClick: () => void go() },
       ],
-      onClose: () => (busy = false),
+      onClose: () => {
+        if (!deleting) busy = false;
+      },
     });
   }
 
@@ -665,6 +680,17 @@ export function mountSetupProject(root: HTMLElement, id: string, deps: SetupProj
       items = loaded.items;
       tiles = loaded.tiles;
       result = loaded.result;
+      // Projeto do Draw da 2.1.0: se os circuitos mudaram com a escolha de sentido por coluna, o picking é revalidado
+      // (qty diferente → por separar + "mudou"; Pronto perde o conferido) e fica marcado para não repetir.
+      try {
+        const upgraded = upgradeRouting(raw, catalog);
+        if (upgraded) {
+          p = upgraded;
+          persist();
+        }
+      } catch (err) {
+        console.error(err);
+      }
       renderAll();
     })
     .catch(() => {

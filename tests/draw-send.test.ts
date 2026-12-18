@@ -360,3 +360,28 @@ test('#draw/<id> com erro da base de dados: "Não foi possível abrir o projeto"
   spy.mockRestore();
   err.mockRestore();
 });
+
+test('atualizar: checkedBy mantém-se com itens inalterados e limpa-se quando algum item muda', async () => {
+  const base = await drawProject();
+  const existing = await saveProject({ ...base, picking: { ...base.picking, checkedBy: 'Rui', checkedAt: '2026-12-17T11:00:00.000Z' } });
+  expect((await getProject(existing.id))?.picking.checkedBy).toBe('Rui');
+
+  // Nada mudou na mesa: continua conferido.
+  const same = openSendToSetup(store().get(), existing);
+  $<HTMLButtonElement>('#sd-go').click();
+  const kept = (await same)!;
+  expect(kept.picking.items).toEqual(existing.picking.items);
+  expect(kept.picking.checkedBy).toBe('Rui');
+  expect(kept.picking.checkedAt).toBe('2026-12-17T11:00:00.000Z');
+
+  // A folha anterior sai do DOM depois da transição de saída.
+  await until(() => !$('#sd-go'));
+  // Mudaram quantidades: o item volta a "por separar" e a conferência cai.
+  const cells = ARTBOARD.filter((c) => !ERASE.includes(c));
+  const changed = openSendToSetup(store(cells, '').get(), existing);
+  $<HTMLButtonElement>('#sd-go').click();
+  const cleared = (await changed)!;
+  expect(cleared.picking.items['scr:tiles']).toEqual({ status: 'todo', changed: true });
+  expect(cleared.picking.checkedBy).toBeNull();
+  expect(cleared.picking.checkedAt).toBeNull();
+});

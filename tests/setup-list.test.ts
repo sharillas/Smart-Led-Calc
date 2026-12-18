@@ -9,6 +9,7 @@ import { getProject, listProjects, newProject, saveProject, type Project } from 
 import { encodeShareLink } from '../src/storage/share';
 import { importLedcalcText } from '../src/ui/setup/import-sheet';
 import { mountSetupList } from '../src/ui/setup/list';
+import { isIosBrowser } from '../src/ui/shared/platform';
 
 const catalog = getCatalog();
 const $ = <T extends Element = HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -264,4 +265,55 @@ test('+ Novo: duplo toque abre uma só folha; criado no Setup fica do armazém',
   const [saved] = await listProjects();
   expect(saved?.createdBy).toBe('armazem');
   expect(saved?.source?.kind).toBe('manual');
+});
+
+test('importar com marca desconhecida: toast com a marca usada', async () => {
+  const p = newProject({ name: 'Marca', screens: [{ wM: 5, hM: 3 }] });
+  expect(await importLedcalcText(JSON.stringify({ ...p, brandId: 'nao-existe' }))).toBe(true);
+  expect($('.toast__msg').textContent).toBe(`Marca desconhecida — usada ${brandById(getCatalog(), newProject().brandId).name}`);
+});
+
+test('aria-live="polite" só no contador "N projetos", não na lista', async () => {
+  await seed();
+  await mountSetupList(root).ready;
+  expect($('.setup-head__count').getAttribute('aria-live')).toBe('polite');
+  expect($('.setup-list').hasAttribute('aria-live')).toBe(false);
+  expect(root.querySelectorAll('.setup-list [aria-live]').length).toBe(0);
+});
+
+test('entrada em cascata só na primeira montagem: pesquisar não volta a pôr is-fresh', async () => {
+  await seed();
+  await mountSetupList(root).ready;
+  expect($$('.pcard.is-fresh').length).toBe(3);
+  const q = $<HTMLInputElement>('#setup-q');
+  q.value = 'iapmei';
+  q.dispatchEvent(new Event('input', { bubbles: true }));
+  expect($$('.pcard').length).toBe(1);
+  expect($$('.pcard.is-fresh').length).toBe(0);
+  q.value = '';
+  q.dispatchEvent(new Event('input', { bubbles: true }));
+  expect($$('.pcard').length).toBe(3);
+  expect($$('.pcard.is-fresh').length).toBe(0);
+  // Filtrar também não.
+  $<HTMLButtonElement>('[data-filter="abertos"]').click();
+  $<HTMLButtonElement>('[data-filter="todos"]').click();
+  expect($$('.pcard.is-fresh').length).toBe(0);
+});
+
+test('isIosBrowser: iPadOS com UA de Macintosh e maxTouchPoints > 1 conta como iOS', () => {
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+  expect(isIosBrowser({ ua: mac, standalone: false, maxTouchPoints: 5 })).toBe(true);
+  // Mac a sério (sem ecrã tátil) e UA sem a informação: não.
+  expect(isIosBrowser({ ua: mac, standalone: false, maxTouchPoints: 0 })).toBe(false);
+  expect(isIosBrowser({ ua: mac, standalone: false })).toBe(false);
+  // Instalado no ecrã principal: já não há aviso.
+  expect(isIosBrowser({ ua: mac, standalone: true, maxTouchPoints: 5 })).toBe(false);
+  expect(isIosBrowser({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', standalone: false })).toBe(true);
+});
+
+test('iPadOS (UA de Mac com ecrã tátil) vê o aviso de instalar', async () => {
+  const ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
+  localStorage.removeItem('slc.iosNoticeDismissed');
+  await mountSetupList(root, { platform: { ua, standalone: false, maxTouchPoints: 5 } }).ready;
+  expect($('#setup-ios')).not.toBeNull();
 });

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import * as layoutMod from '../src/core/layout';
 import { getCatalog } from '../src/data/catalog';
 import { createDrawStore } from '../src/ui/draw/store';
 import { cellsOnLine } from '../src/ui/draw/table';
@@ -97,7 +98,7 @@ test('arrastar pinta 3 células, uma vez cada; Sinal: c-0 e número 1 no início
   drag(root, [50, 51, 51, 52]);
   expect(on(root)).toEqual([50, 51, 52]);
   expect(fn).toHaveBeenCalledTimes(3);
-  expect(cell(root, 51).getAttribute('aria-label')).toBe('Tile pintado · coluna 4 linha 3');
+  expect(cell(root, 51).getAttribute('aria-label')).toBe('Tile pintado · coluna 4 linha 3 · circuito 1');
   // Sinal (defeito): ecrã 3 × 1, coluna par de baixo para cima → início na primeira coluna.
   expect(cell(root, 50).classList.contains('c-0')).toBe(true);
   expect(cell(root, 50).textContent).toBe('1');
@@ -244,8 +245,8 @@ test('dois ecrãs e uma ponte → um ecrã (Review Focus 1)', () => {
   drag(root, [52, 76]);
   expect(root.querySelector('.dw-hint')!.textContent).toMatch(/^2 ecrãs · 2 circuitos/);
   drag(root, [51]);
-  // U invertido (3 × 2): a serpentina vai de (0,1) para (1,2), que não são vizinhos → o salto abre outro circuito.
-  expect(root.querySelector('.dw-hint')!.textContent).toMatch(/^1 ecrã · 2 circuitos ·/);
+  // U invertido (3 × 2): a serpentina escolhe o sentido de cada coluna por adjacência e segue contínua — um só circuito.
+  expect(root.querySelector('.dw-hint')!.textContent).toMatch(/^1 ecrã · 1 circuito ·/);
 });
 
 test('CSP: sem handlers inline nem style escrito', () => {
@@ -265,7 +266,7 @@ test('destroy tira as subscrições', () => {
   expect(cell(root, 0)?.classList.contains('is-on') ?? false).toBe(false);
 });
 
-test('arrasto rápido: duas amostras a 6 colunas na mesma linha pintam as 7 células; diagonal (0,0)→(3,3) pinta 4', () => {
+test('arrasto rápido: duas amostras a 6 colunas na mesma linha pintam as 7 células; diagonal (0,0)→(3,3) pinta 7 ligadas', () => {
   const store = createDrawStore({}, null);
   const fn = vi.fn();
   store.subscribe(fn);
@@ -283,17 +284,271 @@ test('arrasto rápido: duas amostras a 6 colunas na mesma linha pintam as 7 cél
   expect(on(root)).toEqual([100, 101, 102, 103, 104]);
   root.querySelector<HTMLButtonElement>('[data-tool="paint"]')!.click();
   drag(root, [0, 75]);
-  expect(on(root).filter((i) => i < 100)).toEqual([0, 25, 50, 75]);
+  // Diagonal: caminho 4-ligado (x e depois y), sem tiles só em contacto pelo canto.
+  expect(on(root).filter((i) => i < 100)).toEqual([0, 1, 25, 26, 50, 51, 75]);
 });
 
 test('cellsOnLine: reta em coordenadas de célula, extremos incluídos', () => {
   expect(cellsOnLine(50, 56)).toEqual([50, 51, 52, 53, 54, 55, 56]);
   expect(cellsOnLine(56, 50)).toEqual([56, 55, 54, 53, 52, 51, 50]);
-  expect(cellsOnLine(0, 75)).toEqual([0, 25, 50, 75]);
+  // Diagonal: 4-ligada (Review Focus 2) — (0,0)→(3,3) são 7 células, cada passo muda coluna OU linha.
+  expect(cellsOnLine(0, 75)).toEqual([0, 1, 25, 26, 50, 51, 75]);
+  expect(cellsOnLine(75, 0)).toEqual([75, 74, 50, 49, 25, 24, 0]);
+  expect(cellsOnLine(3, 24)).toHaveLength(5); // (0,3)→(1,0): 3 + 1 passos
   expect(cellsOnLine(2, 2 + 24 * 5)).toEqual([2, 26, 50, 74, 98, 122]);
   expect(cellsOnLine(7, 7)).toEqual([7]);
-  // Declive 1:2 — sem buracos (cada passo muda no máximo 1 coluna e 1 linha).
+  // Declive 1:2 — 4-ligado: 4 + 2 passos, cada um muda só a coluna ou só a linha.
   const l = cellsOnLine(0, 2 * 24 + 4);
-  expect(l).toHaveLength(5);
-  for (let k = 1; k < l.length; k++) expect(Math.abs((l[k]! % 24) - (l[k - 1]! % 24))).toBeLessThanOrEqual(1);
+  expect(l).toHaveLength(7);
+  expect(l[0]).toBe(0);
+  expect(l[l.length - 1]).toBe(2 * 24 + 4);
+  for (const path of [l, cellsOnLine(0, 75), cellsOnLine(60, 7 * 24 + 1), cellsOnLine(5 * 24 + 20, 24 + 2)]) {
+    for (let k = 1; k < path.length; k++) {
+      const dc = Math.abs((path[k]! % 24) - (path[k - 1]! % 24));
+      const dr = Math.abs(Math.floor(path[k]! / 24) - Math.floor(path[k - 1]! / 24));
+      expect(dc + dr).toBe(1);
+    }
+  }
+});
+
+test('arrastar na diagonal pinta um único ecrã ligado (nunca tiles só em contacto pelo canto)', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  drag(root, [0, 75]);
+  expect(store.result().screens.length).toBe(1);
+  expect(store.get().layout.cells).toEqual([0, 1, 25, 26, 50, 51, 75]);
+});
+
+test('aria-label inclui o circuito na vista Sinal e a fase (L1…) na Power; o Plano não leva sufixo', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  // Dois ecrãs de 3 × 1, um por circuito.
+  drag(root, [50, 51, 52]);
+  drag(root, [122, 123, 124]);
+  const base = (i: number) => `Tile pintado · coluna ${(i % 24) + 1} linha ${Math.floor(i / 24) + 1}`;
+  const numbers = [50, 51, 52, 122, 123, 124].map((i) => cell(root, i).textContent);
+  expect(new Set(numbers)).toEqual(new Set(['1', '2']));
+  for (const i of [50, 51, 52, 122, 123, 124]) {
+    expect(cell(root, i).getAttribute('aria-label')).toBe(`${base(i)} · circuito ${cell(root, i).textContent}`);
+  }
+  // Células vazias: sem sufixo.
+  expect(cell(root, 60).getAttribute('aria-label')).toBe('Vazio · coluna 13 linha 3');
+
+  root.querySelector<HTMLButtonElement>('[data-view="power"]')!.click();
+  for (const i of [50, 51, 52, 122, 123, 124]) {
+    expect(cell(root, i).textContent).toMatch(/^L[123]$/);
+    expect(cell(root, i).getAttribute('aria-label')).toBe(`${base(i)} · ${cell(root, i).textContent}`);
+  }
+  expect(cell(root, 60).getAttribute('aria-label')).toBe('Vazio · coluna 13 linha 3');
+
+  root.querySelector<HTMLButtonElement>('[data-view="plano"]')!.click();
+  expect(cell(root, 50).getAttribute('aria-label')).toBe(base(50));
+
+  // Voltar ao Sinal repõe o circuito; apagar um tile tira-lhe o sufixo.
+  root.querySelector<HTMLButtonElement>('[data-view="sinal"]')!.click();
+  expect(cell(root, 50).getAttribute('aria-label')).toBe(`${base(50)} · circuito ${cell(root, 50).textContent}`);
+  store.paint(50, false);
+  expect(cell(root, 50).getAttribute('aria-label')).toBe('Vazio · coluna 3 linha 3');
+});
+
+test('re-render da mesa não corre quando só o nome (ou a ferramenta) muda', () => {
+  const store = createDrawStore({}, null);
+  mountDraw(root, { catalog, store });
+  drag(root, [50, 51]);
+  const spy = vi.spyOn(layoutMod, 'detectScreens');
+  store.setName('Outro nome');
+  store.setTool('erase');
+  store.setTool('paint');
+  expect(spy).not.toHaveBeenCalled();
+  // Mudar a vista refaz a mesa.
+  store.setView('power');
+  expect(spy).toHaveBeenCalled();
+  spy.mockRestore();
+});
+// ---- Ferramenta Ligar
+const lineStore = (cells: number[], manual?: number[][], maxPort = 16) =>
+  createDrawStore({ layout: { cols: 24, rows: 12, cells, maxPort, pack: 'h', ...(manual ? { manual } : {}) } }, null);
+const pickLink = () => root.querySelector<HTMLButtonElement>('[data-tool="link"]')!.click();
+
+test('barra: 4 ferramentas (Pintar, Apagar, Ligar, Mover); a linha Ligar só aparece com Ligar', () => {
+  mountDraw(root, { catalog, store: createDrawStore({}, null) });
+  const tools = [...root.querySelectorAll<HTMLButtonElement>('[data-tool]')];
+  expect(tools.map((b) => b.dataset.tool)).toEqual(['paint', 'erase', 'link', 'move']);
+  expect(tools.map((b) => b.textContent)).toEqual(['Pintar', 'Apagar', 'Ligar', 'Mover']);
+  expect(tools[2]!.querySelector('svg')).not.toBeNull();
+  const row = root.querySelector<HTMLElement>('.dw-bar__row--link')!;
+  expect(row.hidden).toBe(true);
+  pickLink();
+  expect(row.hidden).toBe(false);
+  expect(root.querySelector<HTMLButtonElement>('#dw-link-new')!.textContent).toBe('Novo circuito');
+  expect(root.querySelector<HTMLButtonElement>('#dw-link-reset')!.textContent).toBe('Repor automático');
+  expect(root.querySelector<HTMLButtonElement>('#dw-link-reset')!.disabled).toBe(true);
+  expect(row.textContent).toContain('Toca nos tiles pela ordem do cabo · toca num tile já ligado para cortar aí · solta o dedo para fechar o circuito');
+  root.querySelector<HTMLButtonElement>('[data-tool="paint"]')!.click();
+  expect(row.hidden).toBe(true);
+});
+
+test('Ligar: toque cria circuito; tiles por ligar a cinzento; início e aria-label; Plano passa a Sinal', () => {
+  const store = lineStore([50, 51, 52, 74]);
+  store.setView('plano');
+  mountDraw(root, { catalog, store });
+  pickLink();
+  expect(store.get().view).toBe('sinal');
+  pointer('pointerdown', cell(root, 51));
+  pointer('pointerup', root.querySelector('.dw-table')!);
+  expect(store.get().layout.manual).toEqual([[51]]);
+  expect(cell(root, 51).classList.contains('is-start')).toBe(true);
+  expect(cell(root, 51).classList.contains('c-0')).toBe(true);
+  expect(cell(root, 51).getAttribute('aria-label')).toBe('Tile pintado · coluna 4 linha 3 · circuito 1 · início');
+  for (const i of [50, 52, 74]) {
+    expect(cell(root, i).classList.contains('is-unlinked')).toBe(true);
+    expect(cell(root, i).classList.contains('is-start')).toBe(false);
+    expect(cell(root, i).textContent).toBe('');
+    expect(cell(root, i).getAttribute('aria-label')!.endsWith(' · por ligar')).toBe(true);
+  }
+  // Um toque simples deixa o circuito aberto: o seguinte adjacente continua-o.
+  pointer('pointerdown', cell(root, 52));
+  pointer('pointerup', root.querySelector('.dw-table')!);
+  expect(store.get().layout.manual).toEqual([[51, 52]]);
+  expect(cell(root, 52).classList.contains('is-start')).toBe(false);
+  expect(cell(root, 52).textContent).toBe('1');
+  // Power: L1 e o tile por ligar continua cinzento.
+  (root.querySelector('[data-view="power"]') as HTMLButtonElement).click();
+  expect(cell(root, 51).textContent).toBe('L1');
+  expect(cell(root, 50).classList.contains('is-unlinked')).toBe(true);
+  expect(root.querySelector<HTMLButtonElement>('#dw-link-reset')!.disabled).toBe(false);
+});
+
+test('Ligar: arrasto por 3 células fecha o circuito ao largar; o toque seguinte começa outro', () => {
+  const store = lineStore([50, 51, 52, 53]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  drag(root, [50, 51, 52]);
+  expect(store.get().layout.manual).toEqual([[50, 51, 52]]);
+  pointer('pointerdown', cell(root, 53));
+  pointer('pointerup', root.querySelector('.dw-table')!);
+  expect(store.get().layout.manual).toEqual([[50, 51, 52], [53]]);
+});
+
+test('Ligar: toque noutro tile já ligado corta aí; teclado Espaço/Enter liga e Esc fecha', () => {
+  const store = lineStore([50, 51, 52], [[50, 51, 52]]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  pointer('pointerdown', cell(root, 51));
+  pointer('pointerup', root.querySelector('.dw-table')!);
+  expect(store.get().layout.manual).toEqual([[50]]);
+  const key = (k: string, i: number) => cell(root, i).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+  key(' ', 51);
+  expect(store.get().layout.manual).toEqual([[50], [51]]);
+  key('Enter', 52);
+  expect(store.get().layout.manual).toEqual([[50], [51, 52]]);
+  key('Escape', 52);
+  key(' ', 50);
+  expect(store.get().layout.manual).toEqual([[51, 52]]);
+});
+
+test('Ligar: avisos de limite por porta e de salto; Novo circuito fecha', () => {
+  const store = lineStore([50, 51, 52, 53, 100], undefined, 2);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  const click = (i: number) => {
+    pointer('pointerdown', cell(root, i));
+    pointer('pointerup', root.querySelector('.dw-table')!);
+  };
+  click(50);
+  click(51);
+  click(52);
+  expect(document.querySelector('.toast__msg')!.textContent).toBe('Limite de 2 tiles por porta — novo circuito');
+  click(100);
+  expect(document.querySelector('.toast__msg')!.textContent).toBe('Tile não adjacente — novo circuito');
+  expect(store.get().layout.manual).toEqual([[50, 51], [52], [100]]);
+  root.querySelector<HTMLButtonElement>('#dw-link-new')!.click();
+  click(53);
+  expect(store.get().layout.manual).toEqual([[50, 51], [52], [100], [53]]);
+});
+
+test('Repor automático: folha de confirmação; Repor apaga o manual e avisa', () => {
+  const store = lineStore([50, 51], [[50, 51]]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  const reset = root.querySelector<HTMLButtonElement>('#dw-link-reset')!;
+  expect(reset.disabled).toBe(false);
+  reset.click();
+  expect(document.querySelector('.sheet__title')!.textContent).toBe('Repor as ligações automáticas?');
+  expect(document.querySelector('.sheet__text')!.textContent).toBe('O desenho manual dos circuitos perde-se.');
+  (document.querySelector('#dw-reset-cancel') as HTMLButtonElement).click();
+  expect(store.get().layout.manual).toEqual([[50, 51]]);
+  reset.click();
+  (document.querySelector('#dw-reset-go') as HTMLButtonElement).click();
+  expect('manual' in store.get().layout).toBe(false);
+  expect(reset.disabled).toBe(true);
+  expect(document.querySelector('.toast__msg')!.textContent).toBe('Ligações automáticas repostas');
+  expect(cell(root, 50).classList.contains('is-unlinked')).toBe(false);
+});
+
+test('resumo: " · ligações manuais" e " · 2 tiles por ligar" (is-warn); sem manual não aparecem', () => {
+  const store = lineStore([50, 51, 52, 53]);
+  mountDraw(root, { catalog, store });
+  const hint = root.querySelector<HTMLElement>('.dw-hint')!;
+  expect(hint.textContent).not.toContain('ligações manuais');
+  expect(hint.querySelector('.is-warn')).toBeNull();
+  store.link(50);
+  store.link(51);
+  expect(hint.textContent).toContain(' · ligações manuais');
+  expect(hint.textContent!.endsWith(' · 2 tiles por ligar')).toBe(true);
+  expect(hint.querySelector('.is-warn')!.textContent).toBe(' · 2 tiles por ligar');
+  expect(root.querySelector<HTMLButtonElement>('#dw-send')!.disabled).toBe(false);
+  store.link(52);
+  store.link(53);
+  expect(hint.textContent!.endsWith(' · ligações manuais')).toBe(true);
+  expect(hint.querySelector('.is-warn')).toBeNull();
+});
+
+test('Ligar: pointercancel comporta-se como pointerup (arrasto fecha; toque simples deixa aberto)', () => {
+  const store = lineStore([50, 51, 52, 53]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  const table = root.querySelector<HTMLElement>('.dw-table')!;
+  // Arrasto de 2 células interrompido: fecha o circuito, o toque seguinte (adjacente) começa outro.
+  pointer('pointerdown', cell(root, 50));
+  const spy = vi.spyOn(document, 'elementFromPoint').mockReturnValue(cell(root, 51));
+  pointer('pointermove', table, { clientX: 1, clientY: 1 });
+  spy.mockRestore();
+  pointer('pointercancel', table);
+  expect(store.get().layout.manual).toEqual([[50, 51]]);
+  pointer('pointerdown', cell(root, 52));
+  pointer('pointerup', table);
+  expect(store.get().layout.manual).toEqual([[50, 51], [52]]);
+  // Toque simples cancelado: o circuito continua aberto.
+  pointer('pointerdown', cell(root, 53));
+  pointer('pointercancel', table);
+  expect(store.get().layout.manual).toEqual([[50, 51], [52, 53]]);
+  // Depois do cancelamento não há traço pendente: um movimento solto não liga nada.
+  const spy2 = vi.spyOn(document, 'elementFromPoint').mockReturnValue(cell(root, 50));
+  pointer('pointermove', table, { clientX: 2, clientY: 2 });
+  spy2.mockRestore();
+  expect(store.get().layout.manual).toEqual([[50, 51], [52, 53]]);
+});
+
+test('Ligar: arrastar por cima de um tile já ligado fecha o circuito e termina o traço (não corta); um toque nele corta', () => {
+  const store = lineStore([50, 51, 52, 53, 54], [[52, 53, 54]]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  // 50 → 51 → 52 (já ligado) → 53: o circuito [50,51] fecha em 52, o resto do traço é ignorado.
+  drag(root, [50, 51, 52, 53]);
+  expect(store.get().layout.manual).toEqual([[52, 53, 54], [50, 51]]);
+  // O circuito que continha 52 ficou intacto e nada continua aberto: o toque seguinte noutro tile livre começa outro.
+  // Toque simples num tile ligado continua a cortar aí.
+  pointer('pointerdown', cell(root, 53));
+  pointer('pointerup', root.querySelector('.dw-table')!);
+  expect(store.get().layout.manual).toEqual([[52], [50, 51]]);
+});
+
+test('Ligar: a primeira célula do traço ainda corta (arrasto a começar num tile ligado)', () => {
+  const store = lineStore([50, 51, 52], [[50, 51, 52]]);
+  mountDraw(root, { catalog, store });
+  pickLink();
+  drag(root, [51, 52]);
+  // 51 corta o circuito antes de si (fica [50]); 52 já não está ligado e começa um circuito novo.
+  expect(store.get().layout.manual).toEqual([[50], [52]]);
 });

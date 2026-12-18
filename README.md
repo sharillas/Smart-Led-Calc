@@ -20,14 +20,14 @@
 Ferramenta da Smartchoice para preparar ecrãs LED de eventos: tiles 500×500 mm (P2.6), controladoras
 NovaStar, circuitos, quadro elétrico por fases, estrutura e material de armazém.
 
-A 2.1 (`2.1.0`) está organizada em três modos:
+A 2.1 (`2.1.1`) está organizada em três modos:
 
 - **Calculator** (fase 1a) — um ecrã: medidas, tiles, resolução, proporção, peso, potência,
   ficha, controladora, stock por marca; partilhar resumo e PDF do plano; "Guardar projeto" passa-o para o Setup.
 - **Setup** (fase 1b) — projetos com vários ecrãs, picking list do armazém, plano/sinal/power, partilha e PDF
   (ver [Setup](#setup)).
-- **Draw** (fase 2) — mesa de 24 × 12 m onde se pintam tiles, com ecrãs, circuitos, pixel map e envio
-  para o Setup (ver [Draw](#draw)).
+- **Draw** (fase 2) — mesa de 24 × 12 m onde se pintam tiles, com ecrãs, circuitos (automáticos ou
+  desenhados à mão com **Ligar**), pixel map e envio para o Setup (ver [Draw](#draw)).
 
 Canais:
 
@@ -85,11 +85,20 @@ Canais:
   diagonal contam como ecrãs separados. Pintar um tile que junta dois ecrãs faz deles um só e renumera-os
   (`E1…`, por coluna e depois por linha).
 - **Circuitos** — escolhe-se quantos tiles por porta (4–16, defeito 16). Em cada ecrã o cabo vai coluna a
-  coluna, em serpentina, em troços desse tamanho (o último leva o resto). Fases, ficha, stock e
-  controladoras seguem as regras de sempre do cálculo. Entre tiles só há links de 70 cm: numa forma não
-  retangular, quando o tile seguinte da serpentina não é vizinho do anterior (ex.: do fundo da perna de um
-  L para o braço), o circuito termina aí e o tile seguinte começa um circuito novo (nova porta e novo
-  PowerCon CE).
+  coluna, em serpentina, em troços desse tamanho (o último leva o resto); desde a 2.1.1 cada coluna é
+  percorrida no sentido que a liga à anterior, por isso um U ou uma ponte fica num só circuito quando os
+  tiles são vizinhos. Fases, ficha, stock e controladoras seguem as regras de sempre do cálculo. Entre
+  tiles só há links de 70 cm: quando o tile seguinte não é vizinho do anterior (ex.: do fundo da perna de
+  um L para o braço), o circuito termina aí e o tile seguinte começa um circuito novo (nova porta e novo
+  PowerCon CE). Da porta da controladora ao primeiro tile vai um cabo de rede de 20 m ou 40 m (6 cabos
+  podem ir numa malha de 30/40 m); do tile ao polvo Socapex vai sempre um cabo de 10 m.
+- **Ligar** — desenhar os circuitos à mão, nas vistas *Sinal* e *Power* (que partilham os mesmos
+  circuitos). Toca ou arrasta o dedo de tile em tile pela ordem do cabo: o primeiro tile é onde entra o
+  cabo da porta (anel), só se liga a tiles vizinhos e ao chegar ao limite de tiles por porta começa um
+  circuito novo. Tocar num tile já ligado corta o circuito aí; soltar o dedo depois de um arrasto fecha o
+  circuito; **Novo circuito** começa outro. Os tiles ainda sem circuito ficam a cinzento e o resumo, a
+  picking list e o PDF avisam "N tiles por ligar". **Repor automático** volta à serpentina. O desenho
+  manual fica guardado no projeto e viaja no link e no `.ledcalc`.
 - **Vistas** — *Plano* (os tiles além do stock da marca — a partir do tile stock + 1, pela ordem de
   cablagem — ficam a vermelho), *Sinal* (ordem dos cabos por porta) e *Power* (circuitos por fase).
   O painel mostra os totais e a ficha.
@@ -217,17 +226,21 @@ As chaves (keystore Android e chave privada do updater) **não** estão no repos
 
 ## Rollback
 
-Se a 2.1 em produção tiver de voltar à 2.0.0 (no VPS, como root):
+Se a 2.1.1 em produção tiver de voltar à 2.1.0 (no VPS, como root):
 
 ```bash
-ls -t /root/backups/led-calculator-2.0.0-*.tgz | head -1          # backup mais recente
+ls -t /root/backups/led-calculator-2.1.0-*.tgz | head -1          # backup mais recente
 rm -rf /var/www/led-calculator.rollback && mv /var/www/led-calculator /var/www/led-calculator.rollback
-tar xzf /root/backups/led-calculator-2.0.0-<aaaammdd-hhmm>.tgz -C /var/www   # recria /var/www/led-calculator
+tar xzf /root/backups/led-calculator-2.1.0-<aaaammdd-hhmm>.tgz -C /var/www   # recria /var/www/led-calculator
 ```
 
-O nginx da 2.0.0 e o da 2.1.0 são iguais (`/beta/` → 301 `/`), por isso não há conf a repor
-(`/root/backups/led-calculator-nginx-<aaaammdd-hhmm>-pre-21.conf` é a que servia a beta 2.1 em `/beta/`).
-No GitHub, `gh release edit v2.1.0 --prerelease` faz o `releases/latest` voltar à `v2.0.0`.
+O nginx não mudou entre a 2.0.0, a 2.1.0 e a 2.1.1 (`/beta/` → 301 `/`), por isso não há conf a repor.
+No GitHub, `gh release edit v2.1.1 --prerelease` faz o `releases/latest` voltar à `v2.1.0`. Os projetos
+guardados pela 2.1.1 com ligações manuais (`layout.manual`) abrem na 2.1.0 sem o desenho manual (volta a
+serpentina); o marcador `routing` é ignorado.
+
+Para a 2.1 voltar à 2.0.0 o procedimento é o mesmo com os backups `led-calculator-2.0.0-*.tgz`
+(`/root/backups/led-calculator-nginx-<aaaammdd-hhmm>-pre-21.conf` é a conf que servia a beta 2.1 em `/beta/`).
 
 Se a 2.0 tiver de voltar à 1.6.0:
 

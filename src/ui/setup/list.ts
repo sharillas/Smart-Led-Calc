@@ -127,7 +127,8 @@ export function mountSetupList(root: HTMLElement, deps: SetupListDeps = {}): Set
       'Importar',
     );
 
-  const count = el('p', { class: 'setup-head__count' }, '');
+  // Só o contador é anunciado ("3 projetos"); a lista inteira não (pesquisar não a lê toda).
+  const count = el('p', { class: 'setup-head__count', 'aria-live': 'polite' }, '');
   // Os botões do cabeçalho só existem com projetos; no estado vazio são os do próprio estado vazio
   // (com os mesmos ids `setup-new` / `setup-import`), para não haver quatro botões no ecrã.
   const acts = el('div', { class: 'setup-head__acts' });
@@ -156,7 +157,7 @@ export function mountSetupList(root: HTMLElement, deps: SetupListDeps = {}): Set
   );
   const filters = el('div', { class: 'seg setup-filters', role: 'group', 'aria-label': 'Filtrar projetos' }, ...filterBtns);
 
-  const list = el('div', { class: 'setup-list', 'aria-live': 'polite' });
+  const list = el('div', { class: 'setup-list' });
   const tools = el('div', { class: 'setup-tools' }, search, filters);
 
   const ios = isIosBrowser(deps.platform ?? currentPlatform()) && !iosDismissed() ? [iosNotice()] : [];
@@ -211,12 +212,18 @@ export function mountSetupList(root: HTMLElement, deps: SetupListDeps = {}): Set
     const cards = shown.map((s, i) => {
       const card = projectCard(s);
       if (s.project.id === active) card.setAttribute('aria-current', 'page');
-      // Entrada em cascata (40 ms por cartão) como no artboard; só via custom property.
-      if (still) card.classList.add('pcard--still');
-      else card.style.setProperty('--i', String(Math.min(i, 10)));
+      // Entrada em cascata (40 ms por cartão) como no artboard, só na primeira montagem (`is-fresh`);
+      // pesquisar, filtrar ou atualizar não a repetem. Só via custom property.
+      if (fresh) {
+        card.classList.add('is-fresh');
+        card.style.setProperty('--i', String(Math.min(i, 10)));
+        card.addEventListener('animationend', () => card.classList.remove('is-fresh'), { once: true });
+      }
       return card;
     });
+    fresh = false;
     const old = [...list.querySelectorAll<HTMLElement>(':scope > .pcard')];
+    old.forEach((n) => n.classList.remove('is-fresh'));
     if (still && old.length === cards.length && old.every((n, i) => n.dataset.id === cards[i]?.dataset.id)) {
       // Mesmos cartões pela mesma ordem: troca só os que mudaram (sem saltos nem anúncios a mais).
       old.forEach((n, i) => {
@@ -230,6 +237,8 @@ export function mountSetupList(root: HTMLElement, deps: SetupListDeps = {}): Set
 
   let active: string | null = null;
   let still = false;
+  /** Primeira vez que os cartões são desenhados (só aí há animação de entrada). */
+  let fresh = true;
 
   function setActive(id: string | null): void {
     active = id;

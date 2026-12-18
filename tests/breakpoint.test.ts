@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { clear } from 'idb-keyval';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { getCatalog } from '../src/data/catalog';
 import { projectStore } from '../src/storage/db';
 import { getProject, newProject, saveProject } from '../src/storage/projects';
@@ -123,4 +123,37 @@ test('Editar aberto ao atravessar os 900 px: a página não é destruída, Guard
   mq.flip(false);
   expect($('.setup-split')).toBeNull();
   await until(() => $('.pl-title')?.textContent === 'Rodar');
+});
+
+test('MediaQueryList antigo (Safari < 14): sem addEventListener usa addListener / removeListener', () => {
+  const ls = new Set<() => void>();
+  let matches = false;
+  const mq: MqLike = {
+    get matches() {
+      return matches;
+    },
+    addListener: (cb) => void ls.add(cb),
+    removeListener: (cb) => void ls.delete(cb),
+  };
+  const calls: boolean[] = [];
+  stop = watchBreakpoint(mq, (w) => calls.push(w));
+  expect(ls.size).toBe(1);
+  matches = true;
+  ls.forEach((f) => f());
+  expect(calls).toEqual([true]);
+  stop();
+  stop = null;
+  expect(ls.size).toBe(0);
+});
+
+test('com addEventListener disponível não usa addListener', () => {
+  const addListener = vi.fn();
+  const removeListener = vi.fn();
+  const base = fakeMq(false);
+  const mq: MqLike = { get matches() { return base.matches; }, addEventListener: base.addEventListener, removeEventListener: base.removeEventListener, addListener, removeListener };
+  stop = watchBreakpoint(mq, () => undefined);
+  stop();
+  stop = null;
+  expect(addListener).not.toHaveBeenCalled();
+  expect(removeListener).not.toHaveBeenCalled();
 });

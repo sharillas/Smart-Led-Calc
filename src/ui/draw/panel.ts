@@ -92,7 +92,7 @@ export function mountDrawPanel(root: HTMLElement, store: DrawStore, catalog: Cat
               el(
                 'span',
                 { class: 'dw-scr__txt' },
-                `${fmtInt(s.tt)} tiles · ${s.circuitSizes.length} circ. · ${fmt(s.tw * mm, 1)} × ${fmt(s.th * mm, 1)} m`,
+                `${fmtInt(s.tt)} tiles · ${s.circuitSizes.length} circ. · ${fmt(s.tw * mm, 1)} × ${fmt(s.th * mm, 1)} m${s.unlinked ? ` · ${s.unlinked} por ligar` : ''}`,
               ),
             ),
           )),
