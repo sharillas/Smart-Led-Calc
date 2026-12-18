@@ -61,15 +61,25 @@ export function detectScreens(l: Layout): LayoutScreen[] {
   return screens.sort((a, b) => a.minCol - b.minCol || a.minRow - b.minRow);
 }
 
-/** Posições relativas à caixa, coluna a coluna: par de baixo para cima, ímpar de cima para baixo. */
+/**
+ * Posições relativas à caixa, coluna a coluna (esquerda→direita). Em cada coluna escolhe-se o sentido
+ * (de baixo para cima ou de cima para baixo) cujo primeiro tile é 4-adjacente ao último tile visitado;
+ * se ambos ou nenhum o forem, vale a paridade da coluna (par de baixo para cima, ímpar de cima para baixo).
+ * Nos retângulos dá a serpentina clássica.
+ */
 export function serpentineOrder(s: LayoutScreen): TilePos[] {
   const out: TilePos[] = [];
   for (let c = 0; c < s.tw; c++) {
-    const up = c % 2 === 0;
-    for (let k = 0; k < s.th; k++) {
-      const row = up ? s.th - 1 - k : k;
-      if (s.mask[row * s.tw + c]) out.push({ row, col: c });
-    }
+    const colTiles: TilePos[] = [];
+    for (let row = s.th - 1; row >= 0; row--) if (s.mask[row * s.tw + c]) colTiles.push({ row, col: c });
+    if (!colTiles.length) continue;
+    const up = colTiles;
+    const down = [...colTiles].reverse();
+    const prev = out[out.length - 1];
+    const upOk = !!prev && isAdjacent(prev, up[0] as TilePos);
+    const downOk = !!prev && isAdjacent(prev, down[0] as TilePos);
+    const useUp = upOk !== downOk ? upOk : c % 2 === 0;
+    out.push(...(useUp ? up : down));
   }
   return out;
 }
@@ -128,6 +138,7 @@ export function normalizeLayout(l: unknown): Layout {
 }
 
 export function toggleCell(l: Layout, i: number, on: boolean): Layout {
+  if (!Number.isInteger(i) || i < 0 || i >= l.cols * l.rows) return bad();
   const has = l.cells.includes(i);
   if (on === has) return { ...l, cells: [...l.cells] };
   const cells = on ? [...l.cells, i].sort((a, b) => a - b) : l.cells.filter((c) => c !== i);

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { wiringOrder } from '../src/core/routing';
 import { detectScreens, isAdjacent, layoutToScreens, normalizeLayout, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
 import type { Layout } from '../src/core/types';
 
@@ -70,3 +71,29 @@ test('normalizeLayout valida e ordena', () => {
   expect(() => normalizeLayout({ cols: 20, rows: 12, cells: [], maxPort: 16, pack: 'h' })).toThrow(RangeError);
 });
 test('toggleCell é imutável', () => { const a = L([1]); const b = toggleCell(a, 2, true); expect(a.cells).toEqual([1]); expect(b.cells).toEqual([1, 2]); expect(toggleCell(b, 1, false).cells).toEqual([2]); });
+
+test('serpentina por coluna: retangulo 5x3 igual a wiringOrder', () => {
+  const [s] = detectScreens(L(rect(0, 3, 0, 5)));
+  expect(serpentineOrder(s!)).toEqual(wiringOrder(5, 3));
+});
+// U: dois bracos 6x2 ligados por baixo por 2 filas (32 tiles)
+const USHAPE = [...rect(0, 6, 0, 2), ...rect(4, 6, 2, 6), ...rect(0, 6, 6, 8)];
+test('U: o circuito segue continuo pela ponte e so corta pelo maxPort', () => {
+  const [s] = detectScreens(L(USHAPE));
+  expect(s!.tt).toBe(32);
+  const order = serpentineOrder(s!);
+  for (let i = 1; i < order.length; i++) expect(isAdjacent(order[i - 1]!, order[i]!)).toBe(true);
+  expect(routeScreen(s!, 16).map((c) => c.length)).toEqual([16, 16]);
+  expect(routeScreen(s!, 10).map((c) => c.length)).toEqual([10, 10, 10, 2]);
+  for (const mp of [4, 8, 16]) {
+    const cs = routeScreen(s!, mp);
+    expect(cs.length).toBe(Math.ceil(32 / mp));
+    for (const c of cs) for (let i = 1; i < c.length; i++) expect(isAdjacent(c[i - 1]!, c[i]!)).toBe(true);
+  }
+});
+test('toggleCell fora de [0, 288) lanca RangeError', () => {
+  expect(() => toggleCell(L([]), 288, true)).toThrow(RangeError);
+  expect(() => toggleCell(L([]), -1, true)).toThrow(RangeError);
+  expect(() => toggleCell(L([]), 1.5, true)).toThrow(RangeError);
+  expect(toggleCell(L([]), 287, true).cells).toEqual([287]);
+});

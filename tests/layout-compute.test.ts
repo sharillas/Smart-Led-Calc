@@ -62,3 +62,16 @@ test('projeto retangular sem layout não ganha cells/circuitPath/stockOrder', ()
   expect(p.stockOrder).toBeUndefined();
   expect(p.layout).toBeUndefined();
 });
+
+test('perCircuit de um ecra mascarado = min(maxPort, tt)', () => {
+  const small = computeLayout({ ...input, layout: L(rect(0, 1, 0, 3)) }, cat);
+  expect(small.screens[0]!.perCircuit).toBe(3);
+  expect(small.screens[0]!.circuitSizes).toEqual([3]);
+  expect(r.screens[0]!.perCircuit).toBe(16);
+  expect(computeLayout({ ...inputL, layout: { ...inputL.layout, maxPort: 8 } }, cat).screens[1]!.perCircuit).toBe(8);
+});
+test('computeLayout devolve o layout como copia', () => {
+  expect(r.layout).toEqual(inputL.layout);
+  expect(r.layout).not.toBe(inputL.layout);
+  expect(r.layout!.cells).not.toBe(inputL.layout.cells);
+});

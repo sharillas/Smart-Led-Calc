@@ -59,7 +59,7 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
         : `${ctrl.ports} portas cada · distribuição ${k.tilesPerUnit.join('/')} tiles`;
 
   items.push(
-    item('cab:rede20', 'cab', 'Cabos rede 20m', `${k.portsMain} main + ${k.portsBackup} backup (1 por porta)`, k.portsTotal, 'un'),
+    item('cab:rede20', 'cab', 'Cabos rede 20m', `1 por porta (${k.portsMain} main + ${k.portsBackup} backup) · 20 m ou 40 m; 6 cabos podem ir numa malha de 30/40 m`, k.portsTotal, 'un'),
     item('cab:link70', 'cab', 'Cabos rede link 70cm', '1 por tile', r.tt, 'un'),
     item('cab:powercon10', 'cab', 'PowerCon CE 10m', `1 por circuito de power (igual ao sinal · ${fmt(e.maxCircuitA, 1)}A máx)`, r.circuits.length, 'un'),
     item('cab:linkp70', 'cab', 'Cabos link power 70cm', '1 por tile', r.tt, 'un'),
@@ -78,7 +78,7 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
   );
 
   if (k.capacityWarn) {
-    items.push(warning('ctrl:capacidade', 'ctrl', 'Capacidade excedida', `${r.tt} tiles > ${k.unitsMain} × ${ctrl.maxTiles} tiles (rever!)`));
+    items.push(warning('ctrl:capacidade', 'ctrl', 'Capacidade excedida', `${r.tt} tiles > ${k.unitsMain} × ${ctrl.maxTiles} — precisas de ${k.unitsNeeded} unidades`));
   }
   if (e.over16) {
     // Linha da v1.6.0 (diagBuildBom): quantidade "X A/circuito", regra "circuito igual ao sinal — verificar cabos CE".

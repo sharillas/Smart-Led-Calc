@@ -31,7 +31,7 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
       pxH: s.th * c.tile.pxPerTile,
       areaM2: s.tt * tileM * tileM,
       weightKg: s.tt * c.tile.weightKg,
-      perCircuit: layout.maxPort,
+      perCircuit: Math.min(layout.maxPort, s.tt),
       circuitSizes: sizes,
       circuits: sizes.length,
       stacks: st.stacks,
@@ -62,6 +62,6 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
     for (const path of s.circuitPath ?? []) for (const t of path) order[t.row * s.tw + t.col] = ++k;
     return order;
   });
-  r.layout = layout;
+  r.layout = { ...layout, cells: [...layout.cells] };
   return r;
 }
