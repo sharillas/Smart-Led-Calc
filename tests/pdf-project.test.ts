@@ -7,7 +7,7 @@ import { compute } from '../src/core/compute';
 import { pickingItems } from '../src/core/picking';
 import { getCatalog } from '../src/data/catalog';
 import { drawPickingListPdf } from '../src/pdf/list';
-import { drawPlanMultiPdf, heightDims, PLAN_AREA, planMultiLayout, scaleBarUnit } from '../src/pdf/plan-multi';
+import { drawPlanMultiPdf, heightDims, heightGroups, PLAN_AREA, planMultiLayout, scaleBarUnit } from '../src/pdf/plan-multi';
 import { buildProjectPdf, projectPdfFileName } from '../src/pdf/project';
 import { isMasked, labelAnchor, screenTiles } from '../src/core/plan-geometry';
 import { projectResult } from '../src/storage/project-input';
@@ -392,12 +392,33 @@ test('heightDims: vão estreito + mesma altura → só o último; alturas difere
   expect(a[29]).toBe(true);
   const mixed = Array.from({ length: 30 }, (_, i) => ({ wM: 5, hM: i % 2 ? 3 : 4.5 }));
   expect(gapOf(mixed)).toBeLessThan(10);
-  expect(heightDims(resultOf(project({ screens: mixed })).screens, gapOf(mixed)).every(Boolean)).toBe(true);
+  // Vão estreito: só o último, mesmo com alturas diferentes; as alturas vão para a nota "Alturas".
+  const m = heightDims(resultOf(project({ screens: mixed })).screens, gapOf(mixed));
+  expect(m.filter(Boolean)).toHaveLength(1);
+  expect(m[29]).toBe(true);
+  expect(heightGroups(resultOf(project({ screens: mixed })).screens)).toContain('E1 4,5 m · E2 3,0 m');
   for (const n of [1, 3]) {
     const sc = Array.from({ length: n }, () => ({ wM: 5, hM: 3 }));
     expect(gapOf(sc)).toBeGreaterThanOrEqual(10);
     expect(heightDims(resultOf(project({ screens: sc })).screens, gapOf(sc))).toEqual(sc.map(() => true));
   }
+});
+
+test('heightGroups: agrupa ecrãs consecutivos com a mesma altura; iguais → vazio', () => {
+  expect(heightGroups([{ hM: 3 }, { hM: 3 }, { hM: 3 }])).toBe('');
+  expect(heightGroups([3, 3, 2.5, 2.5, 2.5, 3].map((hM) => ({ hM })))).toBe('E1–E2 3,0 m · E3–E5 2,5 m · E6 3,0 m');
+});
+
+test('plano denso com alturas diferentes: linha "Alturas" nas notas; iguais: sem linha', () => {
+  const textOf = (screens: { wM: number; hM: number }[]) => {
+    const p = project({ screens });
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    drawPlanMultiPdf(pdf, resultOf(p), p.name, noLogos);
+    return text(pdf);
+  };
+  expect(textOf(Array.from({ length: 30 }, (_, i) => ({ wM: 5, hM: i < 10 ? 3 : 2.5 })))).toContain('Alturas: E1–E10 3,0 m · E11–E30 2,5 m');
+  expect(textOf(Array.from({ length: 30 }, () => ({ wM: 5, hM: 3 })))).not.toContain('Alturas:');
+  expect(textOf([{ wM: 5, hM: 3 }, { wM: 5, hM: 2 }])).not.toContain('Alturas:');
 });
 
 test('barra de escala: plano 1:49 mantém 0/1/2 m; plano ~1:1172 (150 circuitos) passa a 0/20/40 m', () => {

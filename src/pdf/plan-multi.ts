@@ -52,13 +52,28 @@ export function planMultiLayout(r: Pick<ProjectResult, 'screens' | 'gapM'>): Pla
 }
 
 /**
- * Que ecrãs levam a cota de altura (no vão à direita). Todos, exceto quando o vão é estreito (< 10 mm,
- * muitos ecrãs) E todos têm a mesma altura: aí só o último (a altura repete-se e vem também nas notas).
- * Com alturas diferentes mantêm-se todas, mesmo com o desenho mais denso.
+ * Que ecrãs levam a cota de altura (no vão à direita). Todos quando o vão é ≥ 10 mm; com vão estreito
+ * (< 10 mm, muitos ecrãs) só o último, porque os textos rodados colidiriam — as alturas vão então para as
+ * notas (`heightGroups`).
  */
-export function heightDims(screens: { th: number }[], gapMM: number): boolean[] {
-  const same = screens.every((s) => s.th === screens[0]!.th);
-  return screens.map((_, i) => !(gapMM < 10 && same) || i === screens.length - 1);
+export function heightDims(screens: unknown[], gapMM: number): boolean[] {
+  return screens.map((_, i) => gapMM >= 10 || i === screens.length - 1);
+}
+
+/**
+ * Alturas por ecrã agrupadas em intervalos consecutivos: `E1–E2 3,0 m · E3–E5 2,5 m · E6 3,0 m`.
+ * Vazio quando todos os ecrãs têm a mesma altura (a altura máxima já está nas notas).
+ */
+export function heightGroups(screens: { hM: number }[]): string {
+  if (screens.every((s) => s.hM === screens[0]!.hM)) return '';
+  const out: string[] = [];
+  for (let i = 0; i < screens.length; ) {
+    let j = i;
+    while (j + 1 < screens.length && screens[j + 1]!.hM === screens[i]!.hM) j++;
+    out.push(`${j > i ? `E${i + 1}–E${j + 1}` : `E${i + 1}`} ${fmtM(screens[i]!.hM)}`);
+    i = j + 1;
+  }
+  return out.join(' · ');
 }
 
 /**
@@ -248,6 +263,19 @@ export function drawPlanMultiPdf(
     `4. Total: ${r.tt} tiles · ${fmtM(totalM)} largura · ${fmtM(maxM)} alt. máx. · ${r.mount === 'suspenso' ? 'suspenso' : 'no chão'}.`,
   ];
   notas.forEach((t, i) => pdf.text(t, 14, 168.5 + i * 4.5));
+  // Planta densa (vão < 10 mm) com alturas diferentes: as cotas de altura vão para uma linha de notas
+  // (uma só linha, truncada com " …" se não couber na caixa).
+  const alturas = gapMM < 10 ? heightGroups(secs) : '';
+  if (alturas) {
+    const maxW = 153;
+    let t = `Alturas: ${alturas}`;
+    if (pdf.getTextWidth(t) > maxW) {
+      const parts = alturas.split(' · ');
+      while (parts.length > 1 && pdf.getTextWidth(`Alturas: ${parts.join(' · ')} …`) > maxW) parts.pop();
+      t = `Alturas: ${parts.join(' · ')} …`;
+    }
+    pdf.text(t, 14, 168.5 + notas.length * 4.5);
+  }
 
   // ---- escala gráfica (0 · u · 2u à escala do desenho; u = maior de 100/50/20/10/5/2/1/0,5 m que cabe em 30 mm)
   const mmPerM = (1000 / TILE_MM) * tile;
