@@ -145,8 +145,6 @@ export type ProjectResult = {
   stock: { brand: Brand; ok: boolean; missing: number };
   /** Só com layout: por ecrã (length `tw*th`), ordem global 1-based de cada tile na cablagem; 0 nas células vazias. */
   stockOrder?: number[][];
-  /** Só com layout: saltos entre tiles não adjacentes dentro dos circuitos (soma de todos os ecrãs). */
-  jumps?: number;
   /** Só com layout: o layout que deu origem ao resultado. */
   layout?: Layout;
 };

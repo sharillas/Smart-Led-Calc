@@ -1,7 +1,5 @@
 import '../../styles/plan2d.css';
 import { circuitOffsets, circuitPaths, DIAG_PAL, isMasked, MIN_TILE_PX, PHASE_COLORS, planGeometry, screenTiles, SOFT_PAPER, type RGB } from '../../core/plan-geometry';
-import { isAdjacent } from '../../core/layout';
-import type { TilePos } from '../../core/routing';
 import type { ProjectResult } from '../../core/types';
 import { el, svg } from './dom';
 import { fmt, fmtInt, plural } from './format';
@@ -168,26 +166,7 @@ function drawDiag(r: ProjectResult, fitW: number, mode: 'signal' | 'power'): Dra
       if (!first || !last) return;
       const ph = phases[c] ?? 0;
       if (path.length > 1) {
-        const wcls = mode === 'signal' ? 'wire' : `wire wire--ph-${ph}`;
-        const pt = (p: TilePos): string => `${n2(cx(p.col))},${n2(cy(p.row))}`;
-        // Troços de tiles vizinhos a cheio; um salto entre tiles não adjacentes (Draw) a tracejado.
-        let run: TilePos[] = [path[0]!];
-        const flush = (): void => {
-          if (run.length > 1) wires.append(svg('polyline', { class: wcls, points: run.map(pt).join(' ') }));
-        };
-        for (let i = 1; i < path.length; i++) {
-          const a = path[i - 1]!;
-          const b = path[i]!;
-          if (isAdjacent(a, b)) {
-            run.push(b);
-            continue;
-          }
-          flush();
-          const dash = n2(Math.max(2, s0 * 0.25));
-          wires.append(svg('polyline', { class: `${wcls} wire--jump`, points: `${pt(a)} ${pt(b)}`, 'stroke-dasharray': `${dash} ${dash}` }));
-          run = [b];
-        }
-        flush();
+        wires.append(svg('polyline', { class: mode === 'signal' ? 'wire' : `wire wire--ph-${ph}`, points: path.map((p) => `${n2(cx(p.col))},${n2(cy(p.row))}`).join(' ') }));
       }
       const label = svg('text', { class: mode === 'signal' ? 'lbl-c' : 'lbl-ce', x: n2(cx(first.col)), y: n2(cy(first.row)), 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': fs });
       label.textContent = mode === 'signal' ? String(c + 1) : `CE${c + 1}`;

@@ -1,7 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import { fmt, plural } from '../core/format';
 import { circuitOffsets, circuitPaths, DIAG_PAL, isMasked, PHASE_COLORS, planGeometry } from '../core/plan-geometry';
-import { isAdjacent } from '../core/layout';
 import type { ProjectResult, ScreenResult } from '../core/types';
 import { ALERT, arrowRight, BODY, DIM, FAINT, fitText, hexRgb, INK, markEnd, markStart, MUTED, onPaper, pdfCopyright, pdfFrame, type RGB } from './draw';
 import { pdfHeader } from './header';
@@ -298,24 +297,6 @@ function eachCircuit(r: ProjectResult, L: DiagLayout, fn: CircuitFn): void {
   });
 }
 
-/**
- * Fio de um circuito, tile a tile. Um salto entre tiles não adjacentes (forma livre do Draw) vai a tracejado;
- * sem saltos (retângulos) as operações são as de sempre (`line` a `line`).
- */
-function wire(pdf: jsPDF, path: { row: number; col: number }[], cx: (col: number) => number, cy: (row: number) => number, s0: number): void {
-  for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1]!;
-    const b = path[i]!;
-    const jump = !isAdjacent(a, b);
-    if (jump) {
-      const d = Math.max(0.4, s0 * 0.2);
-      pdf.setLineDashPattern([d, d], 0);
-    }
-    pdf.line(cx(a.col), cy(a.row), cx(b.col), cy(b.row));
-    if (jump) pdf.setLineDashPattern([], 0);
-  }
-}
-
 export type DiagTile = { screen: number; c: number; x: number; y: number };
 
 /**
@@ -397,7 +378,7 @@ export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: 
     if (!first || !last) return;
     pdf.setDrawColor(...DIM);
     pdf.setLineWidth(Math.min(0.3, s0 * 0.1));
-    wire(pdf, path, cx, cy, s0);
+    for (let i = 1; i < path.length; i++) pdf.line(cx(path[i - 1]!.col), cy(path[i - 1]!.row), cx(path[i]!.col), cy(path[i]!.row));
     if (path.length > 1) markEnd(pdf, cx(last.col), cy(last.row), tri);
     markStart(pdf, cx(first.col), cy(first.row), rad);
     if (rad >= 0.9) {
@@ -454,7 +435,7 @@ export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: 
     if (!first) return;
     pdf.setDrawColor(...col);
     pdf.setLineWidth(Math.min(0.35, s0 * 0.1));
-    wire(pdf, path, cx, cy, s0);
+    for (let i = 1; i < path.length; i++) pdf.line(cx(path[i - 1]!.col), cy(path[i - 1]!.row), cx(path[i]!.col), cy(path[i]!.row));
     // Rótulo CEn sobre uma pastilha branca no tile de início (do tamanho do tile, no máximo).
     const label = `CE${c + 1}`;
     pdf.setFont('helvetica', 'bold');

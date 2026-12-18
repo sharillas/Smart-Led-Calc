@@ -78,7 +78,7 @@ test('L + pilar: totais, ficha com stock, pixel map horizontal e 2 ecrãs deteta
 
   expect([...root.querySelectorAll('.dw-scr__row')].map((n) => n.textContent)).toEqual([
     // `fmt(x, 1)` como no artboard e na Calculator.
-    'E160 tiles · 4 circ. · 6,0 × 4,5 m',
+    'E160 tiles · 5 circ. · 6,0 × 4,5 m',
     'E216 tiles · 1 circ. · 1,0 × 4,0 m',
   ]);
   expect(root.querySelectorAll('.dw-scr__sw')[0]!.classList.contains('c-0')).toBe(true);

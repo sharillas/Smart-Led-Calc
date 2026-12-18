@@ -218,7 +218,7 @@ test('projeto do Draw: sinal/power desenham 76 tiles (não 108 + 16) e o plano 6
   const tiles = diagTiles(r, diagLayout(r));
   expect(tiles).toHaveLength(76);
   expect(tiles.filter((t) => t.screen === 0)).toHaveLength(60);
-  expect(new Set(tiles.filter((t) => t.screen === 0).map((t) => t.c))).toEqual(new Set([0, 1, 2, 3]));
+  expect(new Set(tiles.filter((t) => t.screen === 0).map((t) => t.c))).toEqual(new Set([0, 1, 2, 3, 4]));
   // Plano: os tiles reais de cada ecrã.
   expect(r.screens.map((s) => screenTiles(s).length)).toEqual([60, 16]);
   // Espião: as chamadas `rect(..., 'F')` com o tamanho de um tile na página de sinal são 76.
@@ -242,15 +242,15 @@ test('projeto retangular: diagTiles igual à caixa (nada muda)', () => {
   expect(r.screens.map((s) => screenTiles(s).length)).toEqual(r.screens.map((s) => s.tw * s.th));
 });
 
-test('projeto do Draw em L: a lista traz os cabos dos "saltos" e Sinal/Power tracejam o salto', () => {
+test('projeto do Draw em L: o salto da serpentina fecha o circuito (5 circuitos no L), sem cabos de 5 m nem tracejado', () => {
   const p = drawProject();
   const r = projectResult(p, catalog);
-  expect(r.jumps).toBe(1);
-  const pdf = buildProjectPdf(p, r, { logos: noLogos, qr: null });
-  const t = text(pdf);
-  expect(t).toContain('Cabos rede 5m (saltos)');
-  expect(t).toContain('Cabos link power 5m (saltos)');
-  // Tracejado ligado só nos saltos: 1 em Sinal + 1 em Power (e desligado logo a seguir).
+  expect(r.screens[0]!.circuitSizes).toEqual([16, 16, 4, 16, 8]);
+  // Cada circuito liga só tiles vizinhos (links de 70 cm).
+  for (const path of r.screens[0]!.circuitPath!) for (let i = 1; i < path.length; i++) expect(Math.abs(path[i]!.row - path[i - 1]!.row) + Math.abs(path[i]!.col - path[i - 1]!.col)).toBe(1);
+  const t = text(buildProjectPdf(p, r, { logos: noLogos, qr: null }));
+  expect(t).not.toContain('saltos');
+  expect(t).not.toContain('5m');
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const dashes: number[][] = [];
   const orig = doc.setLineDashPattern.bind(doc);
@@ -259,12 +259,6 @@ test('projeto do Draw em L: a lista traz os cabos dos "saltos" e Sinal/Power tra
     return orig(a, ph);
   }) as typeof doc.setLineDashPattern;
   expect(() => drawSignalPowerPdf(doc, r)).not.toThrow();
-  const d = Math.max(0.4, diagLayout(r).scale * 0.2);
-  expect(dashes.filter((a) => a.length === 2 && a[0] === d && a[1] === d)).toHaveLength(2 * r.jumps!);
-});
-
-test('projeto de ecrãs: sem itens de saltos na lista do PDF', () => {
-  const p = project();
-  const pdf = buildProjectPdf(p, projectResult(p, catalog), { logos: noLogos, qr: null });
-  expect(text(pdf)).not.toContain('saltos');
+  // Só a caixa envolvente do L vai a tracejado (1 em Sinal + 1 em Power); nenhum fio.
+  expect(dashes.filter((a) => a.length > 0)).toEqual([[1, 0.8], [1, 0.8]]);
 });

@@ -1,6 +1,6 @@
 import { brandById, controllerById } from '../data/catalog';
 import { assembleResult, screenStructure } from './assemble';
-import { countJumps, detectScreens, routeScreen } from './layout';
+import { detectScreens, routeScreen } from './layout';
 import type { Catalog, Layout, ProjectInput, ProjectResult, ScreenResult } from './types';
 
 /**
@@ -62,7 +62,6 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
     for (const path of s.circuitPath ?? []) for (const t of path) order[t.row * s.tw + t.col] = ++k;
     return order;
   });
-  r.jumps = screens.reduce((n, s) => n + countJumps(s.circuitPath ?? []), 0);
   r.layout = layout;
   return r;
 }

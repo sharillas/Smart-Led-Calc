@@ -56,10 +56,10 @@ Canais:
   (`E1…`, por coluna e depois por linha).
 - **Circuitos** — escolhe-se quantos tiles por porta (4–16, defeito 16). Em cada ecrã o cabo vai coluna a
   coluna, em serpentina, em troços desse tamanho (o último leva o resto). Fases, ficha, stock e
-  controladoras seguem as regras de sempre do cálculo. Numa forma não retangular a serpentina pode saltar
-  entre tiles que não são vizinhos (ex.: do fundo da perna de um L para o braço): esse salto aparece a
-  tracejado em *Sinal*/*Power* e a picking list junta **Cabos rede 5m (saltos)** e **Cabos link power 5m
-  (saltos)**, um por salto.
+  controladoras seguem as regras de sempre do cálculo. Entre tiles só há links de 70 cm: numa forma não
+  retangular, quando o tile seguinte da serpentina não é vizinho do anterior (ex.: do fundo da perna de um
+  L para o braço), o circuito termina aí e o tile seguinte começa um circuito novo (nova porta e novo
+  PowerCon CE).
 - **Vistas** — *Plano* (os tiles além do stock da marca — a partir do tile stock + 1, pela ordem de
   cablagem — ficam a vermelho), *Sinal* (ordem dos cabos por porta) e *Power* (circuitos por fase).
   O painel mostra os totais e a ficha.

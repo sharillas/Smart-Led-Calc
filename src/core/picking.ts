@@ -58,16 +58,11 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
         ? `${k.unitsMain} main + ${k.unitsBackup} backup · ${ctrl.ports} portas cada · ${k.tilesPerUnit.join('/')} tiles`
         : `${ctrl.ports} portas cada · distribuição ${k.tilesPerUnit.join('/')} tiles`;
 
-  // Draw: cada salto da serpentina entre tiles não adjacentes precisa de um cabo de 5 m (rede e power).
-  const jumps = r.jumps ?? 0;
-  const jumpRule = '1 por salto entre tiles não adjacentes (Draw)';
   items.push(
     item('cab:rede20', 'cab', 'Cabos rede 20m', `${k.portsMain} main + ${k.portsBackup} backup (1 por porta)`, k.portsTotal, 'un'),
     item('cab:link70', 'cab', 'Cabos rede link 70cm', '1 por tile', r.tt, 'un'),
-    ...(jumps > 0 ? [item('cab:rede-salto', 'cab', 'Cabos rede 5m (saltos)', jumpRule, jumps, 'un')] : []),
     item('cab:powercon10', 'cab', 'PowerCon CE 10m', `1 por circuito de power (igual ao sinal · ${fmt(e.maxCircuitA, 1)}A máx)`, r.circuits.length, 'un'),
     item('cab:linkp70', 'cab', 'Cabos link power 70cm', '1 por tile', r.tt, 'un'),
-    ...(jumps > 0 ? [item('pwr:link-salto', 'cab', 'Cabos link power 5m (saltos)', jumpRule, jumps, 'un')] : []),
     item('cab:socapex', 'cab', 'Socapex M/F', perSocapex, r.socapex, 'un'),
     item('cab:polvos', 'cab', 'Polvos Socapex 6×CE', perSocapex, r.polvos, 'un'),
     {

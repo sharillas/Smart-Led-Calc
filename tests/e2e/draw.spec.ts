@@ -101,7 +101,8 @@ test('dois ecrãs e uma ponte → um ecrã (Review Focus 1)', async ({ page }) =
   await expect(page.locator('.dw-hint')).toHaveText(/^2 ecrãs · 2 circuitos ·/);
   // Ponte: um clique no meio junta-os num só ecrã (E2 desaparece).
   await cell(page, idx(6, 3)).click();
-  await expect(page.locator('.dw-hint')).toHaveText(/^1 ecrã · 1 circuito ·/);
+  // U (3 × 4): a serpentina sobe a 1.ª coluna e o tile seguinte (fundo da do meio) não é vizinho → 2 circuitos.
+  await expect(page.locator('.dw-hint')).toHaveText(/^1 ecrã · 2 circuitos ·/);
   await expect(page.locator('.dw-cell.is-on')).toHaveCount(9);
   // Tile só na diagonal: ecrã à parte.
   await cell(page, idx(7, 5)).click();
@@ -164,6 +165,8 @@ test('painel: totais, pixel map (H/V, cópia) e ecrãs detetados', async ({ page
   await expect(panel.locator('#dw-canvas')).toHaveText('2688 × 1728 px');
   await expect(panel.locator('.dw-pm__row')).toHaveText(['E1 · 60 tilesx 0 · y 0 · 2304 × 1728 px', 'E2 · 16 tilesx 2304 · y 0 · 384 × 1536 px']);
   await expect(panel.locator('.dw-scr__row')).toHaveCount(2);
+  // L: o salto da coluna 4 para a 5 fecha um circuito → 5 circuitos (16+16+4 | 16+8).
+  await expect(panel.locator('.dw-scr__row').first()).toContainText('60 tiles · 5 circ. · 6,0 × 4,5 m');
   await expect(panel.locator('.pm__q.is-on')).toHaveCount(76);
   // Pré-visualização com quadrados (sem deformar) e dentro do cartão.
   const pm = await panel.locator('.pm').boundingBox();
@@ -364,22 +367,22 @@ test('projeto do Draw no Setup: Plano/Sinal/Power e PDF com a forma real (Review
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'tmp/screens/setup-draw-plano-1280.png' });
 
-  // Sinal: 76 tiles (não 108 + 16), 5 circuitos.
+  // Sinal: 76 tiles (não 108 + 16), 6 circuitos (o salto do L fecha um circuito).
   await page.locator('#pl-tab-sinal').click();
   const sinal = page.locator('#pl-panel-sinal');
   await expect(sinal.locator('rect.tile')).toHaveCount(76);
-  await expect(sinal.locator('.mk--start')).toHaveCount(5);
+  await expect(sinal.locator('.mk--start')).toHaveCount(6);
 
-  // Power: fases 0,0,1,1 no E1 e 2 no E2.
+  // Power: fases 0,0,1,1,2 no E1 e 2 no E2.
   await page.locator('#pl-tab-power').click();
   const power = page.locator('#pl-panel-power');
   await expect(power.locator('rect.tile')).toHaveCount(76);
   const phases = await power.locator('rect.tile').evaluateAll((ns) => {
     const m: Record<string, string> = {};
     for (const n of ns) m[n.getAttribute('data-circuit')!] = n.getAttribute('data-phase')!;
-    return [0, 1, 2, 3, 4].map((c) => m[String(c)]);
+    return [0, 1, 2, 3, 4, 5].map((c) => m[String(c)]);
   });
-  expect(phases).toEqual(['0', '0', '1', '1', '2']);
+  expect(phases).toEqual(['0', '0', '1', '1', '2', '2']);
 
   // PDF pela interface.
   const [pdf] = await Promise.all([page.waitForEvent('download'), page.locator('#pl-pdf').click()]);

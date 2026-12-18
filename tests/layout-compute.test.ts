@@ -17,12 +17,13 @@ const inputL = { ...input, layout: L([...LSHAPE, ...PILLAR]) };
 const r = computeLayout(inputL, cat);
 
 test('tiles reais, não caixa envolvente', () => { expect(r.tt).toBe(76); expect(r.screens[0]).toMatchObject({ tw: 12, th: 9, tt: 60, pxW: 2304, pxH: 1728 }); expect(r.screens[0]!.caixas).toBe(8); });
-test('circuitos em serpentina por 16 e numeração global', () => { expect(r.screens[0]!.circuitSizes).toEqual([16, 16, 16, 12]); expect(r.screens[1]!.circuitSizes).toEqual([16]); expect(r.circuits).toEqual([16, 16, 16, 12, 16]); expect(r.electrical.phases).toEqual([0, 0, 1, 1, 2]); });
+// L: o salto da coluna 3 (fim na linha 8) para a coluna 4 (início na linha 2) fecha o circuito → 36 = 16+16+4, 24 = 16+8.
+test('circuitos em serpentina por 16, corte no salto e numeração global', () => { expect(r.screens[0]!.circuitSizes).toEqual([16, 16, 4, 16, 8]); expect(r.screens[1]!.circuitSizes).toEqual([16]); expect(r.circuits).toEqual([16, 16, 4, 16, 8, 16]); expect(r.electrical.phases).toEqual([0, 0, 1, 1, 2, 2]); });
 test('elétrica e ficha pelas regras do core', () => { expect(r.electrical.totalA).toBeCloseTo((76 * 210) / 230, 1); expect(r.plug.label).toMatch(/trifásica/); });
 test('compute() delega quando há layout', () => { expect(compute({ ...input, layout: L(LSHAPE) }, cat).tt).toBe(60); });
 test('tileCircuitMap usa circuitPath e deixa as células vazias indefinidas', () => { const m = tileCircuitMap(r.screens[0]!); expect(m[8 * 12 + 0]).toMatchObject({ circuit: 0, index: 0, isStart: true }); expect(m[5 * 12 + 11]).toBeUndefined(); });
 test('stockOrder: acima do stock a partir do tile stock+1', () => { const small = { ...cat, brands: cat.brands.map((b) => (b.id === 'reto' ? { ...b, stock: 70 } : b)) }; const r2 = computeLayout(inputL, small); const flat = r2.stockOrder!.flat().filter((n) => n > 0); expect(Math.max(...flat)).toBe(76); expect(flat.filter((n) => n > 70).length).toBe(6); expect(r2.stock.missing).toBe(6); });
-test('maxPort 8 muda circuitos e controladoras', () => { const r3 = computeLayout({ ...inputL, layout: { ...inputL.layout, maxPort: 8 } }, cat); expect(r3.screens[0]!.circuitSizes).toEqual([8, 8, 8, 8, 8, 8, 8, 4]); expect(r3.circuits.length).toBe(10); });
+test('maxPort 8 muda circuitos e controladoras', () => { const r3 = computeLayout({ ...inputL, layout: { ...inputL.layout, maxPort: 8 } }, cat); expect(r3.screens[0]!.circuitSizes).toEqual([8, 8, 8, 8, 4, 8, 8, 8]); expect(r3.circuits.length).toBe(10); });
 test('layout vazio → 0 tiles, sem lançar', () => { expect(computeLayout({ ...inputL, layout: L([]) }, cat).tt).toBe(0); });
 
 // Extra: forma do resultado mascarado
@@ -38,8 +39,8 @@ test('stockOrder segue a ordem de cablagem e põe 0 nas células vazias', () => 
 test('ecrã mascarado: cells, circuitPath, área e peso pelos tiles reais; estrutura da caixa', () => {
   const s = r.screens[0]!;
   expect(s.cells!.filter(Boolean).length).toBe(60);
-  expect(s.circuitPath!.map((c) => c.length)).toEqual([16, 16, 16, 12]);
-  expect(s).toMatchObject({ wM: 6, hM: 4.5, areaM2: 15, weightKg: 60 * cat.tile.weightKg, perCircuit: 16, circuits: 4, frames: 12 });
+  expect(s.circuitPath!.map((c) => c.length)).toEqual([16, 16, 4, 16, 8]);
+  expect(s).toMatchObject({ wM: 6, hM: 4.5, areaM2: 15, weightKg: 60 * cat.tile.weightKg, perCircuit: 16, circuits: 5, frames: 12 });
   const box = compute({ ...input, screens: [{ wM: 6, hM: 4.5 }] }, cat).screens[0]!;
   expect({ stacks: s.stacks, garras: s.garras, pesosCount: s.pesosCount }).toEqual({ stacks: box.stacks, garras: box.garras, pesosCount: box.pesosCount });
   expect(r.layout).toEqual(inputL.layout);

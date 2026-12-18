@@ -74,31 +74,31 @@ export function serpentineOrder(s: LayoutScreen): TilePos[] {
   return out;
 }
 
-/** Troços de `maxPort` tiles na ordem de serpentina; o último leva o resto. */
-export function routeScreen(s: LayoutScreen, maxPort: number): TilePos[][] {
-  const order = serpentineOrder(s);
-  const n = Math.max(1, Math.floor(maxPort));
-  const circuits: TilePos[][] = [];
-  for (let i = 0; i < order.length; i += n) circuits.push(order.slice(i, i + n));
-  return circuits;
-}
-
 /** Dois tiles lado a lado (4-vizinhança): ligam-se com os cabos link de 70 cm. */
 export function isAdjacent(a: TilePos, b: TilePos): boolean {
   return Math.abs(a.row - b.row) + Math.abs(a.col - b.col) === 1;
 }
 
 /**
- * Saltos da serpentina: pares de tiles consecutivos dentro de um circuito que não são vizinhos
- * (ex.: o fim de uma coluna alta para o início de uma coluna baixa, numa forma em L). Cada salto
- * precisa de um cabo mais comprido do que o link de 70 cm (rede e power).
+ * Circuitos na ordem de serpentina: troços de no máximo `maxPort` tiles. Entre tiles só há links de
+ * 70 cm, por isso um salto para um tile não adjacente (ex.: do fundo da perna de um L para o braço)
+ * fecha o circuito e o tile seguinte começa outro (nova porta). Nos retângulos nunca há saltos.
  */
-export function countJumps(circuitPath: TilePos[][]): number {
-  let n = 0;
-  for (const path of circuitPath) {
-    for (let i = 1; i < path.length; i++) if (!isAdjacent(path[i - 1]!, path[i]!)) n++;
+export function routeScreen(s: LayoutScreen, maxPort: number): TilePos[][] {
+  const order = serpentineOrder(s);
+  const n = Math.max(1, Math.floor(maxPort));
+  const circuits: TilePos[][] = [];
+  let cur: TilePos[] = [];
+  for (const t of order) {
+    const prev = cur[cur.length - 1];
+    if (cur.length === n || (prev && !isAdjacent(prev, t))) {
+      circuits.push(cur);
+      cur = [];
+    }
+    cur.push(t);
   }
-  return n;
+  if (cur.length) circuits.push(cur);
+  return circuits;
 }
 
 export function layoutToScreens(l: Layout): ScreenInput[] {

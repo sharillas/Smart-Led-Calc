@@ -243,7 +243,8 @@ test('dois ecrãs e uma ponte → um ecrã (Review Focus 1)', () => {
   drag(root, [52, 76]);
   expect(root.querySelector('.dw-hint')!.textContent).toMatch(/^2 ecrãs · 2 circuitos/);
   drag(root, [51]);
-  expect(root.querySelector('.dw-hint')!.textContent).toMatch(/^1 ecrã · 1 circuito ·/);
+  // U invertido (3 × 2): a serpentina vai de (0,1) para (1,2), que não são vizinhos → o salto abre outro circuito.
+  expect(root.querySelector('.dw-hint')!.textContent).toMatch(/^1 ecrã · 2 circuitos ·/);
 });
 
 test('CSP: sem handlers inline nem style escrito', () => {

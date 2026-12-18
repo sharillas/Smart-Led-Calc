@@ -177,15 +177,15 @@ const LSHAPE = [...rectCells(2, 5, 2, 14), ...rectCells(5, 11, 2, 6)];
 const PILLAR = rectCells(3, 11, 18, 20);
 const lproj = compute({ ...base, redundancy: 'none', screens: [], layout: { cols: 24, rows: 12, cells: [...LSHAPE, ...PILLAR], maxPort: 16, pack: 'h' } }, catalog);
 
-test('signal do projeto L: 60 tiles no E1 (não 108), circuitos 0..3, 4 inícios e o 1.º na base da coluna 0', () => {
+test('signal do projeto L: 60 tiles no E1 (não 108), circuitos 0..4 (corte no salto), 6 inícios e o 1.º na base da coluna 0', () => {
   renderPlan2d(host, lproj, 'signal');
   const tiles = [...host.querySelectorAll('rect.tile')];
   expect(tiles).toHaveLength(76);
-  const e1 = tiles.filter((t) => Number(t.getAttribute('data-circuit')) <= 3);
+  const e1 = tiles.filter((t) => Number(t.getAttribute('data-circuit')) <= 4);
   expect(e1).toHaveLength(60);
-  expect(new Set(e1.map((t) => t.getAttribute('data-circuit')))).toEqual(new Set(['0', '1', '2', '3']));
+  expect(new Set(e1.map((t) => t.getAttribute('data-circuit')))).toEqual(new Set(['0', '1', '2', '3', '4']));
   const starts = [...host.querySelectorAll('.mk--start')];
-  expect(starts).toHaveLength(5);
+  expect(starts).toHaveLength(6);
   // Início do circuito 0: no tile mais à esquerda e mais em baixo do E1.
   const num = (e: Element, a: string) => Number(e.getAttribute(a));
   const minX = Math.min(...e1.map((t) => num(t, 'x')));
@@ -212,29 +212,27 @@ test('plano do projeto L: 60 tiles reais + caixa a tracejado; o pilar (cheio) co
   onlyZoomStyle();
 });
 
-test('power do projeto L: fases 0,0,1,1 no E1 e 2 no E2, só nos tiles reais', () => {
+test('power do projeto L: fases 0,0,1,1,2 no E1 e 2 no E2, só nos tiles reais', () => {
   renderPlan2d(host, lproj, 'power');
   const tiles = [...host.querySelectorAll('rect.tile')];
   expect(tiles).toHaveLength(76);
   const phaseOf = new Map<string, string>();
   for (const t of tiles) phaseOf.set(t.getAttribute('data-circuit')!, t.getAttribute('data-phase')!);
-  expect([0, 1, 2, 3, 4].map((c) => phaseOf.get(String(c)))).toEqual(['0', '0', '1', '1', '2']);
+  expect([0, 1, 2, 3, 4, 5].map((c) => phaseOf.get(String(c)))).toEqual(['0', '0', '1', '1', '2', '2']);
 });
 
-test('saltos do L: Sinal e Power desenham 1 troço a tracejado (= jumps); os retângulos nenhum', () => {
-  expect(lproj.jumps).toBe(1);
+test('L em Sinal/Power: um fio por circuito, só entre tiles vizinhos (nenhum fio atravessa a zona vazia)', () => {
   for (const mode of ['signal', 'power'] as const) {
     renderPlan2d(host, lproj, mode);
-    const dashed = [...host.querySelectorAll('polyline.wire[stroke-dasharray]')];
-    expect(dashed).toHaveLength(lproj.jumps!);
-    expect(dashed[0]!.classList.contains('wire--jump')).toBe(true);
-    // O tracejado liga 2 pontos: o fim da coluna alta e o início da coluna baixa.
-    expect(dashed[0]!.getAttribute('points')!.split(' ')).toHaveLength(2);
+    const wires = [...host.querySelectorAll('polyline.wire')];
+    expect(wires).toHaveLength(lproj.circuits.length);
+    expect(host.querySelectorAll('polyline[stroke-dasharray]')).toHaveLength(0);
+    const s = Number(host.querySelector('rect.tile')!.getAttribute('width'));
+    for (const w of wires) {
+      const pts = w.getAttribute('points')!.split(' ').map((p) => p.split(',').map(Number) as [number, number]);
+      // Passo entre pontos = 1 tile (com a junta entre tiles): nunca mais do que ~1,5 tiles.
+      for (let i = 1; i < pts.length; i++) expect(Math.hypot(pts[i]![0] - pts[i - 1]![0], pts[i]![1] - pts[i - 1]![1])).toBeLessThan(s * 1.5);
+    }
     onlyZoomStyle();
   }
-  const rect = compute({ ...base, redundancy: 'none', screens: [], layout: { cols: 24, rows: 12, cells: rectCells(2, 8, 2, 12), maxPort: 16, pack: 'h' } }, catalog);
-  renderPlan2d(host, rect, 'signal');
-  expect(host.querySelectorAll('polyline[stroke-dasharray]')).toHaveLength(0);
-  // Um fio por circuito, como antes.
-  expect(host.querySelectorAll('polyline.wire')).toHaveLength(rect.circuits.length);
 });
