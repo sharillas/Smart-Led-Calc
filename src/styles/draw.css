@@ -1,0 +1,689 @@
+/* ---- Draw: mesa 24 × 12 (artboard Draw.dc.html) */
+.dw {
+  /* Espelham `DIAG_PAL` (src/core/plan-geometry.ts): manter iguais. */
+  --pal-0: #7dd3fc;
+  --pal-1: #fca5a5;
+  --pal-2: #86efac;
+  --pal-3: #fcd34d;
+  --pal-4: #c4b5fd;
+  --pal-5: #fdba74;
+  --pal-6: #f9a8d4;
+  --pal-7: #bef264;
+  /* Espelham `PHASE_COLORS` (L1 âmbar, L2 azul, L3 verde). */
+  --ph-0: #d97706;
+  --ph-1: #2563eb;
+  --ph-2: #16a34a;
+  /* Fundo da etiqueta E1… na pré-visualização do pixel map (branco translúcido sobre as cores dos ecrãs, artboard). */
+  --pm-lbl-bg: rgba(255, 255, 255, 0.55);
+  --dw-cell-min: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Cabeçalho da página: Projeto · Limpar mesa · Enviar para o Setup */
+.dw-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dw-head__lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+/* "Projeto X · a editar" (#draw/<id>): à esquerda, empurra o resto do cabeçalho para a direita. */
+.dw-head__edit {
+  margin: 0 auto 0 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-body), sans-serif;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.dw-head__inp.inp {
+  width: 220px;
+  height: 36px;
+  background: var(--bg);
+  border-color: var(--border);
+  font-size: 13px;
+}
+
+.dw-head__btn.btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+#dw-clear {
+  background: var(--panel2);
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px;
+  padding: 0 12px;
+}
+
+.dw-head__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dw-head__btn:disabled:active {
+  transform: none;
+}
+
+/* Barra de ferramentas */
+.dw-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bar);
+}
+
+.dw-bar__grp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dw-bar__lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  white-space: nowrap;
+}
+
+.dw-bar__sep {
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+}
+
+.dw-bar__help {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.dw-seg.seg {
+  background: var(--panel);
+}
+
+.dw-seg .seg__btn {
+  height: 32px;
+}
+
+.dw-step {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dw-step__btn {
+  width: 30px;
+  height: 32px;
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  background: var(--panel2);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform var(--m150) var(--ease);
+}
+
+.dw-step__btn:active {
+  transform: scale(0.96);
+}
+
+.dw-step__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dw-step__v {
+  min-width: 28px;
+  text-align: center;
+  font-family: var(--font-display), sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* Alvos de toque ≥ 44 px em ecrãs táteis (a mesa é a exceção: grelha densa, pinta-se por arrasto). */
+@media (pointer: coarse) {
+  .dw-seg .seg__btn,
+  .dw-head__btn.btn,
+  .dw-head__inp.inp {
+    height: 44px;
+  }
+
+  .dw-step__btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Mesa + painel */
+.dw-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.dw-board {
+  flex: 999 1 560px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.dw-board__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dw-board__title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text2);
+}
+
+.dw-legend,
+.dw-hint {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.dw-panel {
+  flex: 1 1 300px;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dw-panel:empty {
+  min-height: 1px;
+}
+
+.dw-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.dw-table {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  min-width: calc(24 * var(--dw-cell-min));
+  background-color: var(--stage);
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: calc(100% / 24) calc(100% / 12);
+  /* Linha de chão. */
+  border-bottom: 2px solid var(--border2);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Ferramenta Mover: o dedo desliza a mesa (Pintar/Apagar mantêm `touch-action: none`). */
+.dw-table.is-move {
+  touch-action: pan-x pan-y;
+  cursor: grab;
+}
+
+.dw-table.is-move .dw-cell {
+  cursor: grab;
+}
+
+.dw-seg .seg__btn.dw-seg__btn--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.dw-seg__icon {
+  flex: none;
+}
+
+.dw-row {
+  display: contents;
+}
+
+.dw-cell {
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--on-accent);
+  font-family: var(--font-body), sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: crosshair;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    opacity var(--m150) var(--ease),
+    transform var(--m150) var(--ease);
+}
+
+.dw-cell:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .dw-cell:hover {
+    transform: scale(1.08);
+  }
+}
+
+.dw-cell.is-on {
+  background: var(--c, var(--tile));
+  box-shadow: inset 0 0 0 1px rgba(12, 15, 20, 0.6);
+}
+
+.dw-cell.is-over {
+  --c: var(--err);
+}
+
+.c-0 { --c: var(--pal-0); }
+.c-1 { --c: var(--pal-1); }
+.c-2 { --c: var(--pal-2); }
+.c-3 { --c: var(--pal-3); }
+.c-4 { --c: var(--pal-4); }
+.c-5 { --c: var(--pal-5); }
+.c-6 { --c: var(--pal-6); }
+.c-7 { --c: var(--pal-7); }
+.ph-0 { --c: var(--ph-0); }
+.ph-1 { --c: var(--ph-1); }
+.ph-2 { --c: var(--ph-2); }
+
+/* L2 (azul escuro): texto claro; L1 e L3 mantêm o texto escuro (contraste). */
+.dw-cell.ph-1 {
+  color: var(--text);
+}
+
+.dw-cell__n {
+  pointer-events: none;
+}
+
+@media (max-width: 899.98px) {
+  .dw-head__inp.inp {
+    flex: 1 1 100%;
+    width: auto;
+  }
+
+  .dw-head__btn.btn {
+    flex: 1 1 0;
+  }
+
+  .dw-head__lbl,
+  .dw-head__edit {
+    flex-basis: 100%;
+  }
+
+  .dw-bar__help {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+
+  .dw-bar__sep {
+    display: none;
+  }
+
+  /* Marcas em 2 × 2: os quatro nomes não cabem numa linha a 390 px. */
+  .dw-bar__grp--brand {
+    flex-basis: 100%;
+  }
+
+  .dw-bar__grp--brand .seg {
+    flex: 1;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dw-bar__grp--brand .seg__btn {
+    min-width: 0;
+  }
+
+  .dw-panel {
+    max-width: none;
+  }
+}
+
+/* Telemóvel: esbatido na margem direita da mesa, a avisar que desliza na horizontal. */
+.dw-scroll {
+  position: relative;
+}
+
+@media (max-width: 899.98px) {
+  .dw-scroll::after {
+    content: '';
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    bottom: 1px;
+    width: 28px;
+    border-radius: 0 7px 7px 0;
+    background: linear-gradient(to right, transparent, var(--panel));
+    pointer-events: none;
+  }
+}
+
+/* ---- Painel (artboard: totais, pixel map, ecrãs detetados) */
+.dw-card.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+}
+
+.dw-card--list.card {
+  gap: 6px;
+}
+
+.dw-card__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.dw-card__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text2);
+}
+
+.dw-card__val {
+  font-family: var(--font-display), sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.dw-tot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dw-tot__tt {
+  font-family: var(--font-display), sans-serif;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dw-tot__u {
+  margin-left: 6px;
+  font-family: var(--font-body), sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.dw-tot__scr {
+  font-family: var(--font-display), sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.dw-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+/* Rótulos longos (nome da controladora) partem em 2 linhas: os valores ficam alinhados em baixo. */
+.dw-stat {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.dw-stat__l {
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text2);
+}
+
+.dw-stat__v {
+  font-family: var(--font-display), sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Caixa de ficha/stock: as classes `.box*` da Calculator, mais compacta. */
+.dw-plug.box {
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 8px;
+}
+
+.dw-plug .box__lead {
+  gap: 8px;
+}
+
+/* O texto encolhe e parte linha (mesa cheia: "… 18 circuitos"); o stock fica numa linha, à direita. */
+.dw-plug .box__lead,
+.dw-plug .box__txt {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dw-plug .box__main {
+  font-size: 13px;
+  white-space: normal;
+}
+
+.dw-plug .box__stock {
+  flex: 0 0 auto;
+}
+
+/* Sem tiles: neutra (sem verde nem vermelho). */
+.dw-plug.box:not(.box--ok, .box--err) {
+  background: var(--bg);
+  color: var(--text2);
+}
+
+.dw-pm__seg.seg {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dw-pm__seg .seg__btn {
+  height: 30px;
+  font-size: 12px;
+}
+
+.dw-pm__stage {
+  display: flex;
+  justify-content: center;
+}
+
+.dw-pm__stage.is-empty {
+  display: none;
+}
+
+/* Pré-visualização: proporção do canvas; a largura encolhe para caber em 150 px de altura sem deformar. */
+.pm {
+  position: relative;
+  box-sizing: content-box;
+  width: min(100% - 2px, 150px * var(--arn, 1.78));
+  aspect-ratio: var(--ar, 16 / 9);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--stage);
+  overflow: hidden;
+}
+
+.pm__scr {
+  position: absolute;
+  left: var(--l);
+  top: var(--t);
+  width: var(--w);
+  height: var(--h);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: 1px;
+  padding: 1px;
+}
+
+.pm__q {
+  border-radius: 1px;
+}
+
+.pm__q.is-on {
+  background: var(--c);
+}
+
+.pm__lbl {
+  position: absolute;
+  left: 4px;
+  top: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--pm-lbl-bg);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.dw-pm__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.dw-pm__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dw-pm__name {
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.dw-pm__pos {
+  text-align: right;
+}
+
+.dw-pm__note {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text2);
+}
+
+.dw-pm__copy.btn {
+  height: 36px;
+  background: var(--panel2);
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px;
+}
+
+.dw-pm__copy:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dw-pm__copy:disabled:active {
+  transform: none;
+}
+
+.dw-scr__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dw-scr__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dw-scr__sw {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+.dw-scr__txt {
+  color: var(--text2);
+  text-align: right;
+}
+
+.dw-scr__empty {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+@media (pointer: coarse) {
+  .dw-pm__seg .seg__btn,
+  .dw-pm__copy.btn {
+    height: 44px;
+  }
+}

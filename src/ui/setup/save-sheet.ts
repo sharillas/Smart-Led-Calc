@@ -1,5 +1,4 @@
-import { compute } from '../../core/compute';
-import { pickingItems } from '../../core/picking';
+import { projectItems, projectResult } from '../../storage/project-input';
 import { tilesFor } from '../../core/tiles';
 import type { Mount } from '../../core/types';
 import { normalizeProjectInput } from '../../core/validate';
@@ -25,8 +24,8 @@ const MODES: { id: Mode; label: string }[] = [
 function appendScreen(p: Project, wM: number, hM: number): Project {
   const catalog = getCatalog();
   const next: Project = { ...p, screens: [...p.screens, { wM, hM }] };
-  const prevItems = p.screens.length > 0 ? pickingItems(compute(p, catalog), catalog) : [];
-  const nextItems = pickingItems(compute(next, catalog), catalog);
+  const prevItems = p.screens.length > 0 ? projectItems(p, catalog) : [];
+  const nextItems = projectItems(next, catalog);
   return revalidatePicking(next, prevItems, nextItems);
 }
 
@@ -34,16 +33,24 @@ function appendScreen(p: Project, wM: number, hM: number): Project {
 function isPronto(p: Project): boolean {
   try {
     const catalog = getCatalog();
-    const items = p.screens.length > 0 ? pickingItems(compute(p, catalog), catalog) : [];
+    const items = p.screens.length > 0 ? projectItems(p, catalog) : [];
     return projectState(p, items) === 'pronto';
   } catch {
     return false;
   }
 }
 
+/** Tiles reais do projeto (com layout conta as células pintadas, não as caixas envolventes). */
+function projectTiles(p: Project): number {
+  try {
+    return projectResult(p, getCatalog()).tt;
+  } catch {
+    return 0;
+  }
+}
+
 function projectMeta(p: Project): string {
-  const catalog = getCatalog();
-  const tiles = p.screens.reduce((a, s) => a + tilesFor(s.wM, s.hM, catalog.tile).tt, 0);
+  const tiles = projectTiles(p);
   const n = p.screens.length;
   return [p.client, `${plural(n, 'ecrã', 'ecrãs')} · ${fmtInt(tiles)} tiles`].filter(Boolean).join(' · ');
 }
@@ -67,7 +74,9 @@ export function openSaveFromCalculator(state: CalcState, projects: Project[]): P
   }
   let mode: Mode = 'new';
   let mount: Mount = 'chao';
-  let chosen = open[0]?.id ?? '';
+  // Projetos do Draw ficam na lista mas desativados: com `layout` o cálculo ignora `screens` (o ecrã perdia-se).
+  const appendable = (p: Project): boolean => !p.layout;
+  let chosen = open.find(appendable)?.id ?? '';
 
   return new Promise((resolve) => {
     const summary = el('p', { id: 'ss-summary', class: 'ss-summary' }, `${fmt(screen.wM, 1)} × ${fmt(screen.hM, 1)} m · ${fmtInt(t.tt)} tiles · ${brandName}`);
@@ -90,21 +99,29 @@ export function openSaveFromCalculator(state: CalcState, projects: Project[]): P
     const projList = el(
       'div',
       { class: 'ss-projs', role: 'radiogroup', 'aria-label': 'Projeto' },
-      ...open.map((p) =>
-        el(
+      ...open.map((p) => {
+        const ok = appendable(p);
+        return el(
           'label',
-          { class: 'ss-proj' },
+          { class: ok ? 'ss-proj' : 'ss-proj ss-proj--off' },
           el('input', {
             type: 'radio',
             name: 'ss-proj',
             value: p.id,
             class: 'ss-proj__radio',
-            checked: p.id === chosen,
+            checked: ok && p.id === chosen,
+            disabled: !ok,
             onChange: () => (chosen = p.id),
           }),
-          el('span', { class: 'ss-proj__txt' }, el('span', { class: 'ss-proj__name' }, p.name || 'Sem nome'), el('span', { class: 'ss-proj__meta' }, projectMeta(p))),
-        ),
-      ),
+          el(
+            'span',
+            { class: 'ss-proj__txt' },
+            el('span', { class: 'ss-proj__name' }, p.name || 'Sem nome'),
+            el('span', { class: 'ss-proj__meta' }, projectMeta(p)),
+            ...(ok ? [] : [el('span', { class: 'ss-proj__note' }, 'Feito no Draw — abre-o no Draw')]),
+          ),
+        );
+      }),
     );
     const modeSeg = segmented('mode', MODES, mode, (v) => {
       mode = v;
@@ -112,7 +129,16 @@ export function openSaveFromCalculator(state: CalcState, projects: Project[]): P
     });
     // Colunas à medida do texto: "Adicionar como ecrã a…" não cabe em meia largura a 390 px.
     modeSeg.node.classList.add('seg--fit');
-    const choice = el('div', { id: 'ss-choice', class: 'ss-choice' }, group('ss-mode', 'Guardar como', modeSeg.node), projList);
+    // Só projetos do Draw abertos: não há onde juntar o ecrã. A opção fica desativada, com a razão à vista.
+    const canAppend = open.some(appendable);
+    const appendNote = el('p', { id: 'ss-append-note', class: 'ss-choice__note' }, 'Os projetos abertos foram feitos no Draw — abre-os no Draw para os alterar.');
+    appendNote.hidden = canAppend;
+    const appendBtn = modeSeg.node.querySelector<HTMLButtonElement>('[data-mode="append"]');
+    if (appendBtn && !canAppend) {
+      appendBtn.disabled = true;
+      appendBtn.setAttribute('aria-describedby', appendNote.id);
+    }
+    const choice = el('div', { id: 'ss-choice', class: 'ss-choice' }, group('ss-mode', 'Guardar como', modeSeg.node), appendNote, projList);
     choice.hidden = open.length === 0;
 
     function sync(): void {
@@ -125,7 +151,7 @@ export function openSaveFromCalculator(state: CalcState, projects: Project[]): P
 
     function submit(): void {
       if (mode === 'append') {
-        const target = open.find((p) => p.id === chosen);
+        const target = open.find((p) => p.id === chosen && appendable(p));
         if (!target) return;
         sheet.close();
         resolve({ mode, project: appendScreen(target, screen.wM, screen.hM) });

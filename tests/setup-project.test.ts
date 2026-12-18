@@ -8,6 +8,9 @@ import { getCatalog } from '../src/data/catalog';
 import { projectStore } from '../src/storage/db';
 import { getProject, newProject, saveProject, type Project } from '../src/storage/projects';
 import { faltasText, mountSetupProject, type SetupProject } from '../src/ui/setup/project';
+import { originText, projectCard, summarize } from '../src/ui/setup/cards';
+import { layoutToScreens } from '../src/core/layout';
+import type { Layout } from '../src/core/types';
 
 // O PDF (jsPDF) é testado em pdf-project.test.ts; aqui só a ligação do botão.
 const savePdf = vi.hoisted(() => vi.fn(async (_p: unknown, _r: unknown) => undefined));
@@ -454,4 +457,44 @@ test('Apagar projeto: Cancelar mantém o projeto', async () => {
   await view!.settled();
   expect((await getProject(p.id))!.picking.items['scr:tiles']?.status).toBe('done');
   window.location.hash = '';
+});
+
+// ---- Projetos feitos no Draw (layout)
+/** L 3 × 2 + 1 (5 tiles) e um tile solto: 2 ecrãs, 6 tiles reais. */
+const L_LAYOUT: Layout = { cols: 24, rows: 12, cells: [0, 1, 2, 24, 25, 30], maxPort: 16, pack: 'h' };
+
+async function drawProject(): Promise<Project> {
+  return saveProject(
+    newProject({ name: 'Draw L', brandId: 'reto', layout: L_LAYOUT, screens: layoutToScreens(L_LAYOUT), createdBy: 'draw', source: { kind: 'draw', at: '2026-12-17T10:00:00.000Z' } }),
+  );
+}
+
+test('projeto do Draw: "Abrir no Draw" leva a #draw/<id> e a meta diz "forma livre"', async () => {
+  const p = await drawProject();
+  await open(p);
+  expect($('.pl-meta').textContent).toContain('6 tiles · forma livre');
+  const go = $<HTMLButtonElement>('#pl-draw');
+  expect(go.textContent).toContain('Abrir no Draw');
+  // Telemóvel: o mesmo destino no fim da lista (alvo de 44 px), como "Apagar projeto".
+  expect($('#pl-draw-foot').textContent).toBe('Abrir no Draw');
+  go.click();
+  expect(window.location.hash).toBe('#draw/' + p.id);
+  window.location.hash = '';
+});
+
+test('projeto sem layout não tem "Abrir no Draw" nem "forma livre"', async () => {
+  const p = await composite();
+  await open(p);
+  expect($('#pl-draw')).toBeNull();
+  expect($('#pl-draw-foot')).toBeNull();
+  expect($('.pl-meta').textContent).not.toContain('forma livre');
+});
+
+test('cartão: origem "criado no Draw" e tiles reais do layout', async () => {
+  const p = await drawProject();
+  expect(originText(p)).toBe('criado no Draw');
+  expect(originText({ ...p, source: undefined })).toBe('criado no Draw');
+  const card = projectCard(summarize(p, catalog));
+  expect(card.querySelector('.pcard__note')!.textContent).toBe('criado no Draw');
+  expect(card.querySelector('.pcard__meta')!.textContent).toContain('2 ecrãs · 6 tiles');
 });

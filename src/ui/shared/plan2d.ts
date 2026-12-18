@@ -1,5 +1,5 @@
 import '../../styles/plan2d.css';
-import { circuitOffsets, circuitPaths, DIAG_PAL, MIN_TILE_PX, PHASE_COLORS, planGeometry, SOFT_PAPER, type RGB } from '../../core/plan-geometry';
+import { circuitOffsets, circuitPaths, DIAG_PAL, isMasked, MIN_TILE_PX, PHASE_COLORS, planGeometry, screenTiles, SOFT_PAPER, type RGB } from '../../core/plan-geometry';
 import type { ProjectResult } from '../../core/types';
 import { el, svg } from './dom';
 import { fmt, fmtInt, plural } from './format';
@@ -69,9 +69,23 @@ function drawPlan(r: ProjectResult, fitW: number): Drawn {
     name.textContent = `E${i + 1}`;
     const width = svg('text', { class: 'lbl-w', x: n2(x + s.w / 2), y: n2(ground + 19), 'text-anchor': 'middle' });
     width.textContent = `${metres(r.screens[i]!.wM)} m`;
+    const sc = r.screens[i]!;
+    const fill = SOFT[i % SOFT.length]!;
+    const edge = SOFT_EDGE[i % SOFT_EDGE.length]!;
+    // Ecrã do Draw com forma livre: só os tiles reais e a caixa envolvente a tracejado.
+    const body = isMasked(sc)
+      ? [
+          svg('rect', { class: 'bbox', 'data-screen': String(i), x: n2(x), y: n2(y), width: n2(s.w), height: n2(s.h), fill: 'none', stroke: edge, 'stroke-dasharray': '4 3' }),
+          ...screenTiles(sc).map((t) =>
+            svg('rect', { class: 'tile', 'data-screen': String(i), x: n2(x + t.col * g.scale), y: n2(y + t.row * g.scale), width: n2(g.scale), height: n2(g.scale), fill, stroke: edge }),
+          ),
+        ]
+      : [
+          svg('rect', { class: 'scr', 'data-screen': String(i), x: n2(x), y: n2(y), width: n2(s.w), height: n2(s.h), fill, stroke: edge }),
+          ...(grid.length ? [svg('path', { class: 'grid', d: grid.join('') })] : []),
+        ];
     root.append(
-      svg('rect', { class: 'scr', 'data-screen': String(i), x: n2(x), y: n2(y), width: n2(s.w), height: n2(s.h), fill: SOFT[i % SOFT.length]!, stroke: SOFT_EDGE[i % SOFT_EDGE.length]! }),
-      ...(grid.length ? [svg('path', { class: 'grid', d: grid.join('') })] : []),
+      ...body,
       name,
       svg('path', { class: 'dim', d: `M${n2(x)} ${n2(ground + 5)}H${n2(x + s.w)}M${n2(x)} ${n2(ground + 2)}V${n2(ground + 8)}M${n2(x + s.w)} ${n2(ground + 2)}V${n2(ground + 8)}` }),
       width,

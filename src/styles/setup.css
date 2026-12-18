@@ -987,6 +987,43 @@
   }
 }
 
+/* Abrir no Draw (projetos com forma livre): ao lado de Editar; no telemóvel passa para o fim da lista. */
+.pl-draw-foot {
+  display: none;
+}
+
+@media (max-width: 519px) {
+  .pl-draw--head {
+    display: none;
+  }
+
+  .pl-draw-foot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 44px;
+    margin-top: 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--text);
+    font-family: var(--font-display), sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    cursor: pointer;
+    transition: transform var(--m150) var(--ease);
+  }
+
+  .pl-draw-foot:active {
+    transform: scale(0.98);
+  }
+
+  .pl-draw-foot + .pl-del-foot {
+    margin-top: 8px;
+  }
+}
+
 /* Telemóvel: só o ícone (44 × 44) ao lado de Editar; o nome acessível vem do aria-label. */
 @media (max-width: 519px) {
   .pl-share {

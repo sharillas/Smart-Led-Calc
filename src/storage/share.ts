@@ -1,23 +1,15 @@
-import { compute } from '../core/compute';
-import { pickingItems } from '../core/picking';
-import type { ProjectInput } from '../core/types';
+import { layoutToScreens, normalizeLayout } from '../core/layout';
+import type { Layout } from '../core/types';
 import { normalizeProjectInput } from '../core/validate';
 import { getCatalog } from '../data/catalog';
-import { getProject, newProject, saveProject, type PickingEntry, type Project } from './projects';
+import { projectInput, projectItems } from './project-input';
+import { getProject, newProject, saveProject, schemaFor, type PickingEntry, type Project } from './projects';
 import { revalidatePicking } from './picking-state';
 
 /** Limite prático do link (caracteres). */
 export const LINK_LIMIT = 2000;
 
 const emptyPicking = (): Project['picking'] => ({ items: {}, checkedBy: null, checkedAt: null });
-
-function inputOf(p: Project): ProjectInput {
-  return { screens: p.screens, brandId: p.brandId, controllerId: p.controllerId, redundancy: p.redundancy, mount: p.mount, gapM: p.gapM };
-}
-
-function itemsOf(p: Project) {
-  return pickingItems(compute(inputOf(p), getCatalog()), getCatalog());
-}
 
 function toBase64Url(bytes: Uint8Array): string {
   let bin = '';
@@ -88,16 +80,31 @@ function validPicking(raw: unknown): Project['picking'] {
 }
 
 function buildImported(parsed: Partial<Project>, kind: 'link' | 'file'): Project {
-  if (!parsed || typeof parsed !== 'object' || parsed.schema !== 1) throw new Error('Versão de projeto não suportada');
-  if (!Array.isArray(parsed.screens)) throw new RangeError('medida inválida');
+  // Schema 1 (ecrãs; ou layout vindo da 2.1.0-beta.1) ou 2 (projeto do Draw: tem de trazer o layout).
+  const unsupported = (): Error => new Error('Versão de projeto não suportada');
+  if (!parsed || typeof parsed !== 'object' || (parsed.schema !== 1 && parsed.schema !== 2)) throw unsupported();
+  if (parsed.schema === 2 && parsed.layout == null) throw unsupported();
+  // Layout do Draw: validado como JSON arbitrario; com layout valido os `screens` recebidos sao ignorados.
+  let layout: Layout | null = null;
+  if (parsed.layout != null) {
+    try {
+      layout = normalizeLayout(parsed.layout);
+    } catch (e) {
+      if (e instanceof RangeError) throw new Error(kind === 'file' ? 'Ficheiro inv\u00e1lido' : 'Link inv\u00e1lido');
+      throw e;
+    }
+  } else if (!Array.isArray(parsed.screens)) throw new RangeError('medida inválida');
   const base = newProject();
   // Marca/controladora que este catálogo não conhece (ex. criada numa versão mais nova): usa as predefinidas.
   const catalog = getCatalog();
   const brandId = catalog.brands.some((b) => b.id === parsed.brandId) ? (parsed.brandId as string) : base.brandId;
   const controllerId = catalog.controllers.some((c) => c.id === parsed.controllerId) ? (parsed.controllerId as string) : base.controllerId;
-  const { screens } = normalizeProjectInput({ ...inputOf({ ...base, ...parsed, brandId, controllerId } as Project), screens: parsed.screens });
+  const { screens } = normalizeProjectInput({
+    ...projectInput({ ...base, ...parsed, brandId, controllerId, layout } as Project),
+    screens: layout ? layoutToScreens(layout) : (parsed.screens as Project['screens']),
+  });
   const picking = kind === 'file' && parsed.picking != null ? validPicking(parsed.picking) : emptyPicking();
-  return { ...base, ...parsed, schema: 1, brandId, controllerId, screens, picking, source: { kind, at: new Date().toISOString() } };
+  return { ...base, ...parsed, schema: schemaFor({ layout }), brandId, controllerId, screens, layout, picking, source: { kind, at: new Date().toISOString() } };
 }
 
 /** Slug do nome para o ficheiro: minúsculas, sem acentos, não alfanuméricos → `-`. */
@@ -132,15 +139,15 @@ export async function upsertImported(incoming: Project): Promise<{ project: Proj
   if (!existing) {
     // Picking vindo de .ledcalc: revalida contra a lista calculada ANTES de gravar (tira chaves velhas, prende `missing`).
     // Se o cálculo falhar (ex. marca desconhecida), lança e nada fica gravado.
-    const items = itemsOf(incoming);
+    const items = projectItems(incoming);
     const ready = Object.keys(incoming.picking.items).length > 0 ? revalidatePicking(incoming, items, items) : incoming;
     const project = await saveProject({ ...ready, source: { kind: incoming.source?.kind ?? 'link', at } });
     return { project, action: 'created' };
   }
   const merged = revalidatePicking(
     { ...incoming, createdAt: existing.createdAt, picking: existing.picking, source: { kind: incoming.source?.kind ?? 'link', at } },
-    itemsOf(existing),
-    itemsOf(incoming),
+    projectItems(existing),
+    projectItems(incoming),
   );
   return { project: await saveProject(merged), action: 'updated' };
 }

@@ -448,3 +448,46 @@ body.sheet-open {
   font-weight: 600;
   color: var(--text2);
 }
+
+/* Projeto feito no Draw: não aceita ecrãs da Calculator (o cálculo usa a mesa). */
+.ss-proj--off {
+  cursor: not-allowed;
+}
+
+.ss-proj--off .ss-proj__name,
+.ss-proj--off .ss-proj__meta {
+  opacity: 0.6;
+}
+
+.ss-choice__note {
+  margin: 6px 0 0;
+}
+
+.seg__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.ss-proj__note,
+.ss-choice__note {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+/* Formulário de um projeto do Draw: ecrãs só de leitura. */
+.scr-note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+/* ---- Enviar para o Setup (Draw) */
+.sd-note {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text2);
+}

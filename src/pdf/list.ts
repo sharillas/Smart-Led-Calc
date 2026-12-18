@@ -75,6 +75,9 @@ export function drawPickingListPdf(
     `${ficha.charAt(0).toUpperCase()}${ficha.slice(1)} · L1 ${fmt(e.loads[0], 1)} / L2 ${fmt(e.loads[1], 1)} / L3 ${fmt(e.loads[2], 1)} A`,
     `Total: ${fmtInt(r.tt)} tiles · ${fmt(totalWm, 1)} m largura · ${fmt(maxHm, 1)} m altura máx. · Peso ${fmtInt(r.weightKg)} kg (${fmt(r.weightKg / 1000, 2)} t) · ${r.mount === 'suspenso' ? 'Suspenso' : 'Chão'}`,
   ];
+  // Projeto do Draw: mais uma linha (o passo encolhe para caber na mesma caixa).
+  if (r.layout) resumo.push(`Forma livre (Draw) · ${r.layout.maxPort} tiles por porta`);
+  const step = resumo.length > 5 ? 5.1 : 6;
   pdf.setDrawColor(...INK);
   pdf.setLineWidth(0.35);
   pdf.rect(15, 36, 180, 42, 'S');
@@ -86,7 +89,7 @@ export function drawPickingListPdf(
   const textW = qrDataUrl ? 195 - QR_MM - 4 - 18 - 3 : 174;
   resumo.forEach((t, i) => {
     pdf.setTextColor(...BODY);
-    fitText(pdf, t, 18, 50 + i * 6, textW, 8.2);
+    fitText(pdf, t, 18, 50 + i * step, textW, 8.2);
   });
   if (qrDataUrl) {
     const qx = 195 - 2 - QR_MM;

@@ -3,18 +3,20 @@
 Ferramenta da Smartchoice para preparar ecrãs LED de eventos: tiles 500×500 mm (P2.6), controladoras
 NovaStar, circuitos, quadro elétrico por fases, estrutura e material de armazém.
 
-A 2.0 está organizada em três modos:
+A 2.1 (`2.1.0`) está organizada em três modos:
 
 - **Calculator** (fase 1a) — um ecrã: medidas, tiles, resolução, proporção, peso, potência,
   ficha, controladora, stock por marca; partilhar resumo e PDF do plano; "Guardar projeto" passa-o para o Setup.
 - **Setup** (fase 1b) — projetos com vários ecrãs, picking list do armazém, plano/sinal/power, partilha e PDF
   (ver [Setup](#setup)).
-- **Draw** (fase 2) — desenho/planta.
+- **Draw** (fase 2) — mesa de 24 × 12 m onde se pintam tiles, com ecrãs, circuitos, pixel map e envio
+  para o Setup (ver [Draw](#draw)).
 
 Canais:
 
-- **Web (PWA):** https://led.smartvideo.tech — a 2.0 (a antiga `/beta/` redireciona para aqui).
-  Ao abrir a 2.0 pela primeira vez, as caches da 1.6.0 (`led-calc-*`) são apagadas.
+- **Web (PWA):** https://led.smartvideo.tech — versão em produção. `/beta/` serve a versão em teste quando existe uma; caso contrário redireciona para a produção.
+  Ao abrir a 2.x pela primeira vez, as caches da 1.6.0 (`led-calc-*`) são apagadas. O service worker da raiz
+  não responde a navegações para `/beta/` (vão sempre ao servidor).
 - **Desktop:** [Releases](https://github.com/sharillas/Smart-Led-Calc/releases) (Tauri 2; Windows e macOS,
   com atualização automática).
 - **Android:** o APK só é anexado às **pré-releases** (`x.y.z-beta.N`) e é uma pré-visualização sem assinatura:
@@ -45,6 +47,41 @@ Canais:
   os dados do site — a app mostra um aviso.
 - **Ecrã largo** (≥ 900 px) — lista de projetos e projeto lado a lado; no telemóvel, um de cada vez.
 
+## Draw
+
+- **A mesa** — 24 × 12 m, 1 quadrado = 1 tile (500 × 500 mm). Pinta-se e apaga-se com clique, arrasto ou
+  toque. Pensado para portátil; no telemóvel usa a ferramenta **Mover** para deslocar a mesa (com *Pintar*
+  e *Apagar* o dedo pinta/apaga).
+- **Ecrãs** — um ecrã é um conjunto de tiles ligados pelos lados (4-vizinhança): dois tiles só tocados na
+  diagonal contam como ecrãs separados. Pintar um tile que junta dois ecrãs faz deles um só e renumera-os
+  (`E1…`, por coluna e depois por linha).
+- **Circuitos** — escolhe-se quantos tiles por porta (4–16, defeito 16). Em cada ecrã o cabo vai coluna a
+  coluna, em serpentina, em troços desse tamanho (o último leva o resto). Fases, ficha, stock e
+  controladoras seguem as regras de sempre do cálculo. Entre tiles só há links de 70 cm: numa forma não
+  retangular, quando o tile seguinte da serpentina não é vizinho do anterior (ex.: do fundo da perna de um
+  L para o braço), o circuito termina aí e o tile seguinte começa um circuito novo (nova porta e novo
+  PowerCon CE).
+- **Vistas** — *Plano* (os tiles além do stock da marca — a partir do tile stock + 1, pela ordem de
+  cablagem — ficam a vermelho), *Sinal* (ordem dos cabos por porta) e *Power* (circuitos por fase).
+  O painel mostra os totais e a ficha.
+- **Pixel map** — *Horizontal* (ecrãs lado a lado) ou *Vertical* (empilhados), pela ordem `E1…`, a 192 px
+  por tile, com a forma real de cada ecrã (os tiles vazios ficam vazios). **Copiar para Resolume / Pixera**
+  copia texto simples: uma linha de cabeçalho com o modo e o canvas em px e uma linha por ecrã com
+  posição x/y, largura × altura em px, colunas × linhas e número de tiles.
+- **Rascunho** — a mesa (com nome, marca, tiles por porta, vista e pixel map) fica guardada no
+  dispositivo; recarregar a página não a perde.
+- **Enviar para o Setup** — cria um projeto com a mesa (nome, cliente, data, montagem, redundância). Se a
+  mesa veio de um projeto (*Abrir no Draw*), o botão passa a **Atualizar no Setup**: o projeto mantém o
+  id e o que já estava separado; os itens cuja quantidade mudou voltam a *por separar*. Depois de
+  **Enviar** (projeto novo), a mesa fica vazia e o rascunho é apagado.
+- **Projetos do Draw no Setup** — a picking list, o Plano/Sinal/Power e o PDF usam os tiles reais
+  pintados. No formulário os ecrãs são só de leitura ("Abrir no Draw" para os mudar). Os ecrãs gravados no
+  projeto são as caixas envolventes e, **nas formas não retangulares, a estrutura de chão é calculada pela
+  caixa envolvente**, não pelos tiles pintados.
+- **Compatibilidade** — projetos do Draw usam `schema 2`; a versão 2.0 não os abre (mostra "Versão de
+  projeto não suportada"). Os projetos sem desenho (ecrãs medidos no Setup ou na Calculator) continuam
+  `schema 1` e abrem na 2.0.
+
 ## Stack
 
 - Vite + TypeScript (sem framework); CSS próprio com tokens.
@@ -65,7 +102,7 @@ src/storage/               IndexedDB (projetos, estado da separação) e partilh
 src/ui/calculator/         store, view, stage3d (palco), share
 src/ui/setup/              lista de projetos, projeto (picking list e vistas), formulário, partilha, importar
 src/ui/shared/             dom (el/svg/cls), format, toast, tauri, sheet, plan2d, qr, platform
-src/ui/placeholder.ts      "em breve" para Draw
+src/ui/draw/               mesa, painel, pixel map, folha "Enviar para o Setup", rascunho (store)
 src/pdf/                   logos, header, plan (Calculator), project, list, plan-multi, signal-power
 src/styles/                tokens, base, nav, calculator, stage, setup, sheet, plan2d
 scripts/                   golden-v16, sync-version, make-icons, deploy-beta.ps1, deploy-prod.ps1
@@ -144,14 +181,26 @@ As chaves (keystore Android e chave privada do updater) **não** estão no repos
 
 - **Produção:** `powershell -ExecutionPolicy Bypass -File scripts/deploy-prod.ps1` — build com
   `VITE_BASE=/`, envia para `/var/www/led-calculator.new`, guarda a versão publicada em
-  `/root/backups/led-calculator-1.6.0-<aaaammdd-hhmm>.tgz` (sem backup não há troca) e troca de pasta no fim
-  (o site nunca fica vazio; a versão anterior fica também em `led-calculator.old`).
+  `/root/backups/led-calculator-<versão publicada>-<aaaammdd-hhmm>.tgz` (`$live` no script; sem backup não há
+  troca) e troca de pasta no fim (o site nunca fica vazio; a versão anterior fica também em `led-calculator.old`).
 - **Beta:** `scripts/deploy-beta.ps1` (build com `VITE_BASE=/beta/`, pasta `/var/www/led-calculator-beta`).
-  Desde a 2.0.0 o nginx redireciona `/beta/` para `/`; o script fica para um canal beta futuro.
+  Só serve enquanto há uma beta pública; desde a 2.1.0 o nginx voltou a redirecionar `/beta/` para `/`.
 
 ## Rollback
 
-Se a 2.0 em produção tiver de voltar à 1.6.0 (no VPS, como root):
+Se a 2.1 em produção tiver de voltar à 2.0.0 (no VPS, como root):
+
+```bash
+ls -t /root/backups/led-calculator-2.0.0-*.tgz | head -1          # backup mais recente
+rm -rf /var/www/led-calculator.rollback && mv /var/www/led-calculator /var/www/led-calculator.rollback
+tar xzf /root/backups/led-calculator-2.0.0-<aaaammdd-hhmm>.tgz -C /var/www   # recria /var/www/led-calculator
+```
+
+O nginx da 2.0.0 e o da 2.1.0 são iguais (`/beta/` → 301 `/`), por isso não há conf a repor
+(`/root/backups/led-calculator-nginx-<aaaammdd-hhmm>-pre-21.conf` é a que servia a beta 2.1 em `/beta/`).
+No GitHub, `gh release edit v2.1.0 --prerelease` faz o `releases/latest` voltar à `v2.0.0`.
+
+Se a 2.0 tiver de voltar à 1.6.0:
 
 ```bash
 ls -t /root/backups/led-calculator-1.6.0-*.tgz | head -1          # backup mais recente

@@ -116,3 +116,54 @@ test('"Adicionar como ecrã a…": um `checkedBy` antigo sem tudo separado conta
   expect($('#ss-choice').hidden).toBe(false);
   expect($$('.ss-proj__name').map((x) => x.textContent)).toEqual(['Antigo']);
 });
+
+test('"Adicionar como ecrã a…": projetos do Draw aparecem desativados com a nota; meta com os tiles reais', async () => {
+  const layout = { cols: 24, rows: 12, cells: [0, 1, 2, 24, 25, 30], maxPort: 16, pack: 'h' as const };
+  const drawn = newProject({ name: 'Feito no Draw', layout, screens: [{ wM: 1.5, hM: 1 }, { wM: 0.5, hM: 0.5 }], createdBy: 'draw' });
+  const open = newProject({ name: 'Aberto', screens: [{ wM: 2, hM: 2 }] });
+  const s = openSaveFromCalculator(state, [drawn, open]);
+  $<HTMLButtonElement>('[data-mode="append"]').click();
+  expect($$('.ss-proj__name').map((x) => x.textContent)).toEqual(['Feito no Draw', 'Aberto']);
+  const radio = $<HTMLInputElement>(`.ss-proj input[value="${drawn.id}"]`);
+  expect(radio.disabled).toBe(true);
+  expect(radio.checked).toBe(false);
+  expect($<HTMLInputElement>(`.ss-proj input[value="${open.id}"]`).checked).toBe(true);
+  const metas = $$('.ss-proj__meta').map((x) => x.textContent);
+  // 6 tiles reais (não as caixas envolventes 3 × 2 + 1 × 1 = 7).
+  expect(metas[0]).toBe('2 ecrãs · 6 tiles');
+  expect($$('.ss-proj__note').map((x) => x.textContent)).toEqual(['Feito no Draw — abre-o no Draw']);
+  expect(radio.closest('.ss-proj')!.classList.contains('ss-proj--off')).toBe(true);
+  expect(metas[1]).toBe('1 ecrã · 16 tiles');
+  $<HTMLButtonElement>('#ss-save').click();
+  const r = (await s)!;
+  expect(r.project.id).toBe(open.id);
+});
+
+test('só projetos do Draw abertos: "Adicionar como ecrã a…" fica desativado com a nota e Guardar cria um projeto novo', async () => {
+  const layout = { cols: 24, rows: 12, cells: [0, 1], maxPort: 16, pack: 'h' as const };
+  const drawn = newProject({ name: 'Feito no Draw', layout, screens: [{ wM: 1, hM: 0.5 }], createdBy: 'draw' });
+  const s = openSaveFromCalculator(state, [drawn]);
+  expect($('#ss-choice').hidden).toBe(false);
+  const append = $<HTMLButtonElement>('[data-mode="append"]');
+  expect(append.disabled).toBe(true);
+  const note = $('#ss-append-note');
+  expect(note.hidden).toBe(false);
+  expect(note.textContent).toBe('Os projetos abertos foram feitos no Draw — abre-os no Draw para os alterar.');
+  expect(append.getAttribute('aria-describedby')).toBe('ss-append-note');
+  append.click();
+  // Continua em "Novo projeto": o nome é pedido e Guardar nunca fica sem efeito.
+  expect($('[data-mode="new"]').getAttribute('aria-pressed')).toBe('true');
+  $<HTMLButtonElement>('#ss-save').click();
+  expect($('#ss-name-err').hidden).toBe(false);
+  $<HTMLInputElement>('#ss-name').value = 'Novo';
+  $<HTMLButtonElement>('#ss-save').click();
+  const r = (await s)!;
+  expect(r.mode).toBe('new');
+  expect(r.project.name).toBe('Novo');
+});
+
+test('com um projeto que aceita ecrãs a nota não aparece e a opção fica ativa', () => {
+  void openSaveFromCalculator(state, [newProject({ name: 'Aberto', screens: [{ wM: 2, hM: 2 }] })]);
+  expect($<HTMLButtonElement>('[data-mode="append"]').disabled).toBe(false);
+  expect($('#ss-append-note').hidden).toBe(true);
+});

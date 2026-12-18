@@ -1,0 +1,67 @@
+import { brandById, controllerById } from '../data/catalog';
+import { assembleResult, screenStructure } from './assemble';
+import { detectScreens, routeScreen } from './layout';
+import type { Catalog, Layout, ProjectInput, ProjectResult, ScreenResult } from './types';
+
+/**
+ * Cálculo a partir da mesa do Draw: um ecrã por componente ligado, mascarado dentro da caixa envolvente.
+ * `tt`, `caixas`, área e peso contam os tiles reais; a estrutura de chão é a da caixa envolvente (conservador);
+ * circuitos em serpentina por `layout.maxPort`. O resto (elétrica, ficha, controladora, stock, totais) é
+ * exatamente o de `compute()` sobre a lista global de circuitos. `p.screens` é ignorado.
+ */
+export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog): ProjectResult {
+  const { layout } = p;
+  const rules = c.rules;
+  const brand = brandById(c, p.brandId);
+  const ctrl = controllerById(c, p.controllerId);
+  const tileM = c.tile.sizeMm / 1000;
+
+  const screens: ScreenResult[] = detectScreens(layout).map((s) => {
+    const circuitPath = routeScreen(s, layout.maxPort);
+    const sizes = circuitPath.map((x) => x.length);
+    const hM = s.th * tileM;
+    const st = screenStructure(s.tw, hM, rules);
+    return {
+      wM: s.tw * tileM,
+      hM,
+      tw: s.tw,
+      th: s.th,
+      tt: s.tt,
+      pxW: s.tw * c.tile.pxPerTile,
+      pxH: s.th * c.tile.pxPerTile,
+      areaM2: s.tt * tileM * tileM,
+      weightKg: s.tt * c.tile.weightKg,
+      perCircuit: layout.maxPort,
+      circuitSizes: sizes,
+      circuits: sizes.length,
+      stacks: st.stacks,
+      frames: st.frames,
+      garras: st.garras,
+      caixas: Math.ceil(s.tt / brand.perBox),
+      pesosCount: st.pesosCount,
+      cells: [...s.mask],
+      circuitPath,
+    };
+  });
+
+  const r = assembleResult(p, screens, brand, ctrl, c);
+  if (r.circuits.length === 0) {
+    // Mesa vazia: sem controladoras (o artboard mostra "0×").
+    r.controller = {
+      portsMain: 0, portsBackup: 0, portsTotal: 0,
+      unitsMain: 0, unitsBackup: 0, units: 0, unitsNeeded: 0,
+      chainsPerUnit: [], tilesPerUnit: [], capacityWarn: false,
+      ctrl,
+    };
+  }
+
+  // Ordem global de cablagem: ecrã a ecrã, circuito a circuito, tile a tile.
+  let k = 0;
+  r.stockOrder = screens.map((s) => {
+    const order = new Array<number>(s.tw * s.th).fill(0);
+    for (const path of s.circuitPath ?? []) for (const t of path) order[t.row * s.tw + t.col] = ++k;
+    return order;
+  });
+  r.layout = layout;
+  return r;
+}

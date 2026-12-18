@@ -21,5 +21,6 @@ test('rotas setup e draw', async ({ page }) => {
   await expect(page.locator('.setup-head__title')).toHaveText('Setup');
   await expect(page.locator('.tabs__item--on')).toHaveText('Setup');
   await page.goto('/#draw');
-  await expect(page.locator('#view')).toContainText('Draw chega na fase 2.');
+  await expect(page.locator('.tabs__item--on')).toHaveText('Draw');
+  await expect(page.locator('.dw-cell')).toHaveCount(288);
 });

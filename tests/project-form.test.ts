@@ -5,6 +5,9 @@ import { pickingItems } from '../src/core/picking';
 import { getCatalog } from '../src/data/catalog';
 import { newProject, type Project } from '../src/storage/projects';
 import { openProjectForm } from '../src/ui/setup/form';
+import { layoutToScreens } from '../src/core/layout';
+import type { Layout } from '../src/core/types';
+import { projectItems } from '../src/storage/project-input';
 
 const catalog = getCatalog();
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -181,4 +184,45 @@ test('editar: campos preenchidos, mesmo id, picking revalidado ao mudar a montag
   expect(r.picking.items['est:stacks']).toBeUndefined();
   expect(r.picking.items['est:spens']).toEqual({ status: 'todo' });
   expect(r.picking.items['scr:tiles']).toEqual({ status: 'done' });
+});
+
+// ---- Projetos feitos no Draw
+const L_LAYOUT: Layout = { cols: 24, rows: 12, cells: [0, 1, 2, 24, 25, 30], maxPort: 16, pack: 'h' };
+
+function drawProject(): Project {
+  const p = newProject({ name: 'Draw L', brandId: 'reto', layout: L_LAYOUT, screens: layoutToScreens(L_LAYOUT), createdBy: 'draw' });
+  const done = Object.fromEntries(projectItems(p, catalog).filter((i) => !i.warn).map((i) => [i.key, { status: 'done' as const }]));
+  return { ...p, picking: { items: done, checkedBy: null, checkedAt: null } };
+}
+
+test('layout: Ecrãs só de leitura com nota e "Abrir no Draw"; o resto editável', async () => {
+  const base = drawProject();
+  const s = openProjectForm(base);
+  expect($('#pf-scr-note').textContent).toBe('Ecrãs definidos no Draw — abre no Draw para os alterar');
+  expect($('#pf-add')).toBeNull();
+  expect($$('[data-dim]').length).toBe(0);
+  expect($$('.scr-row__act').length).toBe(0);
+  expect($$('.scr-row .scr-row__id').map((n) => n.textContent)).toEqual(['E1', 'E2']);
+  expect($$('.scr-row .scr-row__meta').map((n) => n.textContent)).toEqual(['3 × 2 · 5 tiles', '1 × 1 · 1 tile']);
+  expect($('#pf-draw').textContent).toBe('Abrir no Draw');
+  expect(save().disabled).toBe(false);
+  $<HTMLButtonElement>('[data-mount="suspenso"]').click();
+  type($('#pf-client'), 'CNEMA');
+  save().click();
+  const r = (await s)!;
+  expect(r.client).toBe('CNEMA');
+  expect(r.mount).toBe('suspenso');
+  expect(r.layout).toEqual(L_LAYOUT);
+  expect(r.screens).toEqual(layoutToScreens(L_LAYOUT));
+  // Picking revalidado pelo caminho do layout: os tiles não mudam, ficam ✓.
+  expect(r.picking.items['scr:tiles']).toEqual({ status: 'done' });
+});
+
+test('layout: "Abrir no Draw" fecha a folha sem gravar e vai para #draw/<id>', async () => {
+  const base = drawProject();
+  const s = openProjectForm(base);
+  $<HTMLButtonElement>('#pf-draw').click();
+  expect(await s).toBeNull();
+  expect(window.location.hash).toBe('#draw/' + base.id);
+  window.location.hash = '';
 });

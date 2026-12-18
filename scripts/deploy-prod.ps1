@@ -1,5 +1,5 @@
-# Publica a 2.0 em producao: https://led.smartvideo.tech/ (pasta /var/www/led-calculator).
-# Antes da troca guarda a versao publicada em /root/backups/led-calculator-1.6.0-<data>.tgz (rollback no README).
+# Publica a versao do package.json em producao: https://led.smartvideo.tech/ (pasta /var/www/led-calculator).
+# Antes da troca guarda a versao publicada em /root/backups/led-calculator-<versao publicada>-<data>.tgz (rollback no README).
 # Uso: powershell -ExecutionPolicy Bypass -File scripts/deploy-prod.ps1
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
@@ -33,9 +33,11 @@ if ($LASTEXITCODE -ne 0) { throw 'scp falhou' }
 ssh $remote "test -f $staging/index.html && chmod -R a+rX $staging"
 if ($LASTEXITCODE -ne 0) { throw 'envio incompleto (sem index.html)' }
 
-# Backup da versao publicada (1.6.0) antes da troca; sem backup nao ha troca.
+# Backup da versao publicada antes da troca; sem backup nao ha troca.
+# $live = versao que esta em producao ANTES deste deploy (atualizar a cada release final).
+$live = '2.0.0'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
-$backup = "/root/backups/led-calculator-1.6.0-$stamp.tgz"
+$backup = "/root/backups/led-calculator-$live-$stamp.tgz"
 ssh $remote "mkdir -p /root/backups && tar czf $backup -C /var/www led-calculator && tar tzf $backup >/dev/null && ls -la $backup"
 if ($LASTEXITCODE -ne 0) { throw "backup falhou ($backup): troca cancelada" }
 

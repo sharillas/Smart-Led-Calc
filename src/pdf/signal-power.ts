@@ -1,6 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import { fmt, plural } from '../core/format';
-import { circuitOffsets, circuitPaths, DIAG_PAL, PHASE_COLORS, planGeometry } from '../core/plan-geometry';
+import { circuitOffsets, circuitPaths, DIAG_PAL, isMasked, PHASE_COLORS, planGeometry } from '../core/plan-geometry';
 import type { ProjectResult, ScreenResult } from '../core/types';
 import { ALERT, arrowRight, BODY, DIM, FAINT, fitText, hexRgb, INK, markEnd, markStart, MUTED, onPaper, pdfCopyright, pdfFrame, type RGB } from './draw';
 import { pdfHeader } from './header';
@@ -297,6 +297,24 @@ function eachCircuit(r: ProjectResult, L: DiagLayout, fn: CircuitFn): void {
   });
 }
 
+export type DiagTile = { screen: number; c: number; x: number; y: number };
+
+/**
+ * Tiles desenhados em Sinal/Power (canto superior esquerdo, mm): só os que pertencem a um circuito,
+ * logo as células vazias dos ecrãs do Draw nunca aparecem.
+ */
+export function diagTiles(r: ProjectResult, L: DiagLayout): DiagTile[] {
+  const out: DiagTile[] = [];
+  const offsets = circuitOffsets(r.screens);
+  r.screens.forEach((sc, si) => {
+    const box = L.screens[si]!;
+    circuitPaths(sc).forEach((path, local) => {
+      for (const t of path) out.push({ screen: si, c: offsets[si]! + local, x: box.x + t.col * L.scale, y: box.y + t.row * L.scale });
+    });
+  });
+  return out;
+}
+
 function continuationPages(pdf: jsPDF, L: TableLayout, head: string[], subtitle: string): void {
   for (let page = 1; page <= L.pages; page++) {
     pdf.addPage('a4', 'landscape');
@@ -322,8 +340,16 @@ export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: 
   const s0 = D.scale;
   const scale = '1:' + Math.round(TILE_MM / s0);
   const frameScreens = (): void =>
-    D.screens.forEach((b) => {
+    D.screens.forEach((b, i) => {
       pdf.setDrawColor(...DIM);
+      // Ecrã do Draw com forma livre: a caixa envolvente fica a tracejado fino (as células vazias não se desenham).
+      if (isMasked(r.screens[i]!)) {
+        pdf.setLineWidth(0.15);
+        pdf.setLineDashPattern([1, 0.8], 0);
+        pdf.rect(b.x, b.y, b.w, b.h, 'S');
+        pdf.setLineDashPattern([], 0);
+        return;
+      }
       pdf.setLineWidth(0.3);
       pdf.rect(b.x, b.y, b.w, b.h, 'S');
     });
@@ -335,10 +361,13 @@ export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: 
   pdfHeader(pdf, 'Smart Led Calc', 'Sinal — circuitos de dados por ecrã (vista frontal)', W);
   screenLabels(pdf, r, D);
   const sPad = Math.min(0.12, s0 * 0.05);
-  eachCircuit(r, D, (box, c, path) => {
-    pdf.setFillColor(...hexRgb(DIAG_PAL[c % DIAG_PAL.length]!));
-    for (const t of path) pdf.rect(box.x + t.col * s0 + sPad, box.y + t.row * s0 + sPad, s0 - 2 * sPad, s0 - 2 * sPad, 'F');
-  });
+  const tiles = diagTiles(r, D);
+  let last = -1;
+  for (const t of tiles) {
+    if (t.c !== last) pdf.setFillColor(...hexRgb(DIAG_PAL[t.c % DIAG_PAL.length]!));
+    last = t.c;
+    pdf.rect(t.x + sPad, t.y + sPad, s0 - 2 * sPad, s0 - 2 * sPad, 'F');
+  }
   frameScreens();
   // Marcadores proporcionais ao tile (nunca maiores do que ele); o número só quando é legível.
   const rad = s0 >= 3 ? Math.max(1.1, s0 * 0.36) : s0 * 0.42;
@@ -388,13 +417,17 @@ export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: 
   pdfHeader(pdf, 'Smart Led Calc', 'Power — circuitos CE por fase (vista frontal)', W);
   screenLabels(pdf, r, D);
   const pPad = Math.min(0.2, s0 * 0.06);
-  eachCircuit(r, D, (box, c, path) => {
-    const col = phaseRgb(e.phases[c] ?? 0);
-    pdf.setFillColor(...onPaper(col, 0.22));
-    pdf.setDrawColor(...col);
-    pdf.setLineWidth(Math.min(0.2, s0 * 0.06));
-    for (const t of path) pdf.rect(box.x + t.col * s0 + pPad, box.y + t.row * s0 + pPad, s0 - 2 * pPad, s0 - 2 * pPad, 'FD');
-  });
+  last = -1;
+  for (const t of tiles) {
+    if (t.c !== last) {
+      const col = phaseRgb(e.phases[t.c] ?? 0);
+      pdf.setFillColor(...onPaper(col, 0.22));
+      pdf.setDrawColor(...col);
+      pdf.setLineWidth(Math.min(0.2, s0 * 0.06));
+    }
+    last = t.c;
+    pdf.rect(t.x + pPad, t.y + pPad, s0 - 2 * pPad, s0 - 2 * pPad, 'FD');
+  }
   frameScreens();
   eachCircuit(r, D, (_box, c, path, cx, cy) => {
     const col = phaseRgb(e.phases[c] ?? 0);

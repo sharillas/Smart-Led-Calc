@@ -1,0 +1,148 @@
+import { detectScreens, layoutToScreens } from '../../core/layout';
+import type { Layout, Mount, PickingItem, Redundancy } from '../../core/types';
+import { defaultController, getCatalog } from '../../data/catalog';
+import { revalidatePicking } from '../../storage/picking-state';
+import { projectItems } from '../../storage/project-input';
+import { newProject, schemaFor, type Project } from '../../storage/projects';
+import { cls, el } from '../shared/dom';
+import { fmtInt, plural } from '../shared/format';
+import { openSheet } from '../shared/sheet';
+import { toast } from '../shared/toast';
+import { MOUNTS, REDUNDANCY, errorText, field, group, segmented, textInput } from '../setup/form';
+import type { DrawState } from './store';
+
+/** Lista de picking de um projeto já gravado; um registo danificado conta como lista vazia (tudo volta a "por separar"). */
+function itemsOf(p: Project): PickingItem[] {
+  try {
+    return projectItems(p);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Folha "Enviar para o Setup" do Draw. Sem `existing` cria um projeto novo com a mesa; com `existing`
+ * atualiza esse projeto (mesmo id) e revalida o picking: quantidades iguais mantêm o ✓, as que mudam
+ * voltam a "por separar" (`changed`). `layout` e `screens` (derivados) vão sempre juntos.
+ * Devolve o projeto por gravar, ou `null` se for cancelada.
+ */
+export function openSendToSetup(state: DrawState, existing: Project | null): Promise<Project | null> {
+  const catalog = getCatalog();
+  const layout: Layout = { ...state.layout, cells: [...state.layout.cells] };
+  const screens = detectScreens(layout);
+  const brand = catalog.brands.find((b) => b.id === state.brandId);
+  let mount: Mount = existing?.mount ?? 'chao';
+  let redundancy: Redundancy = existing?.redundancy ?? 'ports';
+
+  return new Promise((resolve) => {
+    let done = false;
+    const summary = el(
+      'p',
+      { id: 'sd-summary', class: 'ss-summary' },
+      [plural(screens.length, 'ecrã', 'ecrãs'), `${fmtInt(layout.cells.length)} tiles`, brand?.short ?? state.brandId].join(' · '),
+    );
+
+    const nameErr = errorText('sd-name-err', 'Indica um nome');
+    const name = textInput('sd-name', { required: '', 'aria-required': 'true', 'aria-describedby': nameErr.id, maxlength: '120' });
+    name.value = state.name.trim() || existing?.name || '';
+    const client = textInput('sd-client', { maxlength: '120' });
+    client.value = existing?.client ?? '';
+    const date = el('input', { id: 'sd-date', class: 'inp', type: 'date' });
+    date.value = existing?.eventDate ?? '';
+    const setNameError = (on: boolean): void => {
+      nameErr.hidden = !on;
+      name.setAttribute('aria-invalid', String(on));
+      cls(name, 'inp--err', on);
+    };
+    name.addEventListener('input', () => {
+      if (name.value.trim()) setNameError(false);
+    });
+
+    const mountSeg = segmented('mount', MOUNTS, mount, (v) => (mount = v));
+    const redSeg = segmented('red', REDUNDANCY, redundancy, (v) => (redundancy = v));
+    const note = existing
+      ? [el('p', { id: 'sd-note', class: 'sd-note' }, "Mantém o que já está separado; os itens cuja quantidade mudar voltam a 'por separar'.")]
+      : [];
+
+    function build(): Project {
+      const fields = {
+        name: name.value.trim(),
+        client: client.value.trim(),
+        eventDate: date.value,
+        mount,
+        redundancy,
+        brandId: state.brandId,
+        layout,
+        screens: layoutToScreens(layout),
+      };
+      if (!existing) {
+        return newProject({
+          ...fields,
+          controllerId: defaultController(catalog).id,
+          createdBy: 'draw',
+          source: { kind: 'draw', at: new Date().toISOString() },
+        });
+      }
+      const updated: Project = { ...existing, ...fields, schema: schemaFor(fields) };
+      return revalidatePicking(updated, itemsOf(existing), itemsOf(updated));
+    }
+
+    function submit(): void {
+      if (done) return;
+      if (!name.value.trim()) {
+        setNameError(true);
+        name.focus();
+        return;
+      }
+      let out: Project;
+      try {
+        out = build();
+      } catch (err) {
+        // A folha fica aberta (Cancelar continua possível); o erro nunca passa em silêncio.
+        console.error(err);
+        toast('Não foi possível guardar o projeto');
+        return;
+      }
+      done = true;
+      sheet.close();
+      resolve(out);
+    }
+
+    const form = el(
+      'form',
+      { class: 'form', novalidate: true },
+      summary,
+      ...note,
+      field('sd-name', 'Nome do projeto', name, nameErr),
+      el('div', { class: 'form__row' }, field('sd-client', 'Cliente', client), field('sd-date', 'Data do evento', date)),
+      group('sd-mount', 'Montagem', mountSeg.node),
+      group('sd-red', 'Redundância', redSeg.node),
+    );
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submit();
+    });
+
+    const sheet = openSheet({
+      title: existing ? 'Atualizar no Setup' : 'Enviar para o Setup',
+      body: form,
+      actions: [
+        {
+          label: 'Cancelar',
+          id: 'sd-cancel',
+          onClick: () => {
+            if (done) return;
+            done = true;
+            sheet.close();
+            resolve(null);
+          },
+        },
+        { label: existing ? 'Atualizar projeto' : 'Criar projeto', id: 'sd-go', primary: true, onClick: submit },
+      ],
+      onClose: () => {
+        done = true;
+        resolve(null);
+      },
+    });
+  });
+}

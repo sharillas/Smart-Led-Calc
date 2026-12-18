@@ -1,0 +1,310 @@
+import { normalizeLayout } from '../../core/layout';
+import { LAYOUT_COLS, LAYOUT_ROWS } from '../../core/types';
+import type { Catalog, Layout } from '../../core/types';
+import { brandById } from '../../data/catalog';
+import type { Project } from '../../storage/projects';
+import { el } from '../shared/dom';
+import { fmtInt, plural } from '../shared/format';
+import { openSheet } from '../shared/sheet';
+import { toast } from '../shared/toast';
+import { mountDrawPanel } from './panel';
+import { createDrawStore, type DrawState, type DrawStore, type DrawView } from './store';
+import { createTable } from './table';
+import { createToolbar } from './toolbar';
+
+const LEGEND: Record<DrawView, string> = {
+  plano: 'branco = tile em stock · vermelho = acima do stock',
+  sinal: 'cor + número = circuito de sinal · coluna a coluna, serpentina',
+  power: 'L1 âmbar · L2 azul · L3 verde · CE1+2 = L1, CE3+4 = L2, CE5+6 = L3',
+};
+
+/** Mesma mesa (células, N por porta, pack) e mesma marca: abrir o projeto não perde nada. */
+function sameTable(a: DrawState, l: Layout, brandId: string): boolean {
+  const x = a.layout;
+  return x.maxPort === l.maxPort && x.pack === l.pack && a.brandId === brandId && x.cells.length === l.cells.length && x.cells.every((c, i) => c === l.cells[i]);
+}
+
+/**
+ * Draw: mesa 24 × 12 onde se pintam tiles + painel lateral (totais, pixel map, ecrãs detetados).
+ * `projectId` (`#draw/<id>`): carrega a mesa de um projeto feito no Draw e passa a "a editar"; o botão
+ * principal atualiza esse projeto em vez de criar outro.
+ */
+export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: DrawStore; projectId?: string | null }): { destroy(): void } {
+  const { catalog } = deps;
+  const store = deps.store ?? createDrawStore({}, undefined, catalog);
+  let alive = true;
+  // Projeto em edição: `store.get().editing` (fica no rascunho; `null` = mesa livre).
+  let sending = false;
+  /** A abrir o projeto de `#draw/<id>`: o botão principal espera (não cria um projeto novo por engano). */
+  let loading = Boolean(deps.projectId);
+
+  // ---- Cabeçalho da página: nome, Limpar mesa, Enviar para o Setup
+  const name = el('input', {
+    id: 'dw-name',
+    class: 'inp dw-head__inp',
+    type: 'text',
+    autocomplete: 'off',
+    placeholder: 'ex.: IAPMEI Batalha 2026',
+    onInput: () => store.setName(name.value),
+  });
+  name.value = store.get().name;
+  const clearBtn = el('button', { type: 'button', id: 'dw-clear', class: 'btn dw-head__btn', onClick: () => askClear() }, 'Limpar mesa');
+  const send = el('button', { type: 'button', id: 'dw-send', class: 'btn btn-primary dw-head__btn', onClick: () => void onSend() }, 'Enviar para o Setup');
+  const editTag = el('p', { id: 'dw-editing', class: 'dw-head__edit', 'aria-live': 'polite' });
+  editTag.hidden = true;
+  const head = el(
+    'div',
+    { class: 'dw-head' },
+    editTag,
+    el('label', { for: 'dw-name', class: 'dw-head__lbl' }, 'Projeto'),
+    name,
+    clearBtn,
+    send,
+  );
+
+  const toolbar = createToolbar(store, catalog);
+  const table = createTable(store);
+  const legend = el('div', { class: 'dw-legend' });
+  const hint = el('p', { class: 'dw-hint', 'aria-live': 'polite' });
+
+  const board = el(
+    'section',
+    { class: 'dw-board', 'aria-labelledby': 'dw-board-title' },
+    el('div', { class: 'dw-board__top' }, el('h2', { id: 'dw-board-title', class: 'dw-board__title' }, `Mesa · ${LAYOUT_COLS} × ${LAYOUT_ROWS} m`), legend),
+    // `.dw-scroll` só serve para o esbatido à direita (< 900 px), que avisa que a mesa desliza.
+    el('div', { class: 'dw-scroll' }, el('div', { class: 'dw-wrap' }, table.node)),
+    hint,
+  );
+  const panel = el('aside', { class: 'dw-panel', 'aria-label': 'Resumo' });
+
+  root.replaceChildren(el('div', { class: 'dw' }, head, toolbar.node, el('div', { class: 'dw-main' }, board, panel)));
+  const side = mountDrawPanel(panel, store, catalog);
+
+  function askClear(): void {
+    const n = store.get().layout.cells.length;
+    if (n === 0) return;
+    const sheet = openSheet({
+      title: 'Limpar a mesa?',
+      body: el('p', { class: 'sheet__text' }, n === 1 ? 'O tile pintado é apagado.' : `Os ${fmtInt(n)} tiles pintados são apagados.`),
+      actions: [
+        { label: 'Cancelar', id: 'dw-clear-cancel', onClick: () => sheet.close() },
+        {
+          label: 'Limpar',
+          id: 'dw-clear-go',
+          danger: true,
+          onClick: () => {
+            sheet.close();
+            store.clear();
+          },
+        },
+      ],
+    });
+  }
+
+  // A mesa só depende do resultado (mesa + marca), da vista e do stock: escrever o nome ou trocar de ferramenta não a refaz.
+  let drawn: { r: unknown; view: DrawView; stock: number } | null = null;
+
+  function render(s: DrawState): void {
+    const r = store.result();
+    const brand = brandById(catalog, s.brandId);
+    toolbar.update(s);
+    table.setTool(s.tool);
+    if (!drawn || drawn.r !== r || drawn.view !== s.view || drawn.stock !== brand.stock) {
+      table.render(s, r, brand.stock);
+      drawn = { r, view: s.view, stock: brand.stock };
+    }
+    legend.textContent = LEGEND[s.view];
+    const tt = r.tt;
+    hint.textContent =
+      tt === 0
+        ? 'Mesa vazia — escolhe Pintar e clica nos quadrados.'
+        : `${plural(r.screens.length, 'ecrã', 'ecrãs')} · ${plural(r.circuits.length, 'circuito', 'circuitos')} · ${fmtInt(r.controller.unitsNeeded)}× ${r.controller.ctrl.name} · cada ecrã é um conjunto de tiles ligados entre si`;
+    const editing = s.editing;
+    send.disabled = tt === 0 || loading;
+    send.textContent = editing ? 'Atualizar no Setup' : 'Enviar para o Setup';
+    editTag.hidden = !editing;
+    editTag.textContent = editing ? `Projeto ${editing.name || 'Sem nome'} · a editar` : '';
+    clearBtn.disabled = tt === 0;
+    if (document.activeElement !== name && name.value !== s.name) name.value = s.name;
+  }
+
+  /** "Enviar para o Setup" (cria) ou "Atualizar no Setup" (projeto em edição). Guarda contra duplo toque. */
+  async function onSend(): Promise<void> {
+    if (sending || loading || store.result().tt === 0) return;
+    sending = true;
+    try {
+      const [{ getProject, saveProject }, { openSendToSetup }] = await Promise.all([import('../../storage/projects'), import('./send-sheet')]);
+      // Estado atual do projeto (o picking pode ter mudado no Setup desde que a mesa foi aberta).
+      let existing: Project | null = null;
+      const editing = store.get().editing;
+      if (editing) {
+        existing = (await getProject(editing.id)) ?? null;
+        if (!existing) {
+          toast('Este projeto já não existe; vai ser criado um novo');
+          store.setEditing(null);
+        }
+      }
+      if (!alive) return;
+      const out = await openSendToSetup(store.get(), existing);
+      if (!out) return;
+      const saved = await saveProject(out);
+      toast(existing ? 'Projeto atualizado' : 'Projeto criado');
+      // Criar limpa o rascunho; atualizar mantém a mesa e o projeto em edição (com o nome que ficou gravado).
+      if (existing) {
+        store.setEditing({ id: saved.id, name: saved.name });
+        store.flush();
+      } else store.discardDraft();
+      window.location.hash = '#setup/' + saved.id;
+    } catch {
+      toast('Não foi possível guardar o projeto');
+    } finally {
+      sending = false;
+    }
+  }
+
+  /** Pergunta antes de trocar um rascunho com tiles por outra mesa. */
+  function askReplace(n: number): Promise<boolean> {
+    return new Promise((resolve) => {
+      const sheet = openSheet({
+        title: 'Substituir a mesa atual?',
+        body: el(
+          'p',
+          { class: 'sheet__text' },
+          n === 1 ? 'A mesa tem 1 tile pintado que não foi enviado.' : `A mesa tem ${fmtInt(n)} tiles pintados que não foram enviados.`,
+        ),
+        actions: [
+          {
+            label: 'Cancelar',
+            id: 'dw-replace-cancel',
+            onClick: () => {
+              sheet.close();
+              resolve(false);
+            },
+          },
+          {
+            label: 'Substituir',
+            id: 'dw-replace-go',
+            danger: true,
+            onClick: () => {
+              sheet.close();
+              resolve(true);
+            },
+          },
+        ],
+        onClose: () => resolve(false),
+      });
+    });
+  }
+
+  /** `#draw/<id>`: só projetos feitos no Draw; os outros voltam para `#draw` com um aviso. */
+  async function loadProject(id: string): Promise<void> {
+    try {
+      await openProject(id);
+    } catch (err) {
+      console.error(err);
+      if (alive) toast('Não foi possível abrir o projeto');
+    } finally {
+      loading = false;
+      if (alive) render(store.get());
+    }
+  }
+
+  /**
+   * Projeto em edição vindo do rascunho: confirma-o uma vez ao abrir. Apagado no Setup → a mesa fica,
+   * sem o contexto de edição; nome mudado → mostra o nome atual.
+   */
+  async function refreshEditing(): Promise<void> {
+    const e = store.get().editing;
+    if (!e) return;
+    let p: Project | undefined;
+    try {
+      const { getProject } = await import('../../storage/projects');
+      p = await getProject(e.id);
+    } catch {
+      // Sem acesso à base de dados: fica o que está (Enviar volta a confirmar).
+      return;
+    }
+    const cur = store.get().editing;
+    if (!alive || !cur || cur.id !== e.id) return;
+    if (!p) {
+      store.setEditing(null);
+      store.flush();
+      toast('O projeto deixou de existir');
+    } else if (p.name !== cur.name) {
+      store.setEditing({ id: p.id, name: p.name });
+      store.flush();
+    }
+  }
+
+  async function openProject(id: string): Promise<void> {
+    let p: Project | undefined;
+    let layout: Layout | null = null;
+    try {
+      const { getProject } = await import('../../storage/projects');
+      p = await getProject(id);
+    } catch (err) {
+      // Base de dados indisponível: não é "projeto não encontrado".
+      console.error(err);
+      if (!alive) return;
+      toast('Não foi possível abrir o projeto');
+      window.location.hash = '#draw';
+      return;
+    }
+    if (!alive) return;
+    if (!p) {
+      toast('Projeto não encontrado');
+      window.location.hash = '#draw';
+      return;
+    }
+    if (p.layout) {
+      try {
+        layout = normalizeLayout(p.layout);
+      } catch (err) {
+        if (!(err instanceof RangeError)) throw err;
+        // Feito no Draw, mas com a mesa danificada: mensagem própria (não "não foi feito no Draw").
+        toast('O projeto tem um desenho inválido');
+        window.location.hash = '#draw';
+        return;
+      }
+    }
+    if (!layout) {
+      toast('Este projeto não foi feito no Draw');
+      window.location.hash = '#draw';
+      return;
+    }
+    const cur = store.get();
+    // Pergunta se a mesa tem tiles e é outra (ou é de outro projeto em edição no rascunho).
+    const other = !sameTable(cur, layout, p.brandId) || (cur.editing !== null && cur.editing.id !== p.id);
+    if (cur.layout.cells.length > 0 && other) {
+      const ok = await askReplace(cur.layout.cells.length);
+      if (!alive) return;
+      if (!ok) {
+        // Cancelar: fica a mesa que estava, com o contexto de edição do rascunho (se havia).
+        window.location.hash = '#draw';
+        return;
+      }
+    }
+    store.set({ layout, brandId: p.brandId, name: p.name, editing: { id: p.id, name: p.name } });
+    store.flush();
+    render(store.get());
+  }
+
+  render(store.get());
+  const unsub = store.subscribe(render);
+  // Com `#draw/<id>` o projeto aberto passa a ser o editado; se o utilizador cancelar, confirma-se o do rascunho.
+  if (deps.projectId) void loadProject(deps.projectId).then(refreshEditing);
+  else void refreshEditing();
+  // Recarregar/fechar logo a seguir a pintar não perde o último traço (a gravação é adiada 150 ms).
+  const onHide = (): void => store.flush();
+  window.addEventListener('pagehide', onHide);
+
+  return {
+    destroy(): void {
+      alive = false;
+      unsub();
+      side.destroy();
+      window.removeEventListener('pagehide', onHide);
+      store.flush();
+    },
+  };
+}

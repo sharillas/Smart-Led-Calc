@@ -1,5 +1,5 @@
-import { compute } from '../../core/compute';
-import { pickingItems } from '../../core/picking';
+import { detectScreens, layoutToScreens } from '../../core/layout';
+import { projectItems } from '../../storage/project-input';
 import { tilesFor } from '../../core/tiles';
 import type { Mount, Redundancy, ScreenInput } from '../../core/types';
 import { normalizeProjectInput, roundHalf } from '../../core/validate';
@@ -7,7 +7,7 @@ import { getCatalog } from '../../data/catalog';
 import { revalidatePicking } from '../../storage/picking-state';
 import { newProject, type Project } from '../../storage/projects';
 import { cls, el, svg } from '../shared/dom';
-import { fmt, fmtInt } from '../shared/format';
+import { fmt, fmtInt, plural } from '../shared/format';
 import { openSheet } from '../shared/sheet';
 
 const MIN_M = 0.5;
@@ -19,7 +19,7 @@ export const MOUNTS: { id: Mount; label: string }[] = [
   { id: 'suspenso', label: 'Suspenso' },
 ];
 
-const REDUNDANCY: { id: Redundancy; label: string }[] = [
+export const REDUNDANCY: { id: Redundancy; label: string }[] = [
   { id: 'none', label: 'Nenhuma' },
   { id: 'ports', label: 'Por portas' },
   { id: 'unit', label: 'Por unidade' },
@@ -186,8 +186,36 @@ export function openProjectForm(p?: Project): Promise<Project | null> {
     const list = el('div', { class: 'scr-list' });
     const add = el('button', { type: 'button', id: 'pf-add', class: 'btn scr-add', onClick: () => addScreen() }, icon('M12 5v14M5 12h14'), 'Adicionar ecrã');
     const empty = el('p', { class: 'scr-empty' }, 'Sem ecrãs. Adiciona pelo menos um para guardar.');
+    // Projeto feito no Draw: os ecrãs vêm da mesa (forma livre) e aqui só se veem; mudam-se no Draw.
+    const layout = base.layout;
+    const toDraw = el(
+      'button',
+      {
+        type: 'button',
+        id: 'pf-draw',
+        class: 'btn scr-add',
+        onClick: () => {
+          sheet.close();
+          resolve(null);
+          window.location.hash = '#draw/' + base.id;
+        },
+      },
+      'Abrir no Draw',
+    );
 
     function renderScreens(): void {
+      if (layout) {
+        const rows = detectScreens(layout).map((s, i) =>
+          el(
+            'div',
+            { class: 'scr-row scr-row--ro' },
+            el('div', { class: 'scr-row__head' }, el('span', { class: 'scr-row__id' }, `E${i + 1}`), el('span', { class: 'scr-row__meta' }, `${s.tw} × ${s.th} · ${plural(s.tt, 'tile', 'tiles')}`)),
+          ),
+        );
+        list.replaceChildren(...rows);
+        empty.hidden = true;
+        return;
+      }
       list.replaceChildren(...draft.screens.map((_, i) => screenRow(i)));
       empty.hidden = draft.screens.length > 0;
       const save = sheet.buttons[1];
@@ -266,14 +294,15 @@ export function openProjectForm(p?: Project): Promise<Project | null> {
         name.focus();
         return;
       }
-      if (draft.screens.length === 0) return;
+      if (!layout && draft.screens.length === 0) return;
       const input = normalizeProjectInput({
         brandId: draft.brandId,
         controllerId: draft.controllerId,
         mount: draft.mount,
         redundancy: draft.redundancy,
         gapM: base.gapM,
-        screens: draft.screens,
+        // Com layout, `screens` são sempre os derivados da mesa (caixas envolventes).
+        screens: layout ? layoutToScreens(layout) : draft.screens,
       });
       let out: Project = {
         ...base,
@@ -284,8 +313,8 @@ export function openProjectForm(p?: Project): Promise<Project | null> {
         ...(p ? {} : { source: { kind: 'manual' as const, at: new Date().toISOString() } }),
       };
       if (p && p.screens.length > 0) {
-        const prev = pickingItems(compute(p, catalog), catalog);
-        const next = pickingItems(compute(out, catalog), catalog);
+        const prev = projectItems(p, catalog);
+        const next = projectItems(out, catalog);
         out = revalidatePicking(out, prev, next);
       }
       sheet.close();
@@ -301,7 +330,9 @@ export function openProjectForm(p?: Project): Promise<Project | null> {
       group('pf-red', 'Redundância', red.node),
       field('pf-ctrl', 'Controladora', ctrl),
       group('pf-brand', 'Marca', el('div', { class: 'brands__grid' }, ...brandBtns)),
-      group('pf-scr', 'Ecrãs', list, empty, add),
+      layout
+        ? group('pf-scr', 'Ecrãs', el('p', { id: 'pf-scr-note', class: 'scr-note' }, 'Ecrãs definidos no Draw — abre no Draw para os alterar'), list, toDraw)
+        : group('pf-scr', 'Ecrãs', list, empty, add),
     );
     form.addEventListener('submit', (e) => {
       e.preventDefault();

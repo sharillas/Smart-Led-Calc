@@ -1,5 +1,5 @@
 import type { jsPDF } from 'jspdf';
-import { planGeometry, SOFT_PAPER } from '../core/plan-geometry';
+import { isMasked, planGeometry, screenTiles, SOFT_PAPER } from '../core/plan-geometry';
 import type { ProjectResult } from '../core/types';
 import { BODY, DIM, FAINT, fitText, fmtM, INK, MUTED, pdfCopyright, pdfFrame } from './draw';
 import { pdfHeader, pdfTitleBlock } from './header';
@@ -91,16 +91,29 @@ export function drawPlanMultiPdf(
     const { x, y } = s;
     const c = SOFT_PAPER[i % SOFT_PAPER.length]!;
     pdf.setFillColor(c[0], c[1], c[2]);
-    pdf.rect(x, y, s.w, s.h, 'F');
-    pdf.setDrawColor(201, 196, 184);
-    pdf.setLineWidth(0.12);
-    const gx = Math.max(2, Math.round(s.tw / 2));
-    const gy = Math.max(2, Math.round(s.th / 2));
-    for (let k = 1; k < gx; k++) pdf.line(x + (s.w * k) / gx, y, x + (s.w * k) / gx, y + s.h);
-    for (let k = 1; k < gy; k++) pdf.line(x, y + (s.h * k) / gy, x + s.w, y + (s.h * k) / gy);
-    pdf.setDrawColor(125, 119, 107);
-    pdf.setLineWidth(0.4);
-    pdf.rect(x, y, s.w, s.h, 'S');
+    const masked = isMasked(sc);
+    if (masked) {
+      // Ecrã do Draw com forma livre: só os tiles reais, com contorno fino, e a caixa envolvente a tracejado.
+      pdf.setDrawColor(201, 196, 184);
+      pdf.setLineWidth(0.12);
+      for (const t of screenTiles(sc)) pdf.rect(x + t.col * tile, y + t.row * tile, tile, tile, 'FD');
+      pdf.setDrawColor(125, 119, 107);
+      pdf.setLineWidth(0.2);
+      pdf.setLineDashPattern([1.2, 1], 0);
+      pdf.rect(x, y, s.w, s.h, 'S');
+      pdf.setLineDashPattern([], 0);
+    } else {
+      pdf.rect(x, y, s.w, s.h, 'F');
+      pdf.setDrawColor(201, 196, 184);
+      pdf.setLineWidth(0.12);
+      const gx = Math.max(2, Math.round(s.tw / 2));
+      const gy = Math.max(2, Math.round(s.th / 2));
+      for (let k = 1; k < gx; k++) pdf.line(x + (s.w * k) / gx, y, x + (s.w * k) / gx, y + s.h);
+      for (let k = 1; k < gy; k++) pdf.line(x, y + (s.h * k) / gy, x + s.w, y + (s.h * k) / gy);
+      pdf.setDrawColor(125, 119, 107);
+      pdf.setLineWidth(0.4);
+      pdf.rect(x, y, s.w, s.h, 'S');
+    }
     const cx = x + s.w / 2;
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(9.6);
@@ -125,7 +138,7 @@ export function drawPlanMultiPdf(
     pdf.text(pxTxt, cx, y + s.h * 0.57, { align: 'center' });
     pdf.setFontSize(6.8);
     pdf.setTextColor(...MUTED);
-    pdf.text(`${sc.tt} tiles (${sc.tw}×${sc.th})`, cx, y + s.h * 0.74, { align: 'center' });
+    pdf.text(masked ? `${sc.tt} tiles (forma livre)` : `${sc.tt} tiles (${sc.tw}×${sc.th})`, cx, y + s.h * 0.74, { align: 'center' });
   });
 
   // ---- cotas (cadeia horizontal + alturas + total, vírgula decimal)

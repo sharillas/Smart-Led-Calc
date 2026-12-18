@@ -15,8 +15,21 @@ export function wiringOrder(tw: number, th: number): TilePos[] {
   return pos;
 }
 
-/** Circuito de cada tile (índice `row * tw + col`), segundo `wiringOrder` e `circuitSizes` do ecrã. */
-export function tileCircuitMap(screen: Pick<ScreenResult, 'tw' | 'th' | 'circuitSizes'>): TileCircuit[] {
+/**
+ * Circuito de cada tile (índice `row * tw + col`), segundo `wiringOrder` e `circuitSizes` do ecrã.
+ * Ecrãs do Draw (`circuitPath`): segue os caminhos explícitos e deixa as células vazias `undefined`.
+ */
+export function tileCircuitMap(screen: Pick<ScreenResult, 'tw' | 'th' | 'circuitSizes' | 'circuitPath'>): TileCircuit[] {
+  if (screen.circuitPath) {
+    const out: TileCircuit[] = new Array(screen.tw * screen.th);
+    screen.circuitPath.forEach((path, circuit) => {
+      const n = path.length;
+      path.forEach((p, index) => {
+        out[p.row * screen.tw + p.col] = { circuit, index, isStart: index === 0, isEnd: index === n - 1 };
+      });
+    });
+    return out;
+  }
   const order = wiringOrder(screen.tw, screen.th);
   const out: TileCircuit[] = new Array(order.length);
   let pos = 0;
