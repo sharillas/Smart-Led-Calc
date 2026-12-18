@@ -35,7 +35,7 @@ if ($LASTEXITCODE -ne 0) { throw 'envio incompleto (sem index.html)' }
 
 # Backup da versao publicada antes da troca; sem backup nao ha troca.
 # $live = versao que esta em producao ANTES deste deploy (atualizar a cada release final).
-$live = '2.0.0'
+$live = '2.1.0'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
 $backup = "/root/backups/led-calculator-$live-$stamp.tgz"
 ssh $remote "mkdir -p /root/backups && tar czf $backup -C /var/www led-calculator && tar tzf $backup >/dev/null && ls -la $backup"

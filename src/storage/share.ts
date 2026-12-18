@@ -194,8 +194,10 @@ export async function upsertImported(incoming: Project): Promise<{ project: Proj
   } catch {
     /* mantem prevItems = nextItems */
   }
+  // O marcador `routing` do registo guardado mantem-se: um .ledcalc da 2.1.0 por cima nao volta a repor o picking ao abrir.
+  const routing = existing.routing ?? incoming.routing;
   const merged = revalidatePicking(
-    { ...incoming, createdAt: existing.createdAt, picking: existing.picking, source: { kind: incoming.source?.kind ?? 'link', at } },
+    { ...incoming, createdAt: existing.createdAt, picking: existing.picking, ...(routing ? { routing } : {}), source: { kind: incoming.source?.kind ?? 'link', at } },
     prevItems,
     nextItems,
   );

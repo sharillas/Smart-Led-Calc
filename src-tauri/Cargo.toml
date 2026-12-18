@@ -1,6 +1,6 @@
 [package]
 name = "smart-led-calc"
-version = "2.1.0"
+version = "2.1.1"
 description = "Smart Led Calc - calculadora e preparacao de ecrans LED"
 authors = ["Nelson Teixeira"]
 edition = "2021"
