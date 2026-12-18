@@ -52,6 +52,26 @@ export function planMultiLayout(r: Pick<ProjectResult, 'screens' | 'gapM'>): Pla
 }
 
 /**
+ * Que ecrãs levam a cota de altura (no vão à direita). Todos, exceto quando o vão é estreito (< 10 mm,
+ * muitos ecrãs) E todos têm a mesma altura: aí só o último (a altura repete-se e vem também nas notas).
+ * Com alturas diferentes mantêm-se todas, mesmo com o desenho mais denso.
+ */
+export function heightDims(screens: { th: number }[], gapMM: number): boolean[] {
+  const same = screens.every((s) => s.th === screens[0]!.th);
+  return screens.map((_, i) => !(gapMM < 10 && same) || i === screens.length - 1);
+}
+
+/**
+ * Unidade `u` (m) da barra de escala (0 · u · 2u): a maior de 100/50/20/10/5/2/1/0,5 m que cabe em 30 mm.
+ * Os valores ≥ 10 m existem para planos muito pequenos à escala (~1:1000), onde 5 m ficava ilegível;
+ * para planos até ~1:333 o resultado é o de sempre.
+ */
+export function scaleBarUnit(tile: number): number {
+  const mmPerM = (1000 / TILE_MM) * tile;
+  return [100, 50, 20, 10, 5, 2, 1, 0.5].find((u) => u * mmPerM <= 30) ?? 0.5;
+}
+
+/**
  * Plano multi-ecrã numa página A4 paisagem — porta de `drawPlanPDF` da v1.6.0:
  * linha de chão a 125 mm, ecrãs lado a lado com as cores `SOFT`, cotas por ecrã, espaçamentos e total,
  * notas, escala gráfica e carimbo. Desenha na página atual e devolve a escala (`1:N`).
@@ -173,6 +193,7 @@ export function drawPlanMultiPdf(
   };
 
   const dimY1 = groundY + 8;
+  const hDims = heightDims(secs, gapMM);
   g.screens.forEach((s, i) => {
     const sc = secs[i]!;
     const { x, y } = s;
@@ -189,8 +210,8 @@ export function drawPlanMultiPdf(
       pdf.setFontSize(7.4);
       if (pdf.getTextWidth(gapTxt(r.gapM)) + 1 <= gapMM) pdf.text(gapTxt(r.gapM), x + s.w + gapMM / 2, dimY1 - 1.2, { align: 'center' });
     }
-    // Altura no vão à direita do ecrã; com vãos estreitos (muitos ecrãs) só no último — as outras ficam nas notas.
-    if (gapMM < 10 && i < n - 1) return;
+    // Altura no vão à direita do ecrã (omitida só quando todos têm a mesma altura e o vão é estreito: ver `heightDims`).
+    if (!hDims[i]) return;
     const vx = x + s.w + (i < n - 1 ? gapMM / 2 : 6);
     dimColor();
     pdf.setLineWidth(0.12);
@@ -230,7 +251,7 @@ export function drawPlanMultiPdf(
 
   // ---- escala gráfica (0 · u · 2u à escala do desenho; u = maior de 100/50/20/10/5/2/1/0,5 m que cabe em 30 mm)
   const mmPerM = (1000 / TILE_MM) * tile;
-  const unitM = [100, 50, 20, 10, 5, 2, 1, 0.5].find((u) => u * mmPerM <= 30) ?? 0.5;
+  const unitM = scaleBarUnit(tile);
   const seg = unitM * mmPerM;
   const sx = 14;
   const sy = 189;

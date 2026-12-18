@@ -7,7 +7,7 @@ import { compute } from '../src/core/compute';
 import { pickingItems } from '../src/core/picking';
 import { getCatalog } from '../src/data/catalog';
 import { drawPickingListPdf } from '../src/pdf/list';
-import { drawPlanMultiPdf, PLAN_AREA, planMultiLayout } from '../src/pdf/plan-multi';
+import { drawPlanMultiPdf, heightDims, PLAN_AREA, planMultiLayout, scaleBarUnit } from '../src/pdf/plan-multi';
 import { buildProjectPdf, projectPdfFileName } from '../src/pdf/project';
 import { isMasked, labelAnchor, screenTiles } from '../src/core/plan-geometry';
 import { projectResult } from '../src/storage/project-input';
@@ -360,6 +360,55 @@ test('markerSizes: marcadores e rótulos nunca passam de 60 % do tile (tile min�
 
 test('CI: o job android corre quando não é cancelado e o check passou', () => {
   const yml = readFileSync('.github/workflows/release.yml', 'utf8');
-  const android = yml.slice(yml.indexOf('\n  android:'));
+  const start = yml.indexOf('\n  android:');
+  expect(start).toBeGreaterThan(-1);
+  const rest = yml.slice(start + 1);
+  // O bloco do job termina na próxima chave de job (2 espaços de indentação) ou no fim do ficheiro.
+  const end = rest.slice(1).search(/\r?\n {2}[a-z][\w-]*:/);
+  const android = end < 0 ? rest : rest.slice(0, end + 1);
   expect(android).toContain("if: ${{ !cancelled() && needs.check.result == 'success' }}");
+  expect(android).toMatch(/needs: \[check, desktop\]/);
+});
+
+test('labelAnchor: U e braço de 1 tile de largura também caem numa célula pintada', () => {
+  const mk = (tw: number, th: number, on: (r: number, c: number) => boolean) => ({ tw, th, cells: Array.from({ length: tw * th }, (_, i) => on(Math.floor(i / tw), i % tw)) });
+  const u = mk(8, 6, (r, c) => c < 2 || c >= 6 || r >= 4);
+  const thin = mk(5, 5, (r, c) => c === 0 || r === 4);
+  for (const s of [u, thin]) {
+    expect(isMasked(s)).toBe(true);
+    const a = labelAnchor(s);
+    expect(s.cells[Math.floor(a.y) * s.tw + Math.floor(a.x)]).toBe(true);
+  }
+  // No U o centróide (4; 3,5) cai no vazio entre os braços.
+  expect(u.cells[3 * 8 + 4]).toBe(false);
+});
+
+test('heightDims: vão estreito + mesma altura → só o último; alturas diferentes ou poucos ecrãs → todos', () => {
+  const gapOf = (screens: { wM: number; hM: number }[]) => planMultiLayout(resultOf(project({ screens }))).gapMM;
+  const same = Array.from({ length: 30 }, () => ({ wM: 5, hM: 3 }));
+  expect(gapOf(same)).toBeLessThan(10);
+  const a = heightDims(resultOf(project({ screens: same })).screens, gapOf(same));
+  expect(a.filter(Boolean)).toHaveLength(1);
+  expect(a[29]).toBe(true);
+  const mixed = Array.from({ length: 30 }, (_, i) => ({ wM: 5, hM: i % 2 ? 3 : 4.5 }));
+  expect(gapOf(mixed)).toBeLessThan(10);
+  expect(heightDims(resultOf(project({ screens: mixed })).screens, gapOf(mixed)).every(Boolean)).toBe(true);
+  for (const n of [1, 3]) {
+    const sc = Array.from({ length: n }, () => ({ wM: 5, hM: 3 }));
+    expect(gapOf(sc)).toBeGreaterThanOrEqual(10);
+    expect(heightDims(resultOf(project({ screens: sc })).screens, gapOf(sc))).toEqual(sc.map(() => true));
+  }
+});
+
+test('barra de escala: plano 1:49 mantém 0/1/2 m; plano ~1:1172 (150 circuitos) passa a 0/20/40 m', () => {
+  const small = planMultiLayout(projectResult(drawProject(), catalog));
+  expect(small.scaleTxt).toBe('1:49');
+  expect(scaleBarUnit(small.tile)).toBe(1);
+  // Plano típico de 6×3 m (um só ecrã): a unidade nunca passa de 5 m e a barra cabe em 30 mm (como antes). O plano de Calculator (`plan.ts`) não tem barra de escala.
+  const typ = planMultiLayout(resultOf(project({ screens: [{ wM: 6, hM: 3 }] })));
+  expect(scaleBarUnit(typ.tile)).toBeLessThanOrEqual(5);
+  expect(scaleBarUnit(typ.tile) * ((1000 / 500) * typ.tile)).toBeLessThanOrEqual(30);
+  const big = planMultiLayout(resultOf(project({ screens: Array.from({ length: 30 }, () => ({ wM: 5, hM: 3 })) })));
+  expect(big.scaleTxt).toBe('1:1172');
+  expect(scaleBarUnit(big.tile)).toBe(20);
 });
