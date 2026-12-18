@@ -316,3 +316,59 @@ describe('layout do Draw', () => {
     expect(r.project.picking.items[tiles.key]).toEqual({ status: 'falta', missing: 60 });
   });
 });
+
+describe('robustez (2.1.1)', () => {
+  const deflate = async (text: string): Promise<string> => {
+    const stream = new Blob([new TextEncoder().encode(text)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+
+  test('link: payload descomprimido acima de 1 MiB e Link invalido', async () => {
+    const big = JSON.stringify({ ...composite(), name: 'x'.repeat(1024 * 1024 + 10) });
+    await expect(decodeShareLink('#p=' + (await deflate(big)))).rejects.toThrow('Link inválido');
+  });
+
+  test('ficheiro: acima de 1 MiB e Ficheiro invalido', () => {
+    const big = JSON.stringify({ ...composite(), name: 'x'.repeat(1024 * 1024 + 10) });
+    expect(() => fromLedcalc(big)).toThrow('Ficheiro inválido');
+  });
+
+  test('ledcalcFileName: slug limitado a 60 caracteres', () => {
+    const p = newProject({ name: 'Palco principal '.repeat(10) });
+    const name = ledcalcFileName(p);
+    expect(name.endsWith('.ledcalc')).toBe(true);
+    const slug = name.slice(0, -'.ledcalc'.length);
+    expect(slug.length).toBeLessThanOrEqual(60);
+    expect(slug.endsWith('-')).toBe(false);
+    expect(slug.startsWith('palco-principal-palco')).toBe(true);
+  });
+
+  test('marca desconhecida: upsertImported devolve warnings [marca]', async () => {
+    const r = await upsertImported(fromLedcalc(JSON.stringify({ ...composite(), brandId: 'nao-existe' })));
+    expect(r.warnings).toEqual(['marca']);
+    const ok = await upsertImported(fromLedcalc(JSON.stringify(newProject({ name: 'ok', screens: [{ wM: 2, hM: 2 }] }))));
+    expect(ok.warnings).toEqual([]);
+  });
+
+  test('registo guardado corrompido e reparado pelo importado em vez de lancar', async () => {
+    const { set } = await import('idb-keyval');
+    for (const damage of [{ picking: { items: null, checkedBy: null, checkedAt: null } }, { layout: { cols: 1, rows: 1, cells: [], maxPort: 1, pack: 'x' } }]) {
+      const p = composite();
+      await set(p.id, { ...p, ...damage }, projectStore);
+      const r = await upsertImported(fromLedcalc(JSON.stringify(p)));
+      expect(r.project.id).toBe(p.id);
+      const stored = (await getProject(p.id))!;
+      expect(stored.layout).toBeNull();
+      expect(typeof stored.picking.items).toBe('object');
+      expect(stored.picking.items).not.toBeNull();
+    }
+  });
+
+  test('layout.cells vazio e Ficheiro invalido', () => {
+    const p = { ...newProject({ name: 'Vazio', createdBy: 'draw', screens: [{ wM: 1, hM: 1 }] }), schema: 2, layout: { cols: 24, rows: 12, cells: [], maxPort: 16, pack: 'h' } };
+    expect(() => fromLedcalc(JSON.stringify(p))).toThrow('Ficheiro inválido');
+  });
+});

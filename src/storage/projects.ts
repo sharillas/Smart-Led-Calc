@@ -42,7 +42,8 @@ export type ProjectState = 'por-separar' | 'em-curso' | 'pronto';
 export async function listProjects(): Promise<Project[]> {
   const ids = await keys(projectStore);
   const all = (await getMany<Project>(ids, projectStore)).filter((p): p is Project => !!p);
-  return all.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+  // Mais recente primeiro; com `updatedAt` igual, por `id` (ordem determinista).
+  return all.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 export function getProject(id: string): Promise<Project | undefined> {
@@ -86,7 +87,8 @@ export function newProject(partial: Partial<Project> = {}): Project {
     layout: null,
     picking: { items: {}, checkedBy: null, checkedAt: null },
   };
-  const p = { ...base, ...partial };
+  // `picking` faz merge (um `picking` parcial nao perde `checkedBy`/`checkedAt`).
+  const p = { ...base, ...partial, picking: { ...base.picking, ...partial.picking } };
   return { ...p, schema: schemaFor(p) };
 }
 

@@ -28,6 +28,37 @@ async function pipe(bytes: Uint8Array, t: CompressionStream | DecompressionStrea
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+/** Limite do payload descomprimido (link) e do texto de um `.ledcalc`: 1 MiB. */
+export const MAX_PAYLOAD = 1024 * 1024;
+
+/** Descomprime com teto: aborta a leitura assim que passa de `cap` bytes (protege contra "zip bombs"). */
+async function inflateCapped(bytes: Uint8Array, cap: number): Promise<Uint8Array> {
+  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw') as unknown as ReadableWritablePair<Uint8Array, Uint8Array>);
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > cap) {
+      await reader.cancel();
+      throw new RangeError('payload demasiado grande');
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.length;
+  }
+  return out;
+}
+
+/** Avisos da importacao (ex. `marca`), por projeto construido por `buildImported`; `upsertImported` devolve-os. */
+const importWarnings = new WeakMap<Project, string[]>();
+
 /** Link `baseUrl + '#p=' + payload`; `ok` é falso acima de 2 000 caracteres (o URL nunca é truncado). */
 export async function encodeShareLink(p: Project, baseUrl: string): Promise<{ url: string; ok: boolean; length: number }> {
   const { picking: _picking, ...rest } = p;
@@ -46,7 +77,7 @@ export async function decodeShareLink(hashOrUrl: string): Promise<Project> {
   s = (s.split('&')[0] ?? '').replace(/\s+/g, '');
   let parsed: Partial<Project>;
   try {
-    const json = new TextDecoder().decode(await pipe(fromBase64Url(s), new DecompressionStream('deflate-raw')));
+    const json = new TextDecoder().decode(await inflateCapped(fromBase64Url(s), MAX_PAYLOAD));
     parsed = JSON.parse(json) as Partial<Project>;
   } catch {
     throw new Error('Link inválido');
@@ -89,6 +120,7 @@ function buildImported(parsed: Partial<Project>, kind: 'link' | 'file'): Project
   if (parsed.layout != null) {
     try {
       layout = normalizeLayout(parsed.layout);
+      if (layout.cells.length === 0) throw new RangeError('Layout vazio');
     } catch (e) {
       if (e instanceof RangeError) throw new Error(kind === 'file' ? 'Ficheiro inv\u00e1lido' : 'Link inv\u00e1lido');
       throw e;
@@ -97,14 +129,17 @@ function buildImported(parsed: Partial<Project>, kind: 'link' | 'file'): Project
   const base = newProject();
   // Marca/controladora que este catálogo não conhece (ex. criada numa versão mais nova): usa as predefinidas.
   const catalog = getCatalog();
-  const brandId = catalog.brands.some((b) => b.id === parsed.brandId) ? (parsed.brandId as string) : base.brandId;
+  const brandKnown = catalog.brands.some((b) => b.id === parsed.brandId);
+  const brandId = brandKnown ? (parsed.brandId as string) : base.brandId;
   const controllerId = catalog.controllers.some((c) => c.id === parsed.controllerId) ? (parsed.controllerId as string) : base.controllerId;
   const { screens } = normalizeProjectInput({
     ...projectInput({ ...base, ...parsed, brandId, controllerId, layout } as Project),
     screens: layout ? layoutToScreens(layout) : (parsed.screens as Project['screens']),
   });
   const picking = kind === 'file' && parsed.picking != null ? validPicking(parsed.picking) : emptyPicking();
-  return { ...base, ...parsed, schema: schemaFor({ layout }), brandId, controllerId, screens, layout, picking, source: { kind, at: new Date().toISOString() } };
+  const out: Project = { ...base, ...parsed, schema: schemaFor({ layout }), brandId, controllerId, screens, layout, picking, source: { kind, at: new Date().toISOString() } };
+  importWarnings.set(out, brandKnown ? [] : ['marca']);
+  return out;
 }
 
 /** Slug do nome para o ficheiro: minúsculas, sem acentos, não alfanuméricos → `-`. */
@@ -114,7 +149,9 @@ export function ledcalcFileName(p: Project): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '');
   return `${slug || 'projeto'}.ledcalc`;
 }
 
@@ -124,6 +161,7 @@ export function toLedcalc(p: Project): Blob {
 
 export function fromLedcalc(text: string): Project {
   let parsed: Partial<Project>;
+  if (new Blob([text]).size > MAX_PAYLOAD) throw new Error('Ficheiro inválido');
   try {
     parsed = JSON.parse(text) as Partial<Project>;
   } catch {
@@ -133,21 +171,48 @@ export function fromLedcalc(text: string): Project {
 }
 
 /** Mesmo `id` atualiza e mantém o `picking` revalidado; id novo cria. */
-export async function upsertImported(incoming: Project): Promise<{ project: Project; action: 'created' | 'updated' }> {
+export async function upsertImported(incomingRaw: Project): Promise<{ project: Project; action: 'created' | 'updated'; warnings: string[] }> {
   const at = new Date().toISOString();
+  const warnings = [...(importWarnings.get(incomingRaw) ?? [])];
+  // Marca que o catalogo nao conhece (projeto construido fora de `buildImported`): usa a predefinida e avisa.
+  let incoming = incomingRaw;
+  if (!getCatalog().brands.some((b) => b.id === incoming.brandId)) {
+    incoming = { ...incoming, brandId: newProject().brandId };
+    if (!warnings.includes('marca')) warnings.push('marca');
+  }
   const existing = await getProject(incoming.id);
+  // Registo guardado corrompido (picking/layout invalidos ou calculo impossivel): o importado substitui-o.
+  if (existing && !isHealthy(existing)) {
+    const items = projectItems(incoming);
+    const ready = Object.keys(incoming.picking.items).length > 0 ? revalidatePicking(incoming, items, items) : incoming;
+    const createdAt = typeof existing.createdAt === 'string' ? existing.createdAt : incoming.createdAt;
+    const project = await saveProject({ ...ready, createdAt, source: { kind: incoming.source?.kind ?? 'link', at } });
+    return { project, action: 'updated', warnings };
+  }
   if (!existing) {
     // Picking vindo de .ledcalc: revalida contra a lista calculada ANTES de gravar (tira chaves velhas, prende `missing`).
     // Se o cálculo falhar (ex. marca desconhecida), lança e nada fica gravado.
     const items = projectItems(incoming);
     const ready = Object.keys(incoming.picking.items).length > 0 ? revalidatePicking(incoming, items, items) : incoming;
     const project = await saveProject({ ...ready, source: { kind: incoming.source?.kind ?? 'link', at } });
-    return { project, action: 'created' };
+    return { project, action: 'created', warnings };
   }
   const merged = revalidatePicking(
     { ...incoming, createdAt: existing.createdAt, picking: existing.picking, source: { kind: incoming.source?.kind ?? 'link', at } },
     projectItems(existing),
     projectItems(incoming),
   );
-  return { project: await saveProject(merged), action: 'updated' };
+  return { project: await saveProject(merged), action: 'updated', warnings };
+}
+
+/** Registo guardado utilizavel: `picking.items` e objeto, `layout` valido (ou nulo) e a lista calcula. */
+function isHealthy(p: Project): boolean {
+  try {
+    if (!isPlainObject(p.picking) || !isPlainObject(p.picking.items)) return false;
+    if (p.layout != null) normalizeLayout(p.layout);
+    projectItems(p);
+    return true;
+  } catch {
+    return false;
+  }
 }

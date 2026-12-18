@@ -265,3 +265,9 @@ test('+ Novo: duplo toque abre uma só folha; criado no Setup fica do armazém',
   expect(saved?.createdBy).toBe('armazem');
   expect(saved?.source?.kind).toBe('manual');
 });
+
+test('importar com marca desconhecida: toast com a marca usada', async () => {
+  const p = newProject({ name: 'Marca', screens: [{ wM: 5, hM: 3 }] });
+  expect(await importLedcalcText(JSON.stringify({ ...p, brandId: 'nao-existe' }))).toBe(true);
+  expect($('.toast__msg').textContent).toBe(`Marca desconhecida — usada ${brandById(getCatalog(), newProject().brandId).name}`);
+});

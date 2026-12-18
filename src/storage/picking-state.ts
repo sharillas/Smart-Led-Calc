@@ -24,7 +24,9 @@ function touched(before: Project, after: Project): Project {
 }
 
 export function setItemStatus(p: Project, key: string, status: ItemStatus): Project {
-  const entry: PickingEntry = { status };
+  // `falta` sem quantidade definida conta pelo menos 1; um `missing` ja definido (setMissing) mantem-se.
+  const prev = p.picking.items[key]?.missing;
+  const entry: PickingEntry = status === 'falta' ? { status, missing: prev !== undefined && prev > 0 ? prev : 1 } : { status };
   return touched(p, withItems(p, { ...p.picking.items, [key]: entry }));
 }
 
