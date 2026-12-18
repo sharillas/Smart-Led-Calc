@@ -63,6 +63,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2,svg,png,webmanifest}'],
         navigateFallback: `${base}index.html`,
+        // O SW da raiz nunca responde a navegações para /beta/: essas vão ao nginx (beta ou 301 para /).
+        // Só na raiz; o build da beta (base /beta/) fica sem denylist.
+        ...(base === '/' ? { navigateFallbackDenylist: [/^\/beta(\/|$)/] } : {}),
         cleanupOutdatedCaches: true,
         // Sem skipWaiting/clientsClaim: em 'prompt' é o updateSW(true) que ativa o SW novo e recarrega.
       },

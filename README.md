@@ -3,7 +3,7 @@
 Ferramenta da Smartchoice para preparar ecrãs LED de eventos: tiles 500×500 mm (P2.6), controladoras
 NovaStar, circuitos, quadro elétrico por fases, estrutura e material de armazém.
 
-A 2.1 (em pré-lançamento, `2.1.0-beta.1`) está organizada em três modos:
+A 2.1 (`2.1.0`) está organizada em três modos:
 
 - **Calculator** (fase 1a) — um ecrã: medidas, tiles, resolução, proporção, peso, potência,
   ficha, controladora, stock por marca; partilhar resumo e PDF do plano; "Guardar projeto" passa-o para o Setup.
@@ -15,7 +15,8 @@ A 2.1 (em pré-lançamento, `2.1.0-beta.1`) está organizada em três modos:
 Canais:
 
 - **Web (PWA):** https://led.smartvideo.tech — versão em produção. `/beta/` serve a versão em teste quando existe uma; caso contrário redireciona para a produção.
-  Ao abrir a 2.0 pela primeira vez, as caches da 1.6.0 (`led-calc-*`) são apagadas.
+  Ao abrir a 2.x pela primeira vez, as caches da 1.6.0 (`led-calc-*`) são apagadas. O service worker da raiz
+  não responde a navegações para `/beta/` (vão sempre ao servidor).
 - **Desktop:** [Releases](https://github.com/sharillas/Smart-Led-Calc/releases) (Tauri 2; Windows e macOS,
   com atualização automática).
 - **Android:** o APK só é anexado às **pré-releases** (`x.y.z-beta.N`) e é uma pré-visualização sem assinatura:
@@ -180,14 +181,26 @@ As chaves (keystore Android e chave privada do updater) **não** estão no repos
 
 - **Produção:** `powershell -ExecutionPolicy Bypass -File scripts/deploy-prod.ps1` — build com
   `VITE_BASE=/`, envia para `/var/www/led-calculator.new`, guarda a versão publicada em
-  `/root/backups/led-calculator-1.6.0-<aaaammdd-hhmm>.tgz` (sem backup não há troca) e troca de pasta no fim
-  (o site nunca fica vazio; a versão anterior fica também em `led-calculator.old`).
+  `/root/backups/led-calculator-<versão publicada>-<aaaammdd-hhmm>.tgz` (`$live` no script; sem backup não há
+  troca) e troca de pasta no fim (o site nunca fica vazio; a versão anterior fica também em `led-calculator.old`).
 - **Beta:** `scripts/deploy-beta.ps1` (build com `VITE_BASE=/beta/`, pasta `/var/www/led-calculator-beta`).
-  Desde a 2.0.0 o nginx redireciona `/beta/` para `/`; o script fica para um canal beta futuro.
+  Só serve enquanto há uma beta pública; desde a 2.1.0 o nginx voltou a redirecionar `/beta/` para `/`.
 
 ## Rollback
 
-Se a 2.0 em produção tiver de voltar à 1.6.0 (no VPS, como root):
+Se a 2.1 em produção tiver de voltar à 2.0.0 (no VPS, como root):
+
+```bash
+ls -t /root/backups/led-calculator-2.0.0-*.tgz | head -1          # backup mais recente
+rm -rf /var/www/led-calculator.rollback && mv /var/www/led-calculator /var/www/led-calculator.rollback
+tar xzf /root/backups/led-calculator-2.0.0-<aaaammdd-hhmm>.tgz -C /var/www   # recria /var/www/led-calculator
+```
+
+O nginx da 2.0.0 e o da 2.1.0 são iguais (`/beta/` → 301 `/`), por isso não há conf a repor
+(`/root/backups/led-calculator-nginx-<aaaammdd-hhmm>-pre-21.conf` é a que servia a beta 2.1 em `/beta/`).
+No GitHub, `gh release edit v2.1.0 --prerelease` faz o `releases/latest` voltar à `v2.0.0`.
+
+Se a 2.0 tiver de voltar à 1.6.0:
 
 ```bash
 ls -t /root/backups/led-calculator-1.6.0-*.tgz | head -1          # backup mais recente
