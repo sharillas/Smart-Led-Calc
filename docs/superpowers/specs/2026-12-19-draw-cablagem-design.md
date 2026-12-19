@@ -14,14 +14,15 @@ mostrava a ocupação. A 2.2 substitui-o por um modo **Cablagem**.
 - Ferramentas passam a **Criar** / Apagar / **Cablagem** / Mover (eram Pintar e Ligar).
 - Em Cablagem: escolher a controladora; ver as portas; escolher a porta que vai ligar os tiles; ligar
   arrastando a partir do primeiro tile; números pequenos e setas de direção entre tiles; **% de ocupação em
-  tempo real** por porta e por controladora.
-- Várias unidades: **separadores por unidade** (Ctrl 1 / Ctrl 2 …), com a % da unidade no separador.
+  tempo real por porta** (tiles na porta ÷ tiles por porta). **A % é só por porta, não da unidade** (dono, 19 dez).
+- Várias unidades: **separadores por unidade** (Ctrl 1 / Ctrl 2 …) com o número de portas usadas (`12/16 portas`), sem percentagem.
 - Números nos tiles: **ordem dentro da porta** (1, 2, 3…); a porta lê-se na etiqueta do primeiro tile e na cor.
 
 ## Objetivos
 
-1. Painel **Cablagem** sobre a mesa: controladora (catálogo), separadores de unidade, chips de porta
-   `P1…Pn` com `% = tiles na porta ÷ tiles por porta`, % da unidade `= tiles na unidade ÷ maxTiles`.
+1. Painel **Cablagem** sobre a mesa: controladora (catálogo), separadores de unidade (`Ctrl 1 · 12/16 portas`),
+   chips de porta `P1…Pn` com `% = tiles na porta ÷ tiles por porta`. Não há % por unidade; a capacidade da
+   controladora continua a ser o aviso `ctrl:capacidade` da picking list.
 2. Porta selecionada → tocar no primeiro tile e arrastar pelos vizinhos liga-os a essa porta (um circuito por
    porta). Ao chegar ao limite de tiles por porta a porta fica a 100 % e o traço pára (toast).
 3. Vista **Sinal** redesenhada para todos (automático e manual): etiqueta da porta (`P3`, e `C2·P3` com mais
@@ -56,7 +57,7 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
   (`g = unit * ctrl.ports + port`, 0-based). Sem `manualPorts`, os circuitos manuais ocupam portas pela ordem
   (comportamento 2.1.2). Validação: inteiros ≥ 0, únicos, comprimento = `manual.length`.
 - Resultado: `ProjectResult.ports: PortInfo[]` com `{ unit, port, circuit (índice global), tiles, pct, manual }`
-  ordenado por `(unit, port)`; `ProjectResult.unitLoad: { tiles, pct, ports }[]`; `ProjectResult.controllerId`.
+  ordenado por `(unit, port)`; `ProjectResult.unitLoad: { tiles, ports }[]` (contagens, sem %); `ProjectResult.controllerId`.
 - Ordem global dos circuitos (que define fases e numeração `C…`) passa a ser por `(unit, port)` quando há
   `manualPorts`; sem eles, igual à de hoje.
 
@@ -65,12 +66,12 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
 2. Circuitos automáticos e manuais sem porta: ocupam as portas livres por ordem `(unit 0, P1…), (unit 1, …)`,
    abrindo unidades conforme precisas. `unitsMain = max(unit) + 1`; `chainsPerUnit`/`tilesPerUnit` derivam da
    atribuição; `unitsNeeded` e `capacityWarn` como hoje (por tiles).
-3. `pct` da porta = `tiles / maxPort` (limitado a 100); `pct` da unidade = `tiles / ctrl.maxTiles` (pode passar
-   100 → aviso de capacidade, já existente).
+3. `pct` da porta = `tiles / maxPort` (limitado a 100). Por unidade só contagens (`tiles`, `ports`); a capacidade
+   da unidade fica no aviso `ctrl:capacidade` já existente.
 
 ### Draw — ferramenta Cablagem
 - Ao escolher Cablagem (vista muda para Sinal se estava em Plano) abre o painel: `Controladora` (segmentado
-  com `short`), separadores `Ctrl 1 · 62 %`…, chips `P1 · 75 %` (cor da porta, `aria-pressed` na
+  com `short`), separadores `Ctrl 1 · 12/16 portas`…, chips `P1 · 75 %` (cor da porta, `aria-pressed` na
   selecionada, `is-full` a 100 %, `is-auto` quando ocupada por um circuito automático, `is-free` vazia).
 - Selecionar uma porta e tocar num tile livre começa (ou continua, se a porta já tem circuito e o tile é vizinho
   do último) o circuito dessa porta; arrastar acrescenta vizinhos; não vizinho → nada (toast
