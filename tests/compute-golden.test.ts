@@ -46,7 +46,15 @@ function toInput(i: GoldenCase['input']): ProjectInput {
   };
 }
 
-describe.each(cases as unknown as GoldenCase[])('golden v1.6.0: $name', ({ input, output: g }) => {
+// 2.2: redundância por portas na mesma unidade (regra do dono). Mudança deliberada da regra, não uma regressão:
+// com redundância "Portas" uma unidade só precisa de controladora backup quando `portas − main < main`.
+// omega-10x5-mx40 (10 cadeias numa MX40 PRO de 20 portas) passa de unitsBackup 1 / units 2 (v1.6.0) para 0 / 1.
+// composite-ports e composite-suspenso (14 cadeias em 16 portas) continuam com unidade backup.
+const RULE_22: Record<string, { unitsBackup: number; units: number }> = {
+  'omega-10x5-mx40': { unitsBackup: 0, units: 1 },
+};
+
+describe.each(cases as unknown as GoldenCase[])('golden v1.6.0: $name', ({ name, input, output: g }) => {
   const r = compute(toInput(input), catalog);
 
   test('por ecrã', () => {
@@ -73,8 +81,10 @@ describe.each(cases as unknown as GoldenCase[])('golden v1.6.0: $name', ({ input
     expect(r.controller.portsBackup).toEqual(g.portsBackup);
     expect(r.controller.portsTotal).toEqual(g.portsTotal);
     expect(r.controller.unitsMain).toEqual(g.unitsMain);
-    expect(r.controller.unitsBackup).toEqual(g.unitsBackup);
-    expect(r.controller.units).toEqual(g.units);
+    const e = RULE_22[name] ?? { unitsBackup: g.unitsBackup, units: g.units };
+    expect(r.controller.unitsBackup).toEqual(e.unitsBackup);
+    expect(r.controller.units).toEqual(e.units);
+    expect(r.backupUnits).toEqual(r.controller.unitsBackup);
     expect(r.controller.chainsPerUnit).toEqual(g.chainsPerUnit);
     expect(r.controller.tilesPerUnit).toEqual(g.tilesPerUnit);
     expect(r.controller.capacityWarn).toBe(g.capacityWarn);

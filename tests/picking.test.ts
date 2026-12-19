@@ -169,8 +169,9 @@ test("ctrl:unidades com redundância 'ports' = unitsMain + unitsBackup", () => {
   const r = small('ports');
   const ctrl = byKey(pickingItems(r, catalog), 'ctrl:unidades')!;
   expect(ctrl.qty).toBe(r.controller.unitsMain + r.controller.unitsBackup);
-  expect(ctrl.qty).toBe(2);
-  expect(ctrl.qtyText).toBe('2 un');
+  // 2.2 (regra do dono): 1 cadeia e 1 backup cabem na mesma controladora, logo sem unidade backup.
+  expect(ctrl.qty).toBe(1);
+  expect(ctrl.qtyText).toBe('1 un');
 });
 
 test("ctrl:unidades sem redundância mantém unitsNeeded", () => {

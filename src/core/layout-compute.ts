@@ -32,6 +32,7 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
   const detected = detectScreens(layout);
   const manualScreens: number[] = [];
   const manualIdx: (number | null)[] = [];
+  const fromManual: boolean[] = [];
   const screens: ScreenResult[] = detected.map((s, si) => {
     const isManual = isManualScreen(s, manual);
     if (isManual) manualScreens.push(si);
@@ -46,10 +47,16 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
       // Mesmos circuitos e mesma ordem que `routeScreen`: os manuais que começam num tile do ecrã.
       const mine = new Set(s.cells);
       manual.forEach((m, k) => {
-        if (m.length > 0 && mine.has(m[0] as number)) manualIdx.push(layout.manualPorts?.[k] ?? null);
+        if (m.length > 0 && mine.has(m[0] as number)) {
+          manualIdx.push(layout.manualPorts?.[k] ?? null);
+          fromManual.push(true);
+        }
       });
     } else {
-      for (let k = 0; k < circuitPath.length; k++) manualIdx.push(null);
+      for (let k = 0; k < circuitPath.length; k++) {
+        manualIdx.push(null);
+        fromManual.push(false);
+      }
     }
     const sizes = circuitPath.map((x) => x.length);
     const unlinked = strictManual ? s.tt - sizes.reduce((a, n) => a + n, 0) : 0;
@@ -81,7 +88,7 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
 
   // Atribuição de portas sobre os circuitos pela ordem de entrada (ecrã a ecrã); regra antiga: sem redundância nas portas.
   const entry = screens.flatMap((s) => s.circuitSizes);
-  const assign = assignPorts(entry, manualIdx, ctrl, legacy ? 'none' : redundancy, layout.maxPort);
+  const assign = assignPorts(entry, manualIdx, ctrl, legacy ? 'none' : redundancy, layout.maxPort, fromManual);
   const r = assembleResult({ ...p, redundancy }, screens, brand, ctrl, c, { assign, newRule: !legacy });
   r.manualScreens = manualScreens;
   if (r.circuits.length === 0) {

@@ -239,7 +239,7 @@ test('9 e 12 cadeias com redundância "ports" numa MCTRL 4K: 1 unidade main + 1 
 test('manualPorts com null: o circuito ocupa a porta livre mais baixa como um automático', () => {
   const l: Layout = { ...L([0, 1, 24, 25, 4, 5]), manual: [[0, 1, 25, 24]], manualPorts: [null] };
   const m = computeLayout({ ...input, layout: l }, cat);
-  expect(m.ports.map((p) => [p.port, p.circuit, p.manual])).toEqual([[0, 0, false], [1, 1, false]]);
+  expect(m.ports.map((p) => [p.port, p.circuit, p.manual])).toEqual([[0, 0, true], [1, 1, false]]); // manual pela origem do circuito, mesmo sem porta pedida
   expect(m.layout!.manualPorts).toEqual([null]);
 });
 
@@ -249,6 +249,20 @@ test('Calculator (compute sem layout): uma porta por circuito, pela ordem', () =
   expect(p.ports.map((x) => [x.unit, x.port, x.circuit])).toEqual(p.circuits.map((_, i) => [0, i, i]));
   expect(p.controllerId).toBe(input.controllerId);
   expect(p.unitLoad).toEqual([{ tiles: p.tt, ports: p.circuits.length }]);
+});
+
+test("Calculator com redundância 'ports': r.controller.unitsBackup === r.backupUnits (regra do dono)", () => {
+  const few = compute({ ...input, redundancy: 'ports', screens: [{ wM: 5, hM: 3 }] }, cat);
+  expect(few.backupUnits).toBe(0);
+  expect(few.controller.unitsBackup).toBe(0);
+  expect(few.controller.units).toBe(few.controller.unitsMain);
+  expect(few.ports.some((p) => p.backupOf !== undefined)).toBe(true);
+  // 14 cadeias em 16 portas (golden composite-ports): 2 livres < 14 -> unidade backup
+  const many = compute({ ...input, redundancy: 'ports', screens: [{ wM: 12, hM: 4 }] }, cat);
+  expect(many.circuits.length).toBeGreaterThan(8);
+  expect(many.backupUnits).toBe(many.circuits.length > 8 ? 1 : 0);
+  expect(many.controller.unitsBackup).toBe(many.backupUnits);
+  for (const r of [few, many]) expect(r.controller.unitsBackup).toBe(r.backupUnits);
 });
 
 test('layout vazio: sem portas nem cargas', () => {

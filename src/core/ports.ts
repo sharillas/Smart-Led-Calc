@@ -43,6 +43,7 @@ const invalid = (): never => {
  *   backup nas portas livres da mesma unidade, por ordem crescente (`backupOf` = índice da main); senão a unidade
  *   conta em `backupUnits` (controladora backup 1:1, sem entradas de backup).
  * - `maxPort`: tiles por porta, para `pct = tiles / maxPort` (máx. 100).
+ * - `isManual[i]`: o circuito `i` vem de `layout.manual` (com ou sem porta pedida); ausente = manual só se tem porta pedida.
  */
 export function assignPorts(
   sizes: number[],
@@ -50,6 +51,7 @@ export function assignPorts(
   ctrl: Controller,
   redundancy: Redundancy = 'none',
   maxPort: number = MAX_PORT_MAX,
+  isManual?: boolean[],
 ): PortAssignment {
   const P = Math.max(1, Math.floor(ctrl.ports));
   const n = sizes.length;
@@ -82,7 +84,7 @@ export function assignPorts(
         circuit: i,
         tiles,
         pct: pctOf(tiles),
-        manual: manualIdx[i] !== null && manualIdx[i] !== undefined,
+        manual: isManual?.[i] ?? (manualIdx[i] !== null && manualIdx[i] !== undefined),
       };
       return info;
     })
