@@ -1,5 +1,5 @@
 import type { TilePos } from './routing';
-import { LAYOUT_COLS, MAX_PORT_MAX } from './types';
+import { LAYOUT_COLS, MAX_PORT_INDEX, MAX_PORT_MAX } from './types';
 import type { Controller, Redundancy } from './types';
 
 /**
@@ -69,10 +69,8 @@ export function assignPorts(
   for (let i = 0; i < n; i++) {
     const g = manualIdx[i];
     if (g === null || g === undefined) continue;
-    if (!Number.isInteger(g) || g < 0 || requested.has(g)) return invalid();
+    if (!Number.isInteger(g) || g < 0 || g >= MAX_PORT_INDEX || requested.has(g)) return invalid();
     requested.add(g);
-    // Uma unidade além do nº de circuitos nunca é precisa: o pedido conta como automático (e não aloca unidades à toa).
-    if (Math.floor(g / P) >= n) continue;
     placed.add(g);
     slot[i] = g;
   }

@@ -510,3 +510,229 @@ test('undo fecha o circuito aberto: o link seguinte comeca um circuito novo', ()
   expect(s.get().layout.manual).toEqual([[0]]);
   expect(s.link(2)).toBe('started');
 });
+
+// ---- Task 2 (2.2): controladora, porta selecionada e cable() ----
+
+const row = (n: number, start = 0): number[] => Array.from({ length: n }, (_, k) => start + k);
+
+test('defeitos: port null, unit 0; não vão para o rascunho', () => {
+  const mem = memStorage();
+  const s = createDrawStore({ layout: lineLayout([0, 1]) }, mem);
+  expect(s.get().port).toBeNull();
+  expect(s.get().unit).toBe(0);
+  s.selectPort(3);
+  s.setUnit(0);
+  s.flush();
+  const saved = JSON.parse(mem.getItem(DRAW_KEY) as string) as Record<string, unknown>;
+  expect('port' in saved).toBe(false);
+  expect('unit' in saved).toBe(false);
+});
+
+test('cable: porta 2 começa, acrescenta vizinho, salto não adjacente não muda nada', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 26]) }, null);
+  s.selectPort(2);
+  expect(s.cable(0)).toBe('started');
+  expect(s.get().layout.manual).toEqual([[0]]);
+  expect(s.get().layout.manualPorts).toEqual([2]);
+  expect(s.cable(1)).toBe('added');
+  expect(s.get().layout.manual).toEqual([[0, 1]]);
+  const before = s.get().layout;
+  expect(s.cable(26)).toBe('jump');
+  expect(s.lastReason).toBe('jump');
+  expect(s.get().layout).toBe(before);
+  expect(s.result().ports.find((p) => !p.backupOf && p.manual)).toMatchObject({ unit: 0, port: 2, tiles: 2 });
+});
+
+test('cable: 16 tiles enchem a porta, o 17.º devolve full (cap) e nada muda', () => {
+  const s = createDrawStore({ layout: lineLayout(row(17)) }, null);
+  s.selectPort(0);
+  for (let i = 0; i < 16; i++) expect(s.cable(i)).toBe(i === 0 ? 'started' : 'added');
+  const before = s.get().layout;
+  expect(s.cable(16)).toBe('full');
+  expect(s.lastReason).toBe('cap');
+  expect(s.get().layout).toBe(before);
+});
+
+test('cable: tile já ligado corta aí e a porta fica com o troço anterior; tile vazio ou fora da mesa é ignorado', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.selectPort(2);
+  s.cable(0);
+  s.cable(1);
+  s.cable(2);
+  expect(s.cable(1)).toBe('cut');
+  expect(s.get().layout.manual).toEqual([[0]]);
+  expect(s.get().layout.manualPorts).toEqual([2]);
+  expect(s.cable(50)).toBe('ignored');
+  expect(s.cable(-1)).toBe('ignored');
+  expect(s.cable(0)).toBe('cut'); // corta o 1.º tile: o circuito (e a porta) desaparece
+  expect(s.get().layout.manual).toBeUndefined();
+  expect(s.get().layout.manualPorts).toBeUndefined();
+});
+
+test('cable sem porta selecionada: usa a primeira porta livre da unidade visível e continua nela', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 5]) }, null);
+  expect(s.cable(0)).toBe('started');
+  expect(s.get().layout.manualPorts).toEqual([2]); // P1 e P2 estao ocupadas pelos automaticos: a primeira livre e a P3
+  expect(s.cable(1)).toBe('added'); // continua na mesma porta, não abre outra
+  expect(s.get().layout.manual).toEqual([[0, 1]]);
+  s.selectPort(null);
+  expect(s.cable(5)).toBe('started');
+  expect(s.get().layout.manualPorts).toEqual([2, 1]); // o ecrã A já ocupa a P3; o B (automático) passa para a P1 e a P2 é a primeira livre
+});
+
+test('cable sem porta: a unidade visível decide (Ctrl 2 -> porta 16)', () => {
+  const s = createDrawStore({}, null);
+  s.setUnit(1);
+  expect(s.get().unit).toBe(0); // mesa vazia: só a unidade 0
+  const t = createDrawStore({ layout: lineLayout([0, 5]) }, null);
+  t.selectPort(0);
+  t.cable(0);
+  t.setUnit(1);
+  expect(t.get().unit).toBe(1);
+  t.selectPort(null);
+  expect(t.cable(5)).toBe('started');
+  expect(t.get().layout.manualPorts).toEqual([0, 16]);
+});
+
+test('cable numa porta ocupada por um circuito automático: converte-o em manual nessa porta e aplica a regra', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2, 3, 30]) }, null);
+  expect(s.result().ports.map((p) => [p.unit, p.port, p.manual])).toEqual([[0, 0, false], [0, 1, false]]);
+  s.selectPort(0);
+  // salto para outro ecrã: nada converte
+  const before = s.get().layout;
+  expect(s.cable(30)).toBe('jump');
+  expect(s.get().layout).toBe(before);
+  // tile do próprio circuito automático: passa a manual na porta 0 e recomeça aí
+  expect(s.cable(2)).toBe('started');
+  expect(s.get().layout.manual).toEqual([[2]]);
+  expect(s.get().layout.manualPorts).toEqual([0]);
+  expect(s.cable(3)).toBe('added');
+  expect(s.cable(1)).toBe('jump'); // vizinho de 2 mas o último é 3
+  expect(s.get().layout.manual).toEqual([[2, 3]]);
+  expect(s.get().layout.manualPorts).toEqual([0]);
+});
+
+test('cable: converter um circuito automático deixa os outros circuitos automáticos do mesmo ecrã por ligar', () => {
+  // 4 tiles com maxPort 3: circuitos automáticos [0,1,2] (P1) e [3] (P2) do mesmo ecrã
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2, 3], 3) }, null);
+  s.selectPort(1);
+  expect(s.cable(3)).toBe('started');
+  expect(s.get().layout.manual).toEqual([[3]]);
+  expect(s.get().layout.manualPorts).toEqual([1]);
+  expect(s.cable(2)).toBe('added'); // 2 ficou por ligar e é vizinho do último
+});
+
+test('cable: porta pedida por um manual sem porta (null) fica com essa porta ao ser editada', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2], 16, [[0, 1]]) }, null);
+  s.selectPort(0); // o manual sem porta pedida ocupa a P1
+  expect(s.cable(2)).toBe('added');
+  expect(s.get().layout.manual).toEqual([[0, 1, 2]]);
+  expect(s.get().layout.manualPorts).toEqual([0]);
+});
+
+test('setController: grava, mantém o número global da porta e recalcula unidade/porta; id desconhecido ignorado', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1]) }, null);
+  s.selectPort(12);
+  s.cable(0);
+  s.cable(1);
+  expect(s.result().ports[0]).toMatchObject({ unit: 0, port: 12 });
+  s.setController('r5'); // 8 portas: 12 = (1, 4)
+  expect(s.get().layout.controllerId).toBe('r5');
+  expect(s.get().layout.manualPorts).toEqual([12]);
+  expect(s.result().controllerId).toBe('r5');
+  expect(s.portsView().ports.find((p) => p.manual)).toMatchObject({ unit: 1, port: 4 });
+  s.setController('nao-existe');
+  expect(s.get().layout.controllerId).toBe('r5');
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.controllerId).toBeUndefined();
+  expect(s.result().controllerId).toBe('mctrl4k');
+});
+
+test('undo repõe manualPorts depois de cable, resetManual, setRedundancy', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1]) }, null);
+  s.selectPort(4);
+  s.cable(0);
+  s.cable(1);
+  expect(s.get().layout.manualPorts).toEqual([4]);
+  s.undo();
+  expect(s.get().layout.manual).toEqual([[0]]);
+  expect(s.get().layout.manualPorts).toEqual([4]);
+  s.cable(1);
+  s.resetManual();
+  expect(s.get().layout.manual).toBeUndefined();
+  expect(s.get().layout.manualPorts).toBeUndefined();
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.manualPorts).toEqual([4]);
+  s.setRedundancy('ports');
+  expect(s.get().layout.redundancy).toBe('ports');
+  expect(s.result().ports.some((p) => p.backupOf !== undefined)).toBe(true);
+  s.undo();
+  expect(s.get().layout.redundancy).toBeUndefined();
+});
+
+test('um traço de cable (begin + vários cable + end) = 1 entrada no histórico', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.selectPort(3);
+  s.beginStroke();
+  s.cable(0);
+  s.cable(1);
+  s.cable(2);
+  s.endStroke();
+  expect(s.get().layout.manual).toEqual([[0, 1, 2]]);
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.manual).toBeUndefined();
+  expect(s.get().layout.manualPorts).toBeUndefined();
+  expect(s.canUndo()).toBe(false);
+});
+
+test('rascunho: controllerId, redundancy e manualPorts persistem; port e unit voltam ao defeito', () => {
+  const mem = memStorage();
+  const a = createDrawStore({ layout: lineLayout([0, 1]) }, mem);
+  a.setController('mx40pro');
+  a.setRedundancy('unit');
+  a.selectPort(5);
+  a.cable(0);
+  a.cable(1);
+  a.flush();
+  const b = createDrawStore({}, mem);
+  expect(b.get().layout.controllerId).toBe('mx40pro');
+  expect(b.get().layout.redundancy).toBe('unit');
+  expect(b.get().layout.manualPorts).toEqual([5]);
+  expect(b.get().port).toBeNull();
+  expect(b.get().unit).toBe(0);
+});
+
+test('compatibilidade: link() com manualPorts mantém o alinhamento; pintar/apagar também', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 5, 6]) }, null);
+  s.selectPort(7);
+  s.cable(0);
+  s.cable(1);
+  expect(s.link(5)).toBe('started');
+  expect(s.get().layout.manualPorts).toEqual([7, null]);
+  s.linkEnd();
+  s.paint(1, false); // o circuito [0,1] perde o 1
+  expect(s.get().layout.manual).toEqual([[0], [5]]);
+  expect(s.get().layout.manualPorts).toEqual([7, null]);
+  s.paint(0, false); // [0] desaparece com a sua porta
+  expect(s.get().layout.manual).toEqual([[5]]);
+  expect(s.get().layout.manualPorts).toEqual([null]);
+});
+
+test('selectPort/setUnit validam; portsView devolve unidades, cargas e portas', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.selectPort(2);
+  expect(s.get().port).toBe(2);
+  s.selectPort(-3);
+  s.selectPort(1.5);
+  expect(s.get().port).toBe(2);
+  s.selectPort(null);
+  expect(s.get().port).toBeNull();
+  s.setUnit(-1);
+  s.setUnit(0.5);
+  expect(s.get().unit).toBe(0);
+  const v = s.portsView();
+  expect(v.unitsMain).toBe(1);
+  expect(v.units).toEqual([{ tiles: 3, ports: 1 }]);
+  expect(v.ports).toHaveLength(1);
+  expect(createDrawStore({}, null).portsView()).toEqual({ unitsMain: 0, units: [], ports: [] });
+});

@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { assignPorts, coordLabel, portLabel, tileLabel, unitLoads } from '../src/core/ports';
+import { MAX_PORT_INDEX } from '../src/core/types';
 import { controllerById, getCatalog } from '../src/data/catalog';
 
 const cat = getCatalog();
@@ -62,6 +63,11 @@ test('porta 20 com 16 portas = unidade 2, porta 5; duplicada lança', () => {
   expect(pos(a)).toEqual([[0, 0], [1, 4]]);
   expect(a.unitsMain).toBe(2);
   expect(() => assignPorts([8, 8], [3, 3], mctrl4k)).toThrow(RangeError);
+  // um circuito so pedido na Ctrl 2 fica na Ctrl 2 (a Ctrl 1 pode ficar vazia)
+  const lone = assignPorts([8], [20], mctrl4k);
+  expect(pos(lone)).toEqual([[1, 4]]);
+  expect(lone.unitsMain).toBe(2);
+  expect(unitLoads(lone.ports, mctrl4k, lone.unitsMain)).toEqual([{ tiles: 0, ports: 0 }, { tiles: 8, ports: 1 }]);
   expect(() => assignPorts([8, 8], [3, 3], mctrl4k)).toThrow('Layout inválido');
 });
 
@@ -153,12 +159,10 @@ test('sem circuitos', () => {
   expect(a).toEqual({ ports: [], order: [], unitsMain: 0, backupUnits: 0 });
 });
 
-test('porta pedida numa unidade além do nº de circuitos conta como automática (sem alocar unidades)', () => {
-  const a = assignPorts([8], [1e9], mctrl4k);
-  expect(pos(a)).toEqual([[0, 0]]);
-  expect(a.unitsMain).toBe(1);
-  const b = assignPorts([8, 8], [2 ** 40, null], mctrl4k);
-  expect(pos(b)).toEqual([[0, 0], [0, 1]]);
-  // duplicadas continuam a lançar, mesmo fora do intervalo útil
+test('porta pedida fora do limite global (MAX_PORT_INDEX) lança em vez de alocar milhões de unidades', () => {
+  expect(() => assignPorts([8], [1e9], mctrl4k)).toThrow('Layout inválido');
+  expect(() => assignPorts([8, 8], [2 ** 40, null], mctrl4k)).toThrow(RangeError);
   expect(() => assignPorts([8, 8], [1e9, 1e9], mctrl4k)).toThrow('Layout inválido');
+  // o limite é inclusivo do último índice válido
+  expect(() => assignPorts([8], [MAX_PORT_INDEX], mctrl4k)).toThrow(RangeError);
 });

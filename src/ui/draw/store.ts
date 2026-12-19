@@ -1,17 +1,33 @@
 import { computeLayout } from '../../core/layout-compute';
-import { normalizeLayout, pruneManual } from '../../core/layout';
-import { LAYOUT_COLS, LAYOUT_ROWS, MAX_PORT_MAX, MAX_PORT_MIN } from '../../core/types';
-import type { Catalog, Layout, Pack, ProjectResult } from '../../core/types';
-import { defaultController, getCatalog } from '../../data/catalog';
+import { detectScreens, normalizeLayout, pruneManualPorts } from '../../core/layout';
+import type { PortInfo, UnitLoad } from '../../core/ports';
+import { LAYOUT_COLS, LAYOUT_ROWS, MAX_PORT_INDEX, MAX_PORT_MAX, MAX_PORT_MIN } from '../../core/types';
+import type { Catalog, Layout, Pack, ProjectResult, Redundancy } from '../../core/types';
+import { controllerById, defaultController, getCatalog } from '../../data/catalog';
 
-/** `move`: a mesa só desliza (toque), não pinta. `link`: desenha os circuitos à mão (tile a tile). */
+/** `move`: a mesa só desliza (toque), não pinta. `link`: Cablagem (porta + cabo tile a tile; o id mantém-se por compatibilidade). */
 export type DrawTool = 'paint' | 'erase' | 'link' | 'move';
 /** Resultado de `link(i)`: tile acrescentado, circuito novo, circuito cortado, circuito fechado, nada feito. */
 export type LinkResult = 'added' | 'started' | 'cut' | 'closed' | 'ignored';
+/** Resultado de `cable(i)`: tile acrescentado, circuito novo na porta, cortado, ignorado, porta cheia, salto não adjacente. */
+export type CableResult = 'added' | 'started' | 'cut' | 'ignored' | 'full' | 'jump';
 export type DrawView = 'plano' | 'sinal' | 'power';
 /** Projeto do Setup que esta mesa edita (`#draw/<id>` ou depois de "Atualizar no Setup"). */
 export type DrawEditing = { id: string; name: string };
-export type DrawState = { layout: Layout; brandId: string; tool: DrawTool; view: DrawView; name: string; editing: DrawEditing | null };
+/**
+ * `port`: porta global selecionada na Cablagem (`unit * ctrl.ports + port`, 0-based) e `unit`: separador de unidade
+ * visível. Nenhum dos dois vai para o rascunho.
+ */
+export type DrawState = {
+  layout: Layout;
+  brandId: string;
+  tool: DrawTool;
+  view: DrawView;
+  name: string;
+  editing: DrawEditing | null;
+  port: number | null;
+  unit: number;
+};
 
 function readEditing(v: unknown): DrawEditing | null {
   if (typeof v !== 'object' || v === null) return null;
@@ -27,17 +43,20 @@ const NAME_MAX = 120;
 const HISTORY_MAX = 50;
 const TOOLS: DrawTool[] = ['paint', 'erase', 'link', 'move'];
 const VIEWS: DrawView[] = ['plano', 'sinal', 'power'];
+const REDUNDANCIES: Redundancy[] = ['none', 'ports', 'unit'];
 
 function emptyLayout(): Layout {
   return { cols: LAYOUT_COLS, rows: LAYOUT_ROWS, cells: [], maxPort: MAX_PORT_MAX, pack: 'h' };
 }
 
-/** Layout com `manual` saneado por `pruneManual`; sem circuitos a chave desaparece (nunca `manual: []`). */
+/** Layout com `manual`/`manualPorts` saneados por `pruneManualPorts`; sem circuitos as chaves desaparecem (nunca `manual: []`). */
 function pruned(l: Layout): Layout {
-  const m = pruneManual(l);
+  const pr = pruneManualPorts(l);
   const out: Layout = { ...l };
   delete out.manual;
-  if (m) out.manual = m;
+  delete out.manualPorts;
+  if (pr.manual) out.manual = pr.manual;
+  if (pr.manualPorts) out.manualPorts = pr.manualPorts;
   return out;
 }
 
@@ -59,7 +78,7 @@ function defaultStorage(): Storage | null {
 
 const brandIn = (catalog: Catalog) => (id: unknown): id is string => typeof id === 'string' && catalog.brands.some((b) => b.id === id);
 
-/** Lê o rascunho; com a mesa inválida ignora-o todo, campos soltos inválidos caem para o defeito. */
+/** Lê o rascunho; com a mesa inválida ignora-o todo, campos soltos inválidos caem para o defeito. `port`/`unit` não se leem. */
 function readDraft(storage: Storage | null, hasBrand: (id: unknown) => id is string): Partial<DrawState> {
   if (!storage) return {};
   try {
@@ -96,6 +115,8 @@ export function createDrawStore(
     view: 'sinal',
     name: '',
     editing: null,
+    port: null,
+    unit: 0,
     ...draft,
     ...(opts?.coarse ? { tool: 'move' as const } : {}),
     ...initial,
@@ -114,6 +135,25 @@ export function createDrawStore(
   let stroke: { base: Layout; pushed: boolean } | null = null;
 
   const sameLayout = (a: Layout, b: Layout): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+  /** Resultado do core para uma mesa; só recalcula quando a mesa ou a marca mudam. */
+  function resultOf(layout: Layout, brandId: string): ProjectResult {
+    if (memo && memo.layout === layout && memo.brandId === brandId) return memo.r;
+    const r = computeLayout(
+      {
+        brandId,
+        controllerId: defaultController(catalog).id,
+        mount: 'chao',
+        redundancy: 'none',
+        gapM: 0,
+        screens: [],
+        layout,
+      },
+      catalog,
+    );
+    memo = { layout, brandId, r };
+    return r;
+  }
 
   function pushPast(l: Layout): void {
     past.push(l);
@@ -145,7 +185,8 @@ export function createDrawStore(
     }
     if (!storage) return;
     try {
-      storage.setItem(DRAW_KEY, JSON.stringify(state));
+      // `port` e `unit` são só da sessão: ficam de fora do rascunho.
+      storage.setItem(DRAW_KEY, JSON.stringify({ ...state, port: undefined, unit: undefined }));
     } catch {
       // Sem espaço / modo privado: o rascunho só vive nesta sessão.
     }
@@ -167,6 +208,10 @@ export function createDrawStore(
     if (!hasBrand(next.brandId)) next.brandId = state.brandId;
     if (!TOOLS.includes(next.tool)) next.tool = state.tool;
     if (!VIEWS.includes(next.view)) next.view = state.view;
+    if (next.port !== null && !(Number.isInteger(next.port) && next.port >= 0 && next.port < MAX_PORT_INDEX)) next.port = state.port;
+    if (!Number.isInteger(next.unit) || next.unit < 0) next.unit = state.unit;
+    // O separador visível nunca passa da unidade seguinte à última com circuitos (a "nova" unidade).
+    if (p.layout !== undefined && next.unit > 0) next.unit = Math.min(next.unit, resultOf(next.layout, next.brandId).unitLoad.length);
     next.name = String(next.name).slice(0, NAME_MAX);
     const same = (Object.keys(next) as (keyof DrawState)[]).every((k) => next[k] === state[k]);
     if (!same) commit(next);
@@ -174,12 +219,21 @@ export function createDrawStore(
 
   const setLayout = (patch: Partial<Layout>): void => setRecorded({ layout: pruned({ ...state.layout, ...patch }) });
 
-  /** Grava `manual` (sem a chave quando não há circuitos) e notifica. */
-  const setManual = (manual: number[][]): void => {
+  /**
+   * Grava `manual` e as portas pedidas (paralelas; sem `ports` e sem `manualPorts` anteriores não cria portas),
+   * deitando fora os circuitos vazios com a sua porta. Sem circuitos as chaves desaparecem. `extra` entra na mesma mudança.
+   */
+  const setCircuits = (manual: number[][], ports?: (number | null)[], extra: Partial<DrawState> = {}): void => {
     const l: Layout = { ...state.layout };
     delete l.manual;
-    if (manual.length) l.manual = manual;
-    setRecorded({ layout: l });
+    delete l.manualPorts;
+    const keep = manual.map((c) => c.length > 0);
+    const m = manual.filter((_, k) => keep[k]);
+    if (m.length) {
+      l.manual = m;
+      if (ports) l.manualPorts = ports.filter((_, k) => keep[k]);
+    }
+    setRecorded({ ...extra, layout: l });
   };
 
   return {
@@ -230,7 +284,25 @@ export function createDrawStore(
     setPack(p: Pack): void {
       if ((p === 'h' || p === 'v') && p !== state.layout.pack) setLayout({ pack: p });
     },
-    /** Mudar de ferramenta fecha o circuito aberto; Ligar não se vê no Plano, por isso passa para Sinal. */
+    /** Controladora do layout (id do catálogo; desconhecido é ignorado). As portas globais mantêm o número. */
+    setController(id: string): void {
+      if (!catalog.controllers.some((c) => c.id === id)) return;
+      if (state.layout.controllerId !== id) setLayout({ controllerId: id });
+    },
+    /** Redundância do layout (a mesma do projeto no Setup). */
+    setRedundancy(r: Redundancy): void {
+      if (REDUNDANCIES.includes(r) && state.layout.redundancy !== r) setLayout({ redundancy: r });
+    },
+    /** Porta global selecionada na Cablagem (`unit * ctrl.ports + port`), ou `null`; valores inválidos são ignorados. */
+    selectPort(g: number | null): void {
+      if (g === null || (Number.isInteger(g) && g >= 0 && g < MAX_PORT_INDEX)) set({ port: g });
+    },
+    /** Separador de unidade visível (0-based, até à unidade seguinte à última com circuitos). */
+    setUnit(u: number): void {
+      if (!Number.isInteger(u) || u < 0) return;
+      set({ unit: Math.min(u, resultOf(state.layout, state.brandId).unitLoad.length) });
+    },
+    /** Mudar de ferramenta fecha o circuito aberto; Cablagem não se vê no Plano, por isso passa para Sinal. */
     setTool(tool: DrawTool): void {
       open = null;
       set(tool === 'link' && state.view === 'plano' ? { tool, view: 'sinal' } : { tool });
@@ -239,10 +311,11 @@ export function createDrawStore(
       return lastReason;
     },
     /**
-     * Ligar: toque (ou passo de um arrasto) no tile `i`.
+     * Ligar (2.1.1, mantido por compatibilidade): toque (ou passo de um arrasto) no tile `i`.
      * `closed` tile vazio fecha o circuito aberto; `cut` tile já ligado trunca o circuito antes dele (e fecha);
      * `added` continua o circuito aberto (tile 4-adjacente ao último e abaixo do limite por porta);
      * `started` começa um circuito novo (`lastReason`: `cap` limite por porta, `jump` não adjacente, `null` sem circuito aberto).
+     * Com `manualPorts` no layout o circuito novo fica sem porta pedida (`null`).
      */
     link(i: number): LinkResult {
       lastReason = null;
@@ -253,11 +326,12 @@ export function createDrawStore(
         return 'closed';
       }
       const manual = (l.manual ?? []).map((c) => [...c]);
+      const ports = l.manualPorts ? [...l.manualPorts] : undefined;
       const ci = manual.findIndex((c) => c.includes(i));
       if (ci >= 0) {
         const c = manual[ci] as number[];
         manual[ci] = c.slice(0, c.indexOf(i));
-        setManual(manual.filter((x) => x.length > 0));
+        setCircuits(manual, ports);
         open = null;
         return 'cut';
       }
@@ -267,14 +341,15 @@ export function createDrawStore(
         if (cur.length < l.maxPort) {
           cur.push(i);
           const keep = open;
-          setManual(manual);
+          setCircuits(manual, ports);
           open = keep;
           return 'added';
         }
         lastReason = 'cap';
       } else if (cur && last !== undefined) lastReason = 'jump';
       manual.push([i]);
-      setManual(manual);
+      ports?.push(null);
+      setCircuits(manual, ports);
       open = manual.length - 1;
       return 'started';
     },
@@ -282,12 +357,98 @@ export function createDrawStore(
     linkEnd(): void {
       open = null;
     },
-    /** Volta à serpentina automática: apaga o desenho manual. */
+    /**
+     * Cablagem: toque (ou passo de um arrasto) no tile `i` com a porta selecionada `state.port`.
+     * `ignored` tile fora da mesa ou vazio; `cut` tile já ligado trunca o circuito antes dele (o circuito vazio desaparece com a porta);
+     * depois, na porta `g` (a selecionada, ou a primeira livre da unidade visível — que passa a selecionada):
+     * circuito dessa porta e último tile vizinho de `i` → `added`; porta cheia (`maxPort`) → `full` (`lastReason` `cap`);
+     * não vizinho → `jump` (`lastReason` `jump`, nada muda); porta ocupada por um circuito automático → esse circuito
+     * passa a manual nessa porta e aplica-se a regra (se `i` já era desse circuito, recomeça aí: `started`); livre → `started`.
+     */
+    cable(i: number): CableResult {
+      lastReason = null;
+      const l = state.layout;
+      if (!Number.isInteger(i) || i < 0 || i >= LAYOUT_COLS * LAYOUT_ROWS || !l.cells.includes(i)) return 'ignored';
+      const manual = (l.manual ?? []).map((c) => [...c]);
+      const ports: (number | null)[] = manual.map((_, k) => l.manualPorts?.[k] ?? null);
+      const cutAt = (ci: number): 'cut' => {
+        const c = manual[ci] as number[];
+        manual[ci] = c.slice(0, c.indexOf(i));
+        setCircuits(manual, ports);
+        return 'cut';
+      };
+      const hit = manual.findIndex((c) => c.includes(i));
+      if (hit >= 0) return cutAt(hit);
+
+      const r = resultOf(l, state.brandId);
+      const P = Math.max(1, controllerById(catalog, r.controllerId).ports);
+      const mains = r.ports.filter((p) => p.backupOf === undefined);
+      let g = state.port;
+      let adopt = false;
+      if (g === null) {
+        const used = new Set(mains.map((p) => p.unit * P + p.port));
+        for (let q = 0; q < P && g === null; q++) if (!used.has(state.unit * P + q)) g = state.unit * P + q;
+        if (g === null || g >= MAX_PORT_INDEX) {
+          lastReason = 'cap';
+          return 'full';
+        }
+        adopt = true;
+      }
+      const extra: Partial<DrawState> = adopt ? { port: g } : {};
+
+      let k = ports.indexOf(g);
+      if (k < 0) {
+        const entry = mains.find((p) => p.unit * P + p.port === g);
+        if (entry) {
+          const box = detectScreens(l)[entry.screen];
+          const cellsOf = (p: PortInfo): number[] =>
+            box ? (p.path ?? []).map((t) => (box.minRow + t.row) * l.cols + box.minCol + t.col) : [];
+          if (entry.manual) {
+            // Circuito manual sem porta pedida: passa a ter a que lhe coube.
+            const first = cellsOf(entry)[0];
+            k = manual.findIndex((c) => c[0] === first);
+            if (k >= 0) ports[k] = g;
+          } else {
+            // Automático: só este circuito passa a manual na sua porta (o ecrã fica manual, como na 2.1.2: os outros
+            // circuitos automáticos do ecrã ficam por ligar). Se `i` já era dele, recomeça aí; se era de outro, salta.
+            k = manual.length;
+            manual.push(cellsOf(entry));
+            ports.push(g);
+            const again = manual.findIndex((c) => c.includes(i));
+            if (again === k) {
+              manual[k] = [i];
+              setCircuits(manual, ports, extra);
+              return 'started';
+            }
+          }
+        }
+      }
+      if (k >= 0) {
+        const c = manual[k] as number[];
+        const last = c[c.length - 1];
+        if (c.length >= l.maxPort) {
+          lastReason = 'cap';
+          return 'full';
+        }
+        if (last !== undefined && !adjacent(last, i)) {
+          lastReason = 'jump';
+          return 'jump';
+        }
+        c.push(i);
+        setCircuits(manual, ports, extra);
+        return 'added';
+      }
+      manual.push([i]);
+      ports.push(g);
+      setCircuits(manual, ports, extra);
+      return 'started';
+    },
+    /** Volta à serpentina automática: apaga o desenho manual (e as portas pedidas). */
     resetManual(): void {
       open = null;
-      if (state.layout.manual) setManual([]);
+      if (state.layout.manual || state.layout.manualPorts) setCircuits([]);
     },
-    /** Abre um traco: varias mudancas seguidas (paint/link) ate `endStroke` = 1 entrada no historico. */
+    /** Abre um traco: varias mudancas seguidas (paint/link/cable) ate `endStroke` = 1 entrada no historico. */
     beginStroke(): void {
       stroke = { base: state.layout, pushed: false };
     },
@@ -302,7 +463,7 @@ export function createDrawStore(
       past.pop();
       set({ layout: s.base });
     },
-    /** Repoe a mesa anterior (incl. `manual`); `false` se nao havia nada para anular. */
+    /** Repoe a mesa anterior (incl. `manual`/`manualPorts`/controladora/redundancia); `false` se nao havia nada para anular. */
     undo(): boolean {
       stroke = null;
       const prev = past.pop();
@@ -317,21 +478,12 @@ export function createDrawStore(
     setName: (name: string): void => set({ name }),
     /** Resultado do core para a mesa atual; só recalcula quando a mesa ou a marca mudam. */
     result(): ProjectResult {
-      if (memo && memo.layout === state.layout && memo.brandId === state.brandId) return memo.r;
-      const r = computeLayout(
-        {
-          brandId: state.brandId,
-          controllerId: defaultController(catalog).id,
-          mount: 'chao',
-          redundancy: 'none',
-          gapM: 0,
-          screens: [],
-          layout: state.layout,
-        },
-        catalog,
-      );
-      memo = { layout: state.layout, brandId: state.brandId, r };
-      return r;
+      return resultOf(state.layout, state.brandId);
+    },
+    /** Unidades main, carga por unidade e portas atribuídas (main e backup) da mesa atual. */
+    portsView(): { unitsMain: number; units: UnitLoad[]; ports: PortInfo[] } {
+      const r = resultOf(state.layout, state.brandId);
+      return { unitsMain: r.unitLoad.length, units: r.unitLoad, ports: r.ports };
     },
     /** Grava já o rascunho (ex.: ao sair da página). */
     flush,
