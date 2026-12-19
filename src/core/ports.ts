@@ -37,8 +37,9 @@ const invalid = (): never => {
  * Atribui uma porta a cada circuito.
  * - `sizes[i]`: tiles do circuito `i` (ordem de entrada); `manualIdx[i]`: porta global pedida (`unit * ctrl.ports + port`,
  *   0-based) ou `null`/ausente (automático). Pedidas duplicadas → `RangeError('Layout inválido')`.
- * - As main enchem as portas de cada unidade por ordem, até `ctrl.ports`: os pedidos ficam onde pedem (o manual ganha
- *   sempre), os restantes ocupam as portas livres mais baixas, abrindo uma unidade nova só quando a atual está cheia.
+ * - Unidades como na v1.6.0: `max(1, ceil(main / ports))` (mais se uma porta pedida cair além), main automáticas
+ *   equilibradas entre elas (resto para as primeiras); os pedidos ficam onde pedem (o manual ganha sempre) e os
+ *   automáticos ocupam as portas livres mais baixas da sua unidade.
  * - Redundância `'ports'`, por unidade com `m` main: se `ports − m ≥ m`, cada main (por ordem de porta) ganha uma
  *   backup nas portas livres da mesma unidade, por ordem crescente (`backupOf` = índice da main); senão a unidade
  *   conta em `backupUnits` (controladora backup 1:1, sem entradas de backup).
@@ -64,13 +65,44 @@ export function assignPorts(
     requested.add(g);
     slot[i] = g;
   }
+  // Unidades como na v1.6.0: o mínimo que cabe (`ceil(mains / ports)`, mais se uma porta pedida cair numa unidade
+  // posterior) e os automáticos equilibrados entre elas (resto para as primeiras); os pedidos ficam fixos.
+  const autos: number[] = [];
+  for (let i = 0; i < n; i++) if (slot[i] === null) autos.push(i);
+  let units = Math.max(1, Math.ceil(n / P));
+  for (const g of requested) units = Math.max(units, Math.floor(g / P) + 1);
+  let want: number[] = [];
+  let fixed: number[] = [];
+  for (;;) {
+    fixed = new Array<number>(units).fill(0);
+    for (const g of requested) fixed[Math.floor(g / P)] = (fixed[Math.floor(g / P)] ?? 0) + 1;
+    const base = Math.floor(n / units);
+    const rem = n % units;
+    want = Array.from({ length: units }, (_, u) => Math.min(P - (fixed[u] ?? 0), Math.max(0, base + (u < rem ? 1 : 0) - (fixed[u] ?? 0))));
+    let sum = want.reduce((a, b) => a + b, 0);
+    for (let u = units - 1; u >= 0 && sum > autos.length; u--) {
+      const cut = Math.min(want[u] ?? 0, sum - autos.length);
+      want[u] = (want[u] ?? 0) - cut;
+      sum -= cut;
+    }
+    for (let u = 0; u < units && sum < autos.length; u++) {
+      const add = Math.min(P - (fixed[u] ?? 0) - (want[u] ?? 0), autos.length - sum);
+      want[u] = (want[u] ?? 0) + add;
+      sum += add;
+    }
+    if (sum === autos.length) break;
+    units++;
+  }
   const taken = new Set<number>(requested);
-  let cursor = 0;
-  for (let i = 0; i < n; i++) {
-    if (slot[i] !== null) continue;
-    while (taken.has(cursor)) cursor++;
-    slot[i] = cursor;
-    taken.add(cursor);
+  let next = 0;
+  for (let u = 0; u < units; u++) {
+    let q = 0;
+    for (let k = 0; k < (want[u] ?? 0); k++) {
+      while (taken.has(u * P + q)) q++;
+      const g = u * P + q;
+      taken.add(g);
+      slot[autos[next++] as number] = g;
+    }
   }
 
   const cap = Math.max(1, maxPort);

@@ -37,11 +37,24 @@ test('maxPort altera a percentagem', () => {
   expect(assignPorts([20], [null], mctrl4k, 'none', 16).ports[0]!.pct).toBe(100);
 });
 
-test('17 circuitos de 8 numa MCTRL 4K: 2 unidades, o 17.º em (1,0)', () => {
+test('17 circuitos de 8 numa MCTRL 4K: 2 unidades equilibradas [9,8] como na v1.6.0', () => {
   const a = assignPorts(Array<number>(17).fill(8), Array<number | null>(17).fill(null), mctrl4k);
   expect(a.unitsMain).toBe(2);
-  expect([a.ports[16]!.unit, a.ports[16]!.port]).toEqual([1, 0]);
-  expect(unitLoads(a.ports, mctrl4k, a.unitsMain)).toEqual([{ tiles: 128, ports: 16 }, { tiles: 8, ports: 1 }]);
+  expect([a.ports[8]!.unit, a.ports[8]!.port]).toEqual([0, 8]);
+  expect([a.ports[9]!.unit, a.ports[9]!.port]).toEqual([1, 0]);
+  expect([a.ports[16]!.unit, a.ports[16]!.port]).toEqual([1, 7]);
+  expect(unitLoads(a.ports, mctrl4k, a.unitsMain)).toEqual([{ tiles: 72, ports: 9 }, { tiles: 64, ports: 8 }]);
+});
+
+test('12 cadeias: uma unidade (12 <= 16); 22 cadeias: [11,11]; porta pedida numa unidade posterior abre-a', () => {
+  const twelve = assignPorts(Array<number>(12).fill(8), Array<number | null>(12).fill(null), mctrl4k);
+  expect(twelve.unitsMain).toBe(1);
+  const t = assignPorts(Array<number>(22).fill(8), Array<number | null>(22).fill(null), mctrl4k);
+  expect(unitLoads(t.ports, mctrl4k, t.unitsMain).map((u) => u.ports)).toEqual([11, 11]);
+  const m = assignPorts([8, 8, 8], [null, null, 16], mctrl4k); // manual em (1,0): 3 mains -> 2 unidades [2,1]
+  expect(m.unitsMain).toBe(2);
+  expect(pos(m)).toEqual([[0, 0], [0, 1], [1, 0]]);
+  expect(m.ports[2]!.manual).toBe(true);
 });
 
 test('porta 20 com 16 portas = unidade 2, porta 5; duplicada lança', () => {
@@ -96,15 +109,14 @@ test("redundância 'ports': 9 e 12 cadeias -> 1 unidade main e 1 backup unit (se
   }
 });
 
-test("redundância 'ports': 17 cadeias -> Ctrl 1 com 16 main (backup unit), Ctrl 2 com 1 main + backup em (1,1)", () => {
+test("redundância 'ports': 17 cadeias -> [9,8]: Ctrl 1 (7 livres < 9) com backup unit, Ctrl 2 com backups (1,8..15)", () => {
   const { sizes, idx } = chains(17);
   const a = assignPorts(sizes, idx, mctrl4k, 'ports');
   expect(a.unitsMain).toBe(2);
   expect(a.backupUnits).toBe(1);
   expect(mainsOf(a).length).toBe(17);
-  expect(backups(a)).toEqual([[1, 1]]);
-  expect(a.ports[a.ports.length - 1]!.backupOf).toBe(16);
-  expect(unitLoads(a.ports, mctrl4k, a.unitsMain)).toEqual([{ tiles: 256, ports: 16 }, { tiles: 16, ports: 1 }]);
+  expect(backups(a)).toEqual([8, 9, 10, 11, 12, 13, 14, 15].map((q) => [1, q]));
+  expect(unitLoads(a.ports, mctrl4k, a.unitsMain)).toEqual([{ tiles: 144, ports: 9 }, { tiles: 128, ports: 8 }]);
 });
 
 test("redundância 'ports': porta manual 12 fica em (0,12); a backup vai para a primeira livre", () => {

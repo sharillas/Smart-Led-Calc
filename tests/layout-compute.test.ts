@@ -207,13 +207,13 @@ test("legacyRouting: 3 reproduz a regra 2.1.2 (backup sempre em unidade própria
   expect(m.backupUnits).toBe(1);
 });
 
-test('17 circuitos de 8: 16 + 1 portas por unidade; legacyRouting 3 mantém a distribuição equilibrada', () => {
+test('17 circuitos de 8: mínimo de unidades, equilibradas [9,8] (como na v1.6.0 e em legacyRouting 3)', () => {
   const l = L(rect(0, 8, 0, 17), 8);
   const m = computeLayout({ ...input, layout: l }, cat);
   expect(m.circuits.length).toBe(17);
-  expect(m.controller).toMatchObject({ unitsMain: 2, chainsPerUnit: [16, 1], tilesPerUnit: [128, 8] });
-  expect(m.unitLoad).toEqual([{ tiles: 128, ports: 16 }, { tiles: 8, ports: 1 }]);
-  expect([m.ports[16]!.unit, m.ports[16]!.port]).toEqual([1, 0]);
+  expect(m.controller).toMatchObject({ unitsMain: 2, chainsPerUnit: [9, 8], tilesPerUnit: [72, 64] });
+  expect(m.unitLoad).toEqual([{ tiles: 72, ports: 9 }, { tiles: 64, ports: 8 }]);
+  expect([m.ports[16]!.unit, m.ports[16]!.port]).toEqual([1, 7]);
   const old = computeLayout({ ...input, layout: l, legacyRouting: 3 }, cat);
   expect(old.controller).toMatchObject({ unitsMain: 2, chainsPerUnit: [9, 8], tilesPerUnit: [72, 64] });
 });

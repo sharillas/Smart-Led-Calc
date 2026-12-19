@@ -1,4 +1,4 @@
-import { backupUnitsFor, controllerUnits } from './controllers';
+import { controllerUnits } from './controllers';
 import { assignPhases, plugFor } from './electrical';
 import { assignPorts, unitLoads } from './ports';
 import type { PortAssignment } from './ports';
@@ -53,19 +53,13 @@ export function assembleResult(
   const ports = assign.ports.map((x) => ({ ...x, circuit: newIndex[x.circuit] ?? 0 }));
   const unitLoad = unitLoads(ports, ctrl, assign.unitsMain);
   // Regra 2.2 em todos os caminhos (Calculator incluída); só `legacyRouting` (computeLayout) a desliga.
-  // Layout: distribuição por unidade e backupUnits vêm da atribuição de portas. Calculator (sem layout): a
-  // distribuição equilibrada da v1.6.0 mantém-se (golden), mas os backups seguem a regra do dono (nas portas livres
-  // da mesma unidade; unidade backup só quando não cabem), logo `unitsBackup === backupUnits`.
+  // Todos os caminhos (Calculator e Draw): distribuição por unidade (mínimo de unidades, equilibrada, como na v1.6.0)
+  // e backupUnits vêm da atribuição de portas, logo `unitsBackup === backupUnits`. Só `legacyRouting` usa a regra antiga.
   const newRule = extra?.newRule ?? true;
-  let controller = controllerUnits(circuits, tt, ctrl, p.redundancy);
-  let backupUnits = controller.unitsBackup;
-  if (newRule && extra?.assign) {
-    backupUnits = assign.backupUnits;
-    controller = controllerUnits(circuits, tt, ctrl, p.redundancy, unitLoad.map((u) => u.ports), backupUnits);
-  } else if (newRule) {
-    backupUnits = p.redundancy === 'ports' ? backupUnitsFor(controller.chainsPerUnit, ctrl.ports) : 0;
-    controller = controllerUnits(circuits, tt, ctrl, p.redundancy, controller.chainsPerUnit, backupUnits);
-  }
+  const controller = newRule
+    ? controllerUnits(circuits, tt, ctrl, p.redundancy, unitLoad.map((u) => u.ports), assign.backupUnits)
+    : controllerUnits(circuits, tt, ctrl, p.redundancy);
+  const backupUnits = newRule ? assign.backupUnits : controller.unitsBackup;
 
   const electrical = assignPhases(circuits, brand.powerW, rules.voltage);
   const plug = plugFor(electrical.totalA, electrical.maxPhaseA, circuits.length, rules);

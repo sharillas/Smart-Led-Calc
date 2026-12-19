@@ -1,14 +1,6 @@
 import type { Controller, ControllerUnits, Redundancy } from './types';
 
 /**
- * Unidades backup 1:1 pela regra de redundância "Portas" (2.2): uma unidade com `m` main só guarda as backups nas
- * suas portas livres se `ports − m ≥ m`; senão precisa de uma controladora backup.
- */
-export function backupUnitsFor(chainsPerUnit: number[], ports: number): number {
-  return chainsPerUnit.filter((m) => m > 0 && ports - m < m).length;
-}
-
-/**
  * Unidades e portas de controladora — reproduz `diagCompute` da v1.6.0.
  * `circuits` é a lista global de circuitos (tiles por circuito, ecrãs por ordem); `tt` o total de tiles.
  */
