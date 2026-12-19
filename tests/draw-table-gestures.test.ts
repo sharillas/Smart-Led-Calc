@@ -198,6 +198,36 @@ test('is-fit também com a mesa toda à vista (zoom mínimo), mesmo com enquadra
   expect(table.node.classList.contains('is-fit')).toBe(true);
 });
 
+test('redimensionar a meio de um gesto adia o reajuste para depois de levantar os dedos', () => {
+  let cb: (() => void) | null = null;
+  const OrigRO = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = class {
+    constructor(f: () => void) {
+      cb = f;
+    }
+    observe(): void {}
+    disconnect(): void {}
+    unobserve(): void {}
+  } as unknown as typeof ResizeObserver;
+  try {
+    setup({ coarse: true });
+    const w0 = table.getView();
+    // Novo tamanho do viewport (metade da largura) a meio de um pinch: a vista não muda.
+    ptr('pointerdown', 1, { clientX: 150, clientY: 100 });
+    ptr('pointerdown', 2, { clientX: 240, clientY: 100 });
+    table.node.getBoundingClientRect = () => ({ left: 0, top: 0, right: 195, bottom: 98, width: 195, height: 98, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const before = table.getView();
+    cb!();
+    expect(table.getView()).toEqual(before);
+    ptr('pointerup', 2, { clientX: 240, clientY: 100 });
+    // O dedo que fica é inerte mas o gesto acabou: reajusta ao novo tamanho (estava ajustada).
+    expect(table.getView().s).toBeCloseTo(fitAll(195, 98, CELL).s, 6);
+    expect(table.getView().s).not.toBeCloseTo(w0.s, 3);
+  } finally {
+    globalThis.ResizeObserver = OrigRO;
+  }
+});
+
 test('Mover com rato desliza mesmo ajustado (sem toque não há página a puxar)', () => {
   setup({ tool: 'move' });
   table.zoom(2);

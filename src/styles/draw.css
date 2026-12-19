@@ -799,3 +799,55 @@ body.is-drawing {
     height: 44px;
   }
 }
+
+/* ---- Ecrã estreito: mesa acima da dobra; marca, tiles por porta e vista num <details> depois da mesa */
+.dw-more {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bar);
+}
+
+.dw-more__sum {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text2);
+  cursor: pointer;
+}
+
+.dw-more[open] > .dw-more__sum {
+  border-bottom: 1px solid var(--border);
+}
+
+/* O corpo reaproveita `.dw-bar` (grupos, segmentos), sem moldura própria. */
+.dw-more__body.dw-bar {
+  border: 0;
+  background: transparent;
+}
+
+@media (pointer: coarse) {
+  .dw-more__sum {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 899.98px) {
+  /* A barra compacta só tem as ferramentas: menos folga para a mesa caber acima da navegação. */
+  .dw-bar--compact {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  /* Altura do viewport: largura × 12/24 + 2 células (18 px), no máximo 60 vh. `cqw` = largura útil da mesa. */
+  .dw-board {
+    container-type: inline-size;
+  }
+
+  .dw-viewport {
+    aspect-ratio: auto;
+    height: min(60vh, calc(50cqw + 36px));
+  }
+}

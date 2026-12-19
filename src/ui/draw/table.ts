@@ -146,13 +146,13 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     cls(node, 'is-anim', on);
     if (on) animT = setTimeout(() => cls(node, 'is-anim', false), 260);
   };
-  function applyView(v: View): void {
+  function applyView(v: View, m = measure()): void {
     view = v;
     grid.style.setProperty('--dw-s', String(v.s));
     grid.style.setProperty('--dw-x', `${v.x}px`);
     grid.style.setProperty('--dw-y', `${v.y}px`);
     // Ajustada: no enquadramento ou com a mesa toda à vista (nada para deslizar).
-    cls(node, 'is-fit', isFit(v, fitRef) || v.s <= sMin() + 1e-3);
+    cls(node, 'is-fit', isFit(v, fitRef) || v.s <= sMin(m) + 1e-3);
     opts.view?.(v);
   }
   /** Enquadra as células pintadas (ou a mesa toda se vazia). */
@@ -160,13 +160,13 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     const m = measure();
     animate(animated);
     fitRef = fitView(store.get().layout.cells, m.w, m.h, CELL);
-    applyView(fitRef);
+    applyView(fitRef, m);
   }
   /** Zoom por `factor` no centro do viewport. */
   function zoom(factor: number): void {
     const m = measure();
     animate(true);
-    applyView(zoomAt(view, factor, m.w / 2, m.h / 2, m.w, m.h, CELL, sMin(m)));
+    applyView(zoomAt(view, factor, m.w / 2, m.h / 2, m.w, m.h, CELL, sMin(m)), m);
   }
   /** Traz a célula `i` para dentro do viewport (foco por teclado). */
   function reveal(i: number): void {
@@ -179,7 +179,7 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     const dy = y0 < 0 ? -y0 : y0 + sz > m.h ? m.h - y0 - sz : 0;
     if (dx === 0 && dy === 0) return;
     animate(true);
-    applyView(panBy(view, dx, dy, m.w, m.h, CELL, sMin(m)));
+    applyView(panBy(view, dx, dy, m.w, m.h, CELL, sMin(m)), m);
   }
 
   function moveFocus(i: number, focus = true): void {
@@ -350,14 +350,14 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
       if (passesHysteresis(e, j)) apply(j);
     } else if (mode === 'pan') {
       const m = measure();
-      applyView(panBy(view, p.x - panLast.x, p.y - panLast.y, m.w, m.h, CELL, sMin(m)));
+      applyView(panBy(view, p.x - panLast.x, p.y - panLast.y, m.w, m.h, CELL, sMin(m)), m);
       panLast = p;
     } else if (mode === 'pinch') {
       const a = pointers.get(pair[0]);
       const b = pointers.get(pair[1]);
       if (!a || !b) return;
       const m = measure();
-      applyView(pinch(pinch0.v, pinch0.a, pinch0.b, a, b, m.w, m.h, CELL, sMin(m)));
+      applyView(pinch(pinch0.v, pinch0.a, pinch0.b, a, b, m.w, m.h, CELL, sMin(m)), m);
     }
   };
   const onEnd = (e: PointerEvent): void => {
@@ -368,6 +368,8 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     else if (mode === 'pinch') mode = 'inert'; // o dedo que fica não pinta nem desliza até ser levantado
     if (pointers.size === 0) mode = 'idle';
     else if (mode !== 'inert') mode = 'idle';
+    // Acabado o gesto (idle ou o dedo inerte que fica), aplica o redimensionamento que ficou pendente.
+    if (resizePending) refit();
   };
   node.addEventListener('pointerdown', onDown);
   node.addEventListener('pointermove', onMove);
@@ -384,7 +386,7 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
       animate(false);
       const m = measure();
       const p = local(e, m);
-      applyView(zoomAt(view, e.deltaY < 0 ? STEP : 1 / STEP, p.x, p.y, m.w, m.h, CELL, sMin(m)));
+      applyView(zoomAt(view, e.deltaY < 0 ? STEP : 1 / STEP, p.x, p.y, m.w, m.h, CELL, sMin(m)), m);
     },
     { passive: false },
   );
@@ -434,21 +436,27 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
   });
 
   // ---- Redimensionamento do viewport: mantém o enquadramento se estava ajustada (e ajusta na 1.ª medida).
+  let resizePending = false;
+  /** Novo tamanho: volta ao enquadramento se estava ajustada (ou é a 1.ª medida), senão só prende a vista. */
+  function refit(): void {
+    resizePending = false;
+    const m = measure();
+    if (m.w <= 0 || m.h <= 0) return;
+    const first = lastW <= 0;
+    const wasFit = isFit(view, fitRef);
+    lastW = m.w;
+    if (first || wasFit) fit(false);
+    else applyView(clampView(view, m.w, m.h, CELL, sMin(m)), m);
+  }
   let ro: ResizeObserver | null = null;
   if (typeof ResizeObserver !== 'undefined') {
     ro = new ResizeObserver(() => {
-      const m = measure();
-      if (m.w <= 0 || m.h <= 0) return;
-      // A meio de um gesto não se mexe na vista (o pinch parte de `pinch0`); só se prende ao novo tamanho.
+      // A meio de um gesto não se mexe na vista (o pinch parte de `pinch0`): fica pendente até largarem os dedos.
       if (mode === 'pinch' || mode === 'pan') {
-        lastW = m.w;
+        resizePending = true;
         return;
       }
-      const first = lastW <= 0;
-      const wasFit = isFit(view, fitRef);
-      lastW = m.w;
-      if (first || wasFit) fit(false);
-      else applyView(clampView(view, m.w, m.h, CELL, sMin(m)));
+      refit();
     });
     ro.observe(node);
   }

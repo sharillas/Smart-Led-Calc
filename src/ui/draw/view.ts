@@ -5,6 +5,7 @@ import { brandById } from '../../data/catalog';
 import type { Project } from '../../storage/projects';
 import { el } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
+import { watchBreakpoint } from '../shared/breakpoint';
 import { isCoarsePointer } from '../shared/platform';
 import { openSheet } from '../shared/sheet';
 import { toast } from '../shared/toast';
@@ -22,6 +23,8 @@ const LEGEND: Record<DrawView, string> = {
 /** Dica única (só em toque), na 1.ª escolha de Pintar/Apagar/Ligar. */
 const HINT_KEY = 'slc.draw.hint';
 const HINT_TEXT = 'Um dedo pinta · dois dedos deslizam e fazem zoom';
+/** Mesma largura que o CSS do Draw usa para "ecrã estreito". */
+const NARROW_QUERY = '(max-width: 899.98px)';
 /** Fator dos botões − e + (a roda do rato usa 1,1). */
 const ZOOM_STEP = 1.5;
 
@@ -80,7 +83,11 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     send,
   );
 
-  const toolbar = createToolbar(store, catalog, { onResetManual: () => askResetManual(), onTool: (t) => hintOnce(t) });
+  // Ecrã estreito (< 900 px): marca, tiles por porta e vista saem da barra para um `<details>` depois da mesa.
+  const narrowMq = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY) : null;
+  const makeToolbar = (compact: boolean) =>
+    createToolbar(store, catalog, { onResetManual: () => askResetManual(), onTool: (t) => hintOnce(t), compact });
+  let toolbar = makeToolbar(Boolean(narrowMq?.matches));
   const table = createTable(store, {
     coarse,
     // Ligar: avisa quando o circuito recomeça por causa do limite por porta ou de um salto.
@@ -115,7 +122,15 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
   );
   const panel = el('aside', { class: 'dw-panel', 'aria-label': 'Resumo' });
 
-  root.replaceChildren(el('div', { class: 'dw' }, head, toolbar.node, el('div', { class: 'dw-main' }, board, panel)));
+  const page = el('div', { class: 'dw' });
+  const main = el('div', { class: 'dw-main' });
+  /** Ordem: cabeçalho, barra, [mesa, (details), painel]. */
+  function place(): void {
+    page.replaceChildren(head, toolbar.node, main);
+    main.replaceChildren(board, ...(toolbar.more ? [toolbar.more] : []), panel);
+  }
+  place();
+  root.replaceChildren(page);
   const side = mountDrawPanel(panel, store, catalog);
 
   /** Em toque, a 1.ª vez que se escolhe uma ferramenta de desenho explica os gestos (uma vez, `localStorage`). */
@@ -374,6 +389,14 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
   // Já está no DOM (medida real): enquadra o rascunho; depois o ResizeObserver da mesa mantém o enquadramento.
   table.fit(false);
   const unsub = store.subscribe(render);
+  // Ao cruzar os 900 px a barra refaz-se (as folhas abertas adiam a troca, como no resto da app).
+  const stopMq = narrowMq
+    ? watchBreakpoint(narrowMq, () => {
+        toolbar = makeToolbar(narrowMq.matches);
+        place();
+        render(store.get());
+      })
+    : () => {};
   // Com `#draw/<id>` o projeto aberto passa a ser o editado; se o utilizador cancelar, confirma-se o do rascunho.
   if (deps.projectId) void loadProject(deps.projectId).then(refreshEditing);
   else void refreshEditing();
@@ -385,6 +408,7 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     destroy(): void {
       alive = false;
       unsub();
+      stopMq();
       table.destroy();
       side.destroy();
       window.removeEventListener('pagehide', onHide);

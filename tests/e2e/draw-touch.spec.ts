@@ -78,8 +78,19 @@ test('telemóvel 390: abre em Mover e ajustado; Pintar pinta com o dedo; dois de
   await expect(page.locator('.dw-cell')).toHaveCount(288);
   await page.evaluate(() => document.fonts.ready);
 
-  // Abre em Mover e ajustado: um dedo sobre a mesa não pinta.
+  // Task 3b: sem scroll a mesa toda está acima da barra de separadores (64 px) e marca/porta/vista estão fechadas.
   const vp = page.locator('.dw-viewport');
+  const first = await vp.boundingBox();
+  if (!first) throw new Error('viewport sem caixa');
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(first.y).toBeGreaterThan(0);
+  expect(first.y + first.height).toBeLessThanOrEqual(844 - 64);
+  await expect(page.locator('details.dw-more')).not.toHaveAttribute('open', '');
+  await expect(page.locator('details.dw-more > summary')).toHaveText('Marca, tiles por porta e vista');
+  await expect(page.locator('.dw-bar--compact [data-brand]')).toHaveCount(0);
+  await page.screenshot({ path: 'tmp/screens/draw-touch-390-vazia.png' });
+
+  // Abre em Mover e ajustado: um dedo sobre a mesa não pinta.
   await expect(vp).toHaveClass(/is-coarse/);
   await expect(vp).toHaveClass(/is-move/);
   await expect(vp).toHaveClass(/is-fit/);
@@ -157,9 +168,11 @@ test('telemóvel 390: abre em Mover e ajustado; Pintar pinta com o dedo; dois de
   await page.waitForTimeout(400);
   expect(await scale(page)).toBeGreaterThan(s0 * 1.5);
   // Só a janela, com a mesa à vista e sem a dica (some aos 4 s): é o que o dedo vê.
-  await page.locator('.dw-board').scrollIntoViewIfNeeded();
-  await page.evaluate(() => window.scrollBy(0, -20));
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(4200);
+  const last = await vp.boundingBox();
+  if (!last) throw new Error('viewport sem caixa');
+  expect(last.y + last.height).toBeLessThanOrEqual(844 - 64);
   await page.screenshot({ path: 'tmp/screens/draw-touch-390.png' });
 });
 

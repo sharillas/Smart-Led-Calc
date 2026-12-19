@@ -3,6 +3,7 @@ import * as layoutMod from '../src/core/layout';
 import { getCatalog } from '../src/data/catalog';
 import { createDrawStore } from '../src/ui/draw/store';
 import { cellsOnLine } from '../src/ui/draw/table';
+import { createToolbar } from '../src/ui/draw/toolbar';
 import { mountDraw } from '../src/ui/draw/view';
 
 const catalog = getCatalog();
@@ -566,4 +567,99 @@ test('Ligar: a primeira célula do traço ainda corta (arrasto a começar num ti
   drag(root, [51, 52]);
   // 51 corta o circuito antes de si (fica [50]); 52 já não está ligado e começa um circuito novo.
   expect(store.get().layout.manual).toEqual([[50], [52]]);
+});
+
+// ---- Ecrã estreito (Task 3b): marca, tiles por porta e vista vão para um <details> depois da mesa.
+
+test('barra compacta: node só com ferramentas; more = details.dw-more fechado com os 3 segmentos', () => {
+  localStorage.removeItem('slc.draw.more');
+  const store = createDrawStore({}, null, catalog);
+  const tb = createToolbar(store, catalog, { compact: true });
+  expect(tb.node.querySelectorAll('[data-tool]').length).toBe(4);
+  expect(tb.node.querySelector('[data-brand]')).toBeNull();
+  expect(tb.node.querySelector('[data-view]')).toBeNull();
+  expect(tb.node.querySelector('[data-step]')).toBeNull();
+  expect(tb.node.querySelector('.dw-bar__row--link')).not.toBeNull();
+  expect(tb.node.textContent).not.toContain('1 quadrado = 1 tile');
+  const more = tb.more!;
+  expect(more.tagName).toBe('DETAILS');
+  expect(more.classList.contains('dw-more')).toBe(true);
+  expect(more.open).toBe(false);
+  expect(more.querySelector('summary')!.textContent).toBe('Marca, tiles por porta e vista');
+  expect(more.querySelectorAll('[data-brand]').length).toBe(catalog.brands.length);
+  expect(more.querySelectorAll('[data-view]').length).toBe(3);
+  expect(more.querySelector('[data-step="max+"]')).not.toBeNull();
+  expect(more.querySelector('#dw-maxport')).not.toBeNull();
+});
+
+test('barra compacta: abrir o details grava slc.draw.more; com 1 nasce aberto', () => {
+  localStorage.removeItem('slc.draw.more');
+  const store = createDrawStore({}, null, catalog);
+  const tb = createToolbar(store, catalog, { compact: true });
+  tb.more!.open = true;
+  tb.more!.dispatchEvent(new Event('toggle'));
+  expect(localStorage.getItem('slc.draw.more')).toBe('1');
+  expect(createToolbar(store, catalog, { compact: true }).more!.open).toBe(true);
+  tb.more!.open = false;
+  tb.more!.dispatchEvent(new Event('toggle'));
+  expect(localStorage.getItem('slc.draw.more')).not.toBe('1');
+  expect(createToolbar(store, catalog, { compact: true }).more!.open).toBe(false);
+});
+
+test('barra compacta: update(s) reflete marca, vista e tiles por porta dentro de more', () => {
+  const store = createDrawStore({}, null, catalog);
+  const tb = createToolbar(store, catalog, { compact: true });
+  const other = catalog.brands[1]!.id;
+  store.setBrand(other);
+  store.setView('power');
+  store.setMaxPort(12);
+  tb.update(store.get());
+  expect(tb.more!.querySelector(`[data-brand="${other}"]`)!.getAttribute('aria-pressed')).toBe('true');
+  expect(tb.more!.querySelector('[data-view="power"]')!.getAttribute('aria-pressed')).toBe('true');
+  expect(tb.more!.querySelector('#dw-maxport')!.textContent).toBe('12');
+});
+
+test('barra larga: more é null e node tem tudo (como antes)', () => {
+  const store = createDrawStore({}, null, catalog);
+  const tb = createToolbar(store, catalog);
+  expect(tb.more).toBeNull();
+  expect(tb.node.querySelectorAll('[data-brand]').length).toBe(catalog.brands.length);
+  expect(tb.node.querySelectorAll('[data-view]').length).toBe(3);
+  expect(tb.node.querySelector('[data-step="max+"]')).not.toBeNull();
+  expect(tb.node.textContent).toContain('1 quadrado = 1 tile');
+});
+
+function withMedia(narrow: boolean, fn: () => void): void {
+  const orig = window.matchMedia;
+  window.matchMedia = ((q: string) => ({ matches: narrow && q.includes('max-width'), media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+  try {
+    fn();
+  } finally {
+    window.matchMedia = orig;
+  }
+}
+const before = (a: Element, b: Element): boolean => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+test('vista estreita: cabeçalho, barra, mesa, details, painel; larga: ordem atual sem details', () => {
+  withMedia(true, () => {
+    mountDraw(root, { catalog, store: createDrawStore({}, null, catalog) });
+    const head = root.querySelector('.dw-head')!;
+    const bar = root.querySelector('.dw-bar')!;
+    const board = root.querySelector('.dw-board')!;
+    const more = root.querySelector('details.dw-more')!;
+    const panel = root.querySelector('.dw-panel')!;
+    expect(before(head, bar) && before(bar, board) && before(board, more) && before(more, panel)).toBe(true);
+    // Mudar de vista dentro do details atualiza a mesa sem fechar o details.
+    (more as HTMLDetailsElement).open = true;
+    more.querySelector<HTMLButtonElement>('[data-view="power"]')!.click();
+    expect((more as HTMLDetailsElement).open).toBe(true);
+    expect(more.querySelector('[data-view="power"]')!.getAttribute('aria-pressed')).toBe('true');
+  });
+  root.replaceChildren();
+  withMedia(false, () => {
+    mountDraw(root, { catalog, store: createDrawStore({}, null, catalog) });
+    expect(root.querySelector('details.dw-more')).toBeNull();
+    expect(root.querySelector('.dw-bar [data-brand]')).not.toBeNull();
+    expect(before(root.querySelector('.dw-bar')!, root.querySelector('.dw-board')!)).toBe(true);
+  });
 });

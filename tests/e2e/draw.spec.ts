@@ -24,7 +24,11 @@ async function drag(page: Page, from: number, to: number): Promise<void> {
 async function freshDraw(page: Page): Promise<void> {
   // Fora do Draw (ao sair, o Draw gravaria o rascunho dele por cima).
   await page.goto('/#calculator');
-  await page.evaluate(() => localStorage.removeItem('slc.draw'));
+  await page.evaluate(() => {
+    localStorage.removeItem('slc.draw');
+    // A 390 marca/porta/vista vivem num <details> (fechado por defeito): abre-o para os testes que as usam.
+    localStorage.setItem('slc.draw.more', '1');
+  });
   await page.reload();
   await page.goto('/#draw');
   await expect(page.locator('.dw-cell')).toHaveCount(288);
