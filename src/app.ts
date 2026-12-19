@@ -22,7 +22,7 @@ import { mountSetupSplit, type SetupSplit } from './ui/setup/split';
 import { watchBreakpoint } from './ui/shared/breakpoint';
 import { cls, el, svg } from './ui/shared/dom';
 import { scheduleLegacyCacheCleanup } from './ui/shared/legacy-caches';
-import { requestPersistence } from './ui/shared/platform';
+import { isCoarsePointer, requestPersistence } from './ui/shared/platform';
 import { closeAllSheets } from './ui/shared/sheet';
 import { checkForUpdates, isTauri } from './ui/shared/tauri';
 import { toast } from './ui/shared/toast';
@@ -79,7 +79,7 @@ if (root) {
   const catalog = getCatalog();
   const calcStore = createCalcStore();
   // Rascunho do Draw: vive entre mudanças de separador e volta do localStorage ao recarregar.
-  const drawStore = createDrawStore();
+  const drawStore = createDrawStore({}, undefined, undefined, { coarse: isCoarsePointer() });
   let mounted: { destroy(): void } | null = null;
   let split: SetupSplit | null = null;
   const wideMq = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 900px)') : null;

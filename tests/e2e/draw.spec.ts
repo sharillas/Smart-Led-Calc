@@ -24,7 +24,11 @@ async function drag(page: Page, from: number, to: number): Promise<void> {
 async function freshDraw(page: Page): Promise<void> {
   // Fora do Draw (ao sair, o Draw gravaria o rascunho dele por cima).
   await page.goto('/#calculator');
-  await page.evaluate(() => localStorage.removeItem('slc.draw'));
+  await page.evaluate(() => {
+    localStorage.removeItem('slc.draw');
+    // A 390 marca/porta/vista vivem num <details> (fechado por defeito): abre-o para os testes que as usam.
+    localStorage.setItem('slc.draw.more', '1');
+  });
   await page.reload();
   await page.goto('/#draw');
   await expect(page.locator('.dw-cell')).toHaveCount(288);
@@ -84,9 +88,9 @@ for (const s of SIZES) {
     await expect(page.locator('.dw-cell.is-on')).toHaveCount(0);
 
     if (s.width < 900) {
-      // Telemóvel: a mesa desliza na horizontal e a página não.
-      const wrap = await page.locator('.dw-wrap').evaluate((n) => ({ sw: n.scrollWidth, cw: n.clientWidth }));
-      expect(wrap.sw).toBeGreaterThan(wrap.cw);
+      // Telemóvel: a mesa cabe no viewport (zoom/pan por transform) e a página não ganha scroll horizontal.
+      const vp = await page.locator('.dw-viewport').boundingBox();
+      expect(vp?.width).toBeLessThanOrEqual(s.width);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(s.width);
     }
   });

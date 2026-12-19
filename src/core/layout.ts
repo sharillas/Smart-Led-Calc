@@ -95,7 +95,7 @@ export function isAdjacent(a: TilePos, b: TilePos): boolean {
  * fecha o circuito e o tile seguinte começa outro (nova porta). Nos retângulos nunca há saltos.
  */
 export function routeScreen(s: LayoutScreen, maxPort: number, manual?: number[][], cols = LAYOUT_COLS): TilePos[][] {
-  if (manual) {
+  if (manual && isManualScreen(s, manual)) {
     // Circuitos desenhados à mão: os do ecrã são os que começam num tile dele. Tiles sem circuito ficam de fora.
     const mine = new Set(s.cells);
     return manual
@@ -109,6 +109,13 @@ export function routeScreen(s: LayoutScreen, maxPort: number, manual?: number[][
  * Regra de circuitos da 2.1.0 (sentido de cada coluna só pela paridade). Serve apenas para saber que quantidades
  * tinha um projeto do Draw guardado antes da escolha de sentido por coluna (revalidação do picking ao abrir).
  */
+/** Ecrã manual = algum circuito manual começa num tile dele; os restantes usam a serpentina automática. */
+export function isManualScreen(s: LayoutScreen, manual: number[][] | undefined): boolean {
+  if (!manual) return false;
+  const mine = new Set(s.cells);
+  return manual.some((c) => c.length > 0 && mine.has(c[0] as number));
+}
+
 export function legacyRouteScreen(s: LayoutScreen, maxPort: number): TilePos[][] {
   const order: TilePos[] = [];
   for (let c = 0; c < s.tw; c++) {

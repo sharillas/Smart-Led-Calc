@@ -445,29 +445,29 @@ const partial = (manual: number[][]): Project => {
 };
 
 test.each([
-  ['só o 1.º ecrã ligado', [[25, 24, 0, 1]], 0],
-  ['só o 2.º ecrã ligado (1.º sem circuitos)', [[10, 11, 35, 34]], 1],
-])('ecrã sem circuitos (%s): resultado, picking e PDF não rebentam e avisam', (_n, manual, linkedScreen) => {
+  ['circuito manual parcial só no 1.º ecrã', [[25, 24]], 0],
+  ['circuito manual parcial só no 2.º ecrã', [[10, 11]], 1],
+])('tiles por ligar (%s): o outro ecrã fica em serpentina; resultado, picking e PDF avisam', (_n, manual, linkedScreen) => {
   const p = partial(manual);
   const r = projectResult(p, catalog);
   expect(r.tt).toBe(8);
-  expect(r.unlinked).toBe(4);
-  expect(r.circuits).toEqual([4]);
-  expect(r.screens[linkedScreen]!.circuits).toBe(1);
-  expect(r.screens[1 - linkedScreen]).toMatchObject({ circuits: 0, circuitSizes: [], unlinked: 4 });
+  expect(r.unlinked).toBe(2);
+  expect(r.circuits).toEqual(linkedScreen === 0 ? [2, 4] : [4, 2]);
+  expect(r.screens[linkedScreen]).toMatchObject({ circuits: 1, unlinked: 2 });
+  expect(r.screens[1 - linkedScreen]).toMatchObject({ circuits: 1, circuitSizes: [4], unlinked: 0 });
   const items = pickingItems(r, catalog);
   expect(items.find((i) => i.key === 'layout:porligar')).toMatchObject({
-    group: 'ctrl', name: 'Tiles por ligar', rule: 'sem circuito nem porta — liga-os no Draw', qty: 4, unit: 'tiles', warn: true,
+    group: 'ctrl', name: 'Tiles por ligar', rule: 'sem circuito nem porta — liga-os no Draw', qty: 2, unit: 'tiles', warn: true,
   });
   // Cabos link contam todos os tiles; portas só os ligados.
   expect(items.find((i) => i.key === 'cab:link70')!.qty).toBe(8);
   expect(signalRows(r).length).toBeGreaterThan(0);
   expect(powerRows(r).length).toBeGreaterThan(0);
-  expect(diagTiles(r, diagLayout(r)).length).toBe(4);
+  expect(diagTiles(r, diagLayout(r)).length).toBe(6);
   const pdf = buildProjectPdf(p, r, { logos: noLogos, qr: null });
   expect(pdf.getNumberOfPages()).toBeGreaterThanOrEqual(4);
   // Aviso nas páginas Sinal e Power.
-  expect(text(pdf).split('4 tiles por ligar').length - 1).toBe(2);
+  expect(text(pdf).split('2 tiles por ligar').length - 1).toBe(2);
 });
 
 test('sem ligações manuais ou todas ligadas: sem item layout:porligar nem aviso no PDF', () => {

@@ -1,6 +1,6 @@
 import { brandById, controllerById } from '../data/catalog';
 import { assembleResult, screenStructure } from './assemble';
-import { detectScreens, legacyRouteScreen, pruneManual, routeScreen } from './layout';
+import { detectScreens, isManualScreen, legacyRouteScreen, pruneManual, routeScreen } from './layout';
 import type { Catalog, Layout, ProjectInput, ProjectResult, ScreenResult } from './types';
 
 /**
@@ -20,10 +20,22 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
   const ctrl = controllerById(c, p.controllerId);
   const tileM = c.tile.sizeMm / 1000;
 
-  const screens: ScreenResult[] = detectScreens(layout).map((s) => {
-    const circuitPath = !manual && p.legacyRouting ? legacyRouteScreen(s, layout.maxPort) : routeScreen(s, layout.maxPort, manual);
+  // legacyRouting: 1 (ou true) = paridade 2.1.0; 2 = semântica 2.1.1 (ecrã sem circuitos manuais fica por ligar).
+  const legacy = p.legacyRouting === true ? 1 : p.legacyRouting || 0;
+  const detected = detectScreens(layout);
+  const manualScreens: number[] = [];
+  const screens: ScreenResult[] = detected.map((s, si) => {
+    const isManual = isManualScreen(s, manual);
+    if (isManual) manualScreens.push(si);
+    const strictManual = !!manual && (legacy === 2 || isManual);
+    const circuitPath =
+      legacy === 1 && !manual
+        ? legacyRouteScreen(s, layout.maxPort)
+        : legacy === 2 && manual && !isManual
+          ? []
+          : routeScreen(s, layout.maxPort, manual);
     const sizes = circuitPath.map((x) => x.length);
-    const unlinked = manual ? s.tt - sizes.reduce((a, n) => a + n, 0) : 0;
+    const unlinked = strictManual ? s.tt - sizes.reduce((a, n) => a + n, 0) : 0;
     const hM = s.th * tileM;
     const st = screenStructure(s.tw, hM, rules);
     return {
@@ -51,6 +63,7 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
   });
 
   const r = assembleResult(p, screens, brand, ctrl, c);
+  r.manualScreens = manualScreens;
   if (r.circuits.length === 0) {
     // Mesa vazia: sem controladoras (o artboard mostra "0×").
     r.controller = {

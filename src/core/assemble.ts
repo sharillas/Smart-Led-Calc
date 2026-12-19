@@ -50,5 +50,6 @@ export function assembleResult(
     polvos: socapex,
     stock: { brand, ok: tt <= brand.stock, missing: Math.max(0, tt - brand.stock) },
     unlinked: screens.reduce((a, s) => a + (s.unlinked ?? 0), 0),
+    manualScreens: [],
   };
 }

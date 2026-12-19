@@ -20,7 +20,7 @@
 Ferramenta da Smartchoice para preparar ecrãs LED de eventos: tiles 500×500 mm (P2.6), controladoras
 NovaStar, circuitos, quadro elétrico por fases, estrutura e material de armazém.
 
-A 2.1 (`2.1.1`) está organizada em três modos:
+A 2.1 (`2.1.2`) está organizada em três modos:
 
 - **Calculator** (fase 1a) — um ecrã: medidas, tiles, resolução, proporção, peso, potência,
   ficha, controladora, stock por marca; partilhar resumo e PDF do plano; "Guardar projeto" passa-o para o Setup.
@@ -83,8 +83,12 @@ Canais:
 *Ligar: um circuito desenhado à mão no pilar (anel = entrada do cabo); os tiles a cinzento ainda estão por ligar.*
 
 - **A mesa** — 24 × 12 m, 1 quadrado = 1 tile (500 × 500 mm). Pinta-se e apaga-se com clique, arrasto ou
-  toque. Pensado para portátil; no telemóvel usa a ferramenta **Mover** para deslocar a mesa (com *Pintar*
-  e *Apagar* o dedo pinta/apaga).
+  toque. Desenhado para portátil, mas usável no telemóvel (ver abaixo).
+- **No telemóvel** — o Draw abre em **Mover** e com a mesa toda à vista, sem deslize horizontal da página.
+  Um dedo faz o que a ferramenta diz (*Pintar*, *Apagar*, *Ligar* ou, em *Mover*, desliza a mesa); dois dedos
+  deslizam e fazem zoom em qualquer ferramenta, sem pintar nada. **−**, **Ajustar** e **+** (por cima da mesa)
+  dão zoom e enquadram o desenho, e **Anular** desfaz o último traço. Marca, tiles por porta e vista ficam
+  no painel «Marca, tiles por porta e vista», logo abaixo da mesa. Tocar fora da mesa desliza a página.
 - **Ecrãs** — um ecrã é um conjunto de tiles ligados pelos lados (4-vizinhança): dois tiles só tocados na
   diagonal contam como ecrãs separados. Pintar um tile que junta dois ecrãs faz deles um só e renumera-os
   (`E1…`, por coluna e depois por linha).
@@ -101,8 +105,10 @@ Canais:
   cabo da porta (anel), só se liga a tiles vizinhos e ao chegar ao limite de tiles por porta começa um
   circuito novo. Tocar num tile já ligado corta o circuito aí; soltar o dedo depois de um arrasto fecha o
   circuito; **Novo circuito** começa outro. Os tiles ainda sem circuito ficam a cinzento e o resumo, a
-  picking list e o PDF avisam "N tiles por ligar". **Repor automático** volta à serpentina. O desenho
-  manual fica guardado no projeto e viaja no link e no `.ledcalc`.
+  picking list e o PDF avisam "N tiles por ligar". A ligação é por ecrã: só os ecrãs em que desenhas
+  circuitos passam a manuais (o resumo diz "ligações manuais em E2, E3"); os outros continuam na
+  serpentina automática, com os seus números de circuito. **Repor automático** volta à serpentina em todos
+  os ecrãs. O desenho manual fica guardado no projeto e viaja no link e no `.ledcalc`.
 - **Vistas** — *Plano* (os tiles além do stock da marca — a partir do tile stock + 1, pela ordem de
   cablagem — ficam a vermelho), *Sinal* (ordem dos cabos por porta) e *Power* (circuitos por fase).
   O painel mostra os totais e a ficha.
@@ -230,18 +236,19 @@ As chaves (keystore Android e chave privada do updater) **não** estão no repos
 
 ## Rollback
 
-Se a 2.1.1 em produção tiver de voltar à 2.1.0 (no VPS, como root):
+Se a 2.1.2 em produção tiver de voltar à 2.1.1 (no VPS, como root):
 
 ```bash
-ls -t /root/backups/led-calculator-2.1.0-*.tgz | head -1          # backup mais recente
+ls -t /root/backups/led-calculator-2.1.1-*.tgz | head -1          # backup mais recente
 rm -rf /var/www/led-calculator.rollback && mv /var/www/led-calculator /var/www/led-calculator.rollback
-tar xzf /root/backups/led-calculator-2.1.0-<aaaammdd-hhmm>.tgz -C /var/www   # recria /var/www/led-calculator
+tar xzf /root/backups/led-calculator-2.1.1-<aaaammdd-hhmm>.tgz -C /var/www   # recria /var/www/led-calculator
 ```
 
-O nginx não mudou entre a 2.0.0, a 2.1.0 e a 2.1.1 (`/beta/` → 301 `/`), por isso não há conf a repor.
-No GitHub, `gh release edit v2.1.1 --prerelease` faz o `releases/latest` voltar à `v2.1.0`. Os projetos
-guardados pela 2.1.1 com ligações manuais (`layout.manual`) abrem na 2.1.0 sem o desenho manual (volta a
-serpentina); o marcador `routing` é ignorado.
+O nginx não mudou entre a 2.0.0 e a 2.1.2 (`/beta/` → 301 `/`), por isso não há conf a repor.
+No GitHub, `gh release edit v2.1.2 --prerelease` faz o `releases/latest` voltar à `v2.1.1`. Os projetos
+guardados pela 2.1.2 abrem na 2.1.1: o Ligar híbrido volta a mostrar a cinzento os ecrãs sem circuitos
+manuais e o marcador `routing: 3` é tratado como projeto por migrar (sem perda de dados). Projetos
+da 2.1.1 com ligações manuais abrem na 2.1.0 sem o desenho manual (volta a serpentina).
 
 Para a 2.1 voltar à 2.0.0 o procedimento é o mesmo com os backups `led-calculator-2.0.0-*.tgz`
 (`/root/backups/led-calculator-nginx-<aaaammdd-hhmm>-pre-21.conf` é a conf que servia a beta 2.1 em `/beta/`).

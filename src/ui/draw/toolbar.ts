@@ -57,9 +57,38 @@ function seg<T extends string>(key: string, label: string, options: Opt<T>[], on
 
 const sep = (): HTMLElement => el('span', { class: 'dw-bar__sep', 'aria-hidden': 'true' });
 
-/** Barra de ferramentas do Draw (Pintar/Apagar, marca, tiles por porta, vista). */
-export function createToolbar(store: DrawStore, catalog: Catalog, hooks: { onResetManual?: () => void } = {}) {
-  const tools = seg('tool', 'Ferramenta', TOOLS, (v) => store.setTool(v));
+/** Estado do `<details>` de ecrã estreito (`'1'` = aberto; defeito fechado). */
+const MORE_KEY = 'slc.draw.more';
+const readMore = (): boolean => {
+  try {
+    return localStorage.getItem(MORE_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+const writeMore = (open: boolean): void => {
+  try {
+    if (open) localStorage.setItem(MORE_KEY, '1');
+    else localStorage.removeItem(MORE_KEY);
+  } catch {
+    // Sem armazenamento: o estado só vive nesta sessão.
+  }
+};
+
+/**
+ * `compact` (ecrã estreito): `node` só tem as ferramentas (e a linha do Ligar) e `more` é um `<details>` com
+ * Marca, Tiles por porta e Vista, para pôr depois da mesa; sem `compact`, `more` é `null` e `node` tem tudo.
+ */
+export function createToolbar(
+  store: DrawStore,
+  catalog: Catalog,
+  hooks: { onResetManual?: () => void; onTool?: (tool: DrawTool) => void; compact?: boolean } = {},
+) {
+  const compact = Boolean(hooks.compact);
+  const tools = seg('tool', 'Ferramenta', TOOLS, (v) => {
+    store.setTool(v);
+    hooks.onTool?.(v);
+  });
   const brands = seg('brand', 'Marca', catalog.brands.map((b) => ({ id: b.id, label: b.short })), (v) => store.setBrand(v));
   const views = seg('view', 'Vista', VIEWS, (v) => store.setView(v));
 
@@ -90,26 +119,33 @@ export function createToolbar(store: DrawStore, catalog: Catalog, hooks: { onRes
     el('span', { class: 'dw-bar__help dw-bar__help--link' }, 'Toca nos tiles pela ordem do cabo · toca num tile já ligado para cortar aí · solta o dedo para fechar o circuito'),
   );
   linkRow.hidden = true;
-  const help = el('span', { class: 'dw-bar__help' }, '1 quadrado = 1 tile 500 × 500 mm · clica ou arrasta para pintar · Mover desliza a mesa');
+  // Em `compact` (ecrã estreito) a ajuda longa não aparece: a dica única do toque substitui-a.
+  const help = compact ? null : el('span', { class: 'dw-bar__help' }, '1 quadrado = 1 tile 500 × 500 mm · clica ou arrasta para pintar · Mover desliza a mesa');
 
-  const node = el(
+  const brandGrp = el('div', { class: 'dw-bar__grp dw-bar__grp--brand' }, el('span', { class: 'dw-bar__lbl', id: 'dw-brand-lbl' }, 'Marca'), brands.node);
+  const stepGrp = el(
     'div',
-    { class: 'dw-bar' },
-    tools.node,
-    sep(),
-    el('div', { class: 'dw-bar__grp dw-bar__grp--brand' }, el('span', { class: 'dw-bar__lbl', id: 'dw-brand-lbl' }, 'Marca'), brands.node),
-    sep(),
-    el(
-      'div',
-      { class: 'dw-bar__grp', role: 'group', 'aria-labelledby': 'dw-max-lbl' },
-      el('span', { class: 'dw-bar__lbl', id: 'dw-max-lbl' }, 'Tiles por porta'),
-      el('div', { class: 'dw-step' }, less, value, more),
-    ),
-    sep(),
-    views.node,
-    help,
-    linkRow,
+    { class: 'dw-bar__grp', role: 'group', 'aria-labelledby': 'dw-max-lbl' },
+    el('span', { class: 'dw-bar__lbl', id: 'dw-max-lbl' }, 'Tiles por porta'),
+    el('div', { class: 'dw-step' }, less, value, more),
   );
+
+  let node: HTMLElement;
+  let moreNode: HTMLDetailsElement | null = null;
+  if (compact) {
+    node = el('div', { class: 'dw-bar dw-bar--compact' }, tools.node, linkRow);
+    moreNode = el(
+      'details',
+      { class: 'dw-more' },
+      el('summary', { class: 'dw-more__sum' }, 'Marca, tiles por porta e vista'),
+      el('div', { class: 'dw-bar dw-more__body' }, brandGrp, stepGrp, views.node),
+    );
+    moreNode.open = readMore();
+    // Lembra o estado aberto/fechado (o `toggle` do browser chega depois de `open` mudar).
+    moreNode.addEventListener('toggle', () => writeMore(Boolean(moreNode?.open)));
+  } else {
+    node = el('div', { class: 'dw-bar' }, tools.node, sep(), brandGrp, sep(), stepGrp, sep(), views.node, ...(help ? [help] : []), linkRow);
+  }
   brands.node.removeAttribute('aria-label');
   brands.node.setAttribute('aria-labelledby', 'dw-brand-lbl');
 
@@ -118,7 +154,7 @@ export function createToolbar(store: DrawStore, catalog: Catalog, hooks: { onRes
     brands.update(s.brandId);
     views.update(s.view);
     linkRow.hidden = s.tool !== 'link';
-    help.hidden = s.tool === 'link';
+    if (help) help.hidden = s.tool === 'link';
     resetBtn.disabled = !s.layout.manual;
     const mp = s.layout.maxPort;
     value.textContent = String(mp);
@@ -126,5 +162,5 @@ export function createToolbar(store: DrawStore, catalog: Catalog, hooks: { onRes
     more.disabled = mp >= MAX_PORT_MAX;
   }
 
-  return { node, update };
+  return { node, more: moreNode, update };
 }

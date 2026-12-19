@@ -350,3 +350,163 @@ test('dois ecrãs: cada circuito manual cai no seu ecrã e result() numera globa
   expect(r.unlinked).toBe(0);
   expect(r.stockOrder).toEqual([[1, 2], [3, 4]]);
 });
+
+test('coarse: abre em Mover e ignora a ferramenta do rascunho (o resto do rascunho mantem-se)', () => {
+  const st = memStorage();
+  const a = createDrawStore({}, st);
+  a.paint(4, true);
+  a.setName('Sala');
+  a.setTool('erase');
+  a.flush();
+  const fine = createDrawStore({}, st);
+  expect(fine.get().tool).toBe('erase');
+  const coarse = createDrawStore({}, st, getCatalog(), { coarse: true });
+  expect(coarse.get().tool).toBe('move');
+  expect(coarse.get().layout.cells).toEqual([4]);
+  expect(coarse.get().name).toBe('Sala');
+  expect(createDrawStore({}, null, getCatalog(), { coarse: true }).get().tool).toBe('move');
+});
+
+test('anular: um traco (begin + 3 paint + end) e 1 entrada', () => {
+  const s = createDrawStore({}, null);
+  expect(s.canUndo()).toBe(false);
+  expect(s.undo()).toBe(false);
+  s.beginStroke();
+  s.paint(1, true);
+  s.paint(2, true);
+  s.paint(3, true);
+  s.endStroke();
+  expect(s.get().layout.cells).toEqual([1, 2, 3]);
+  expect(s.canUndo()).toBe(true);
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.cells).toEqual([]);
+  expect(s.canUndo()).toBe(false);
+});
+
+test('anular: fora de um traco cada paint e uma entrada; paint sem mudanca nao conta', () => {
+  const s = createDrawStore({}, null);
+  s.paint(1, true);
+  s.paint(1, true);
+  s.paint(2, true);
+  s.setMaxPort(8);
+  s.setMaxPort(8);
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.maxPort).toBe(16);
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.cells).toEqual([1]);
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.cells).toEqual([]);
+  expect(s.undo()).toBe(false);
+});
+
+test('cancelStroke a meio reverte sem criar entrada', () => {
+  const s = createDrawStore({}, null);
+  s.paint(9, true);
+  const before = s.canUndo();
+  const layout = s.get().layout;
+  s.beginStroke();
+  s.paint(1, true);
+  s.paint(2, true);
+  s.cancelStroke();
+  expect(s.get().layout).toBe(layout);
+  expect(s.canUndo()).toBe(before);
+  s.undo();
+  expect(s.get().layout.cells).toEqual([]);
+  expect(s.canUndo()).toBe(false);
+  // Sem mudanca no traco: cancelar nao faz nada.
+  s.beginStroke();
+  s.cancelStroke();
+  expect(s.canUndo()).toBe(false);
+});
+
+test('anular depois de resetManual repoe o manual; fecha o circuito aberto', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.link(0);
+  s.link(1);
+  s.link(2);
+  const manual = s.get().layout.manual;
+  expect(manual).toEqual([[0, 1, 2]]);
+  s.resetManual();
+  expect(s.get().layout.manual).toBeUndefined();
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.manual).toEqual([[0, 1, 2]]);
+  // `open` foi limpo: o tile seguinte ja ligado corta em vez de continuar.
+  expect(s.link(1)).toBe('cut');
+});
+
+test('anular depois de clear repoe os tiles e o manual; clear e anulavel', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2, 3]) }, null);
+  s.link(0);
+  s.link(1);
+  const before = s.get().layout;
+  s.clear();
+  expect(s.get().layout.cells).toEqual([]);
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout).toBe(before);
+  expect(s.get().layout.manual).toEqual([[0, 1]]);
+});
+
+test('discardDraft nao limpa a pilha', () => {
+  const s = createDrawStore({}, null);
+  s.paint(1, true);
+  s.discardDraft();
+  expect(s.canUndo()).toBe(true);
+});
+
+test('pilha limitada a 50: 51 tracos = 50 undos e depois false', () => {
+  const s = createDrawStore({}, null);
+  for (let i = 0; i < 51; i++) {
+    s.beginStroke();
+    s.paint(i, true);
+    s.endStroke();
+  }
+  let n = 0;
+  while (s.undo()) n++;
+  expect(n).toBe(50);
+  expect(s.undo()).toBe(false);
+  expect(s.get().layout.cells).toEqual([0]);
+});
+
+test('o historico nao vai para o rascunho', () => {
+  const st = memStorage();
+  const a = createDrawStore({}, st);
+  a.paint(1, true);
+  a.flush();
+  expect(st.getItem(DRAW_KEY)).not.toContain('past');
+  expect(createDrawStore({}, st).canUndo()).toBe(false);
+});
+
+test('anular um link: manual volta a [[0, 1]] (sem aliasing dos circuitos)', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.link(0);
+  s.link(1);
+  expect(s.get().layout.manual).toEqual([[0, 1]]);
+  const snap = s.get().layout.manual;
+  s.link(2);
+  expect(s.get().layout.manual).toEqual([[0, 1, 2]]);
+  expect(snap).toEqual([[0, 1]]);
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.manual).toEqual([[0, 1]]);
+});
+
+test('anular um traco de Ligar (begin + 3 link + end): manual desaparece', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.beginStroke();
+  s.link(0);
+  s.link(1);
+  s.link(2);
+  s.endStroke();
+  expect(s.get().layout.manual).toEqual([[0, 1, 2]]);
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.manual).toBeUndefined();
+  expect(s.canUndo()).toBe(false);
+});
+
+test('undo fecha o circuito aberto: o link seguinte comeca um circuito novo', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.link(0);
+  s.link(1);
+  s.undo();
+  expect(s.get().layout.manual).toEqual([[0]]);
+  expect(s.link(2)).toBe('started');
+});

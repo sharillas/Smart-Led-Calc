@@ -5,6 +5,8 @@ import { brandById } from '../../data/catalog';
 import type { Project } from '../../storage/projects';
 import { el } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
+import { watchBreakpoint } from '../shared/breakpoint';
+import { isCoarsePointer } from '../shared/platform';
 import { openSheet } from '../shared/sheet';
 import { toast } from '../shared/toast';
 import { mountDrawPanel } from './panel';
@@ -17,6 +19,14 @@ const LEGEND: Record<DrawView, string> = {
   sinal: 'cor + número = circuito de sinal · coluna a coluna, serpentina',
   power: 'L1 âmbar · L2 azul · L3 verde · CE1+2 = L1, CE3+4 = L2, CE5+6 = L3',
 };
+
+/** Dica única (só em toque), na 1.ª escolha de Pintar/Apagar/Ligar. */
+const HINT_KEY = 'slc.draw.hint';
+const HINT_TEXT = 'Um dedo pinta · dois dedos deslizam e fazem zoom';
+/** Mesma largura que o CSS do Draw usa para "ecrã estreito". */
+const NARROW_QUERY = '(max-width: 899.98px)';
+/** Fator dos botões − e + (a roda do rato usa 1,1). */
+const ZOOM_STEP = 1.5;
 
 const LEGEND_MANUAL = 'cor + número = circuito de sinal · anel = onde entra o cabo · cinzento = por ligar';
 
@@ -38,9 +48,11 @@ function sameTable(a: DrawState, l: Layout, brandId: string): boolean {
  * `projectId` (`#draw/<id>`): carrega a mesa de um projeto feito no Draw e passa a "a editar"; o botão
  * principal atualiza esse projeto em vez de criar outro.
  */
-export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: DrawStore; projectId?: string | null }): { destroy(): void } {
+export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: DrawStore; projectId?: string | null; coarse?: boolean }): { destroy(): void } {
   const { catalog } = deps;
-  const store = deps.store ?? createDrawStore({}, undefined, catalog);
+  // Ponteiro grosso (dedo): abre em Mover, com alvos de 44 px e a dica de gestos.
+  const coarse = deps.coarse ?? isCoarsePointer();
+  const store = deps.store ?? createDrawStore({}, undefined, catalog, { coarse });
   let alive = true;
   // Projeto em edição: `store.get().editing` (fica no rascunho; `null` = mesa livre).
   let sending = false;
@@ -71,8 +83,13 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     send,
   );
 
-  const toolbar = createToolbar(store, catalog, { onResetManual: () => askResetManual() });
+  // Ecrã estreito (< 900 px): marca, tiles por porta e vista saem da barra para um `<details>` depois da mesa.
+  const narrowMq = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY) : null;
+  const makeToolbar = (compact: boolean) =>
+    createToolbar(store, catalog, { onResetManual: () => askResetManual(), onTool: (t) => hintOnce(t), compact });
+  let toolbar = makeToolbar(Boolean(narrowMq?.matches));
   const table = createTable(store, {
+    coarse,
     // Ligar: avisa quando o circuito recomeça por causa do limite por porta ou de um salto.
     onLink: (res, reason) => {
       if (res !== 'started' || !reason) return;
@@ -80,20 +97,53 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     },
   });
   const legend = el('div', { class: 'dw-legend' });
+  const zoomBtn = (id: string, aria: string, text: string, onClick: () => void) =>
+    el('button', { type: 'button', id, class: 'btn dw-zoom__btn', 'aria-label': aria, title: aria, onClick }, text);
+  const undoBtn = zoomBtn('dw-undo', 'Anular o último traço', 'Anular', () => {
+    store.undo();
+  });
+  undoBtn.disabled = true;
+  const zoomBar = el(
+    'div',
+    { class: 'dw-zoom', role: 'group', 'aria-label': 'Zoom e anular' },
+    zoomBtn('dw-zoom-out', 'Reduzir', '−', () => table.zoom(1 / ZOOM_STEP)),
+    zoomBtn('dw-fit', 'Ajustar à mesa', 'Ajustar', () => table.fit(true)),
+    zoomBtn('dw-zoom-in', 'Ampliar', '+', () => table.zoom(ZOOM_STEP)),
+    undoBtn,
+  );
   const hint = el('p', { class: 'dw-hint', 'aria-live': 'polite' });
 
   const board = el(
     'section',
     { class: 'dw-board', 'aria-labelledby': 'dw-board-title' },
-    el('div', { class: 'dw-board__top' }, el('h2', { id: 'dw-board-title', class: 'dw-board__title' }, `Mesa · ${LAYOUT_COLS} × ${LAYOUT_ROWS} m`), legend),
-    // `.dw-scroll` só serve para o esbatido à direita (< 900 px), que avisa que a mesa desliza.
-    el('div', { class: 'dw-scroll' }, el('div', { class: 'dw-wrap' }, table.node)),
+    el('div', { class: 'dw-board__top' }, el('h2', { id: 'dw-board-title', class: 'dw-board__title' }, `Mesa · ${LAYOUT_COLS} × ${LAYOUT_ROWS} m`), legend, zoomBar),
+    table.node,
     hint,
   );
   const panel = el('aside', { class: 'dw-panel', 'aria-label': 'Resumo' });
 
-  root.replaceChildren(el('div', { class: 'dw' }, head, toolbar.node, el('div', { class: 'dw-main' }, board, panel)));
+  const page = el('div', { class: 'dw' });
+  const main = el('div', { class: 'dw-main' });
+  /** Ordem: cabeçalho, barra, [mesa, (details), painel]. */
+  function place(): void {
+    page.replaceChildren(head, toolbar.node, main);
+    main.replaceChildren(board, ...(toolbar.more ? [toolbar.more] : []), panel);
+  }
+  place();
+  root.replaceChildren(page);
   const side = mountDrawPanel(panel, store, catalog);
+
+  /** Em toque, a 1.ª vez que se escolhe uma ferramenta de desenho explica os gestos (uma vez, `localStorage`). */
+  function hintOnce(tool: DrawState['tool']): void {
+    if (!coarse || tool === 'move') return;
+    try {
+      if (localStorage.getItem(HINT_KEY)) return;
+      localStorage.setItem(HINT_KEY, '1');
+    } catch {
+      // Sem armazenamento: a dica pode repetir-se, nada de grave.
+    }
+    toast(HINT_TEXT, 4000);
+  }
 
   function askClear(): void {
     const n = store.get().layout.cells.length;
@@ -151,12 +201,12 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     }
     legend.textContent = s.layout.manual && s.view === 'sinal' ? LEGEND_MANUAL : LEGEND[s.view];
     const tt = r.tt;
-    if (tt === 0) hint.textContent = 'Mesa vazia — escolhe Pintar e clica nos quadrados.';
+    if (tt === 0) hint.textContent = `Mesa vazia — escolhe Pintar e ${coarse ? 'toca' : 'clica'} nos quadrados.`;
     else {
       const base = `${plural(r.screens.length, 'ecrã', 'ecrãs')} · ${plural(r.circuits.length, 'circuito', 'circuitos')} · ${fmtInt(r.controller.unitsNeeded)}× ${r.controller.ctrl.name} · cada ecrã é um conjunto de tiles ligados entre si`;
       // Com ligações manuais: aviso do que falta ligar (continua a poder enviar para o Setup).
       hint.replaceChildren(
-        base + (s.layout.manual ? ' · ligações manuais' : ''),
+        base + (r.manualScreens.length ? ` · ligações manuais em ${r.manualScreens.map((i) => `E${i + 1}`).join(', ')}` : ''),
         ...(r.unlinked > 0 ? [el('span', { class: 'is-warn' }, ` · ${plural(r.unlinked, 'tile', 'tiles')} por ligar`)] : []),
       );
     }
@@ -166,6 +216,7 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     editTag.hidden = !editing;
     editTag.textContent = editing ? `Projeto ${editing.name || 'Sem nome'} · a editar` : '';
     clearBtn.disabled = tt === 0;
+    undoBtn.disabled = !store.canUndo();
     if (document.activeElement !== name && name.value !== s.name) name.value = s.name;
   }
 
@@ -194,7 +245,10 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
       if (existing) {
         store.setEditing({ id: saved.id, name: saved.name });
         store.flush();
-      } else store.discardDraft();
+      } else {
+        store.discardDraft();
+        table.fit();
+      }
       window.location.hash = '#setup/' + saved.id;
     } catch {
       toast('Não foi possível guardar o projeto');
@@ -328,10 +382,21 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     store.set({ layout, brandId: p.brandId, name: p.name, editing: { id: p.id, name: p.name } });
     store.flush();
     render(store.get());
+    table.fit();
   }
 
   render(store.get());
+  // Já está no DOM (medida real): enquadra o rascunho; depois o ResizeObserver da mesa mantém o enquadramento.
+  table.fit(false);
   const unsub = store.subscribe(render);
+  // Ao cruzar os 900 px a barra refaz-se (as folhas abertas adiam a troca, como no resto da app).
+  const stopMq = narrowMq
+    ? watchBreakpoint(narrowMq, () => {
+        toolbar = makeToolbar(narrowMq.matches);
+        place();
+        render(store.get());
+      })
+    : () => {};
   // Com `#draw/<id>` o projeto aberto passa a ser o editado; se o utilizador cancelar, confirma-se o do rascunho.
   if (deps.projectId) void loadProject(deps.projectId).then(refreshEditing);
   else void refreshEditing();
@@ -343,6 +408,8 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     destroy(): void {
       alive = false;
       unsub();
+      stopMq();
+      table.destroy();
       side.destroy();
       window.removeEventListener('pagehide', onHide);
       store.flush();

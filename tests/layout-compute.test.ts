@@ -130,3 +130,28 @@ test('dois ecrãs com manual: a numeração segue a ordem dos ecrãs', () => {
 test('compute() sem layout devolve unlinked 0', () => {
   expect(compute({ ...input, screens: [{ wM: 2, hM: 1 }] }, cat).unlinked).toBe(0);
 });
+
+test('híbrido por ecrã: só o ecrã com circuito manual conta por ligar; os outros têm serpentina', () => {
+  const l: Layout = { ...L([0, 1, 24, 25, 4, 5, 28, 29]), manual: [[4, 5]] };
+  const h = computeLayout({ ...input, layout: l }, cat);
+  expect(h.circuits.length).toBe(2);
+  expect(h.circuits).toEqual([4, 2]);
+  expect(h.unlinked).toBe(2);
+  expect(h.manualScreens).toEqual([1]);
+  expect(h.screens[0]).toMatchObject({ circuits: 1, unlinked: 0 });
+  expect(h.screens[1]).toMatchObject({ circuits: 1, unlinked: 2 });
+  expect(h.stockOrder![0]!.every((n) => n > 0)).toBe(true);
+  expect(h.stockOrder![1]!.filter((n) => n === 0).length).toBe(2);
+});
+
+test('legacyRouting: 2 = semântica 2.1.1 (ecrã sem manual por ligar); true é alias de 1; manualScreens vazio sem manual', () => {
+  const l: Layout = { ...L([0, 1, 24, 25, 4, 5, 28, 29]), manual: [[4, 5]] };
+  const old = computeLayout({ ...input, layout: l, legacyRouting: 2 }, cat);
+  expect(old.circuits).toEqual([2]);
+  expect(old.unlinked).toBe(6);
+  expect(old.screens[0]).toMatchObject({ circuits: 0, unlinked: 4 });
+  const plain = { ...input, layout: L(LSHAPE) };
+  expect(computeLayout({ ...plain, legacyRouting: true }, cat).circuits).toEqual(computeLayout({ ...plain, legacyRouting: 1 }, cat).circuits);
+  expect(computeLayout(plain, cat).manualScreens).toEqual([]);
+  expect(compute({ ...input, screens: [{ wM: 2, hM: 1 }] }, cat).manualScreens).toEqual([]);
+});

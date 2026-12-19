@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { wiringOrder } from '../src/core/routing';
-import { detectScreens, isAdjacent, layoutToScreens, normalizeLayout, pruneManual, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
+import { detectScreens, isAdjacent, layoutToScreens, isManualScreen, normalizeLayout, pruneManual, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
 import type { Layout } from '../src/core/types';
 
 const L = (cells: number[], maxPort = 16): Layout => ({ cols: 24, rows: 12, cells, maxPort, pack: 'h' });
@@ -140,6 +140,16 @@ test('routeScreen com manual: cada circuito cai no ecrã do seu primeiro tile', 
   const [a, b] = detectScreens(l);
   expect(routeScreen(a!, 16, l.manual)).toEqual([[{ row: 0, col: 0 }, { row: 0, col: 1 }]]);
   expect(routeScreen(b!, 16, l.manual)).toEqual([[{ row: 0, col: 1 }, { row: 0, col: 0 }]]);
+});
+
+test('routeScreen com manual só noutro ecrã: este usa a serpentina; isManualScreen só no 2.º', () => {
+  const l = LM([0, 1, 10, 11], [[11, 10]]);
+  const [a, b] = detectScreens(l);
+  expect(routeScreen(a!, 16, l.manual)).toEqual(routeScreen(a!, 16));
+  expect(routeScreen(b!, 16, l.manual)).toEqual([[{ row: 0, col: 1 }, { row: 0, col: 0 }]]);
+  expect(isManualScreen(a!, l.manual)).toBe(false);
+  expect(isManualScreen(b!, l.manual)).toBe(true);
+  expect(isManualScreen(a!, undefined)).toBe(false);
 });
 
 // ---- Formas aleatórias (semente fixa): a escolha de sentido por coluna nunca é pior do que a paridade pura

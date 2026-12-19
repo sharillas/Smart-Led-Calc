@@ -289,37 +289,93 @@
   min-height: 1px;
 }
 
-.dw-wrap {
-  overflow-x: auto;
-  border: 1px solid var(--border);
+/* Mesa: viewport com overflow hidden; o grid tem o tamanho natural (24 × --dw-cell) e `translate/scale` por JS. */
+.dw-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  /* Piso para browsers sem `aspect-ratio`: o viewport nunca fica sem altura. */
+  min-height: 160px;
+  max-height: 60vh;
+  max-height: 60svh;
+  overflow: hidden;
+  background: var(--stage);
+  /* Sem borda (o tamanho medido é o da área útil). */
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
   border-radius: 8px;
+  cursor: crosshair;
+  /* Mão/menu de contexto do iOS ao manter o dedo; seleção; puxar para atualizar dentro da mesa. */
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: contain;
+  /* Os gestos são do motor (pointer events); a página puxa-se fora da mesa (nunca com um dedo sobre ela). */
+  touch-action: none;
+}
+
+.dw-viewport.is-coarse {
+  touch-action: none;
+}
+
+.dw-viewport.is-move {
+  cursor: grab;
 }
 
 .dw-table {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
   display: grid;
-  grid-template-columns: repeat(24, minmax(0, 1fr));
-  min-width: calc(24 * var(--dw-cell-min));
+  grid-template-columns: repeat(24, var(--dw-cell, 18px));
+  width: calc(24 * var(--dw-cell, 18px));
   background-color: var(--stage);
   background-image:
     linear-gradient(var(--grid-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
   background-size: calc(100% / 24) calc(100% / 12);
   /* Linha de chão. */
-  border-bottom: 2px solid var(--border2);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
+  box-shadow: 0 2px 0 var(--border2);
+  transform: translate(var(--dw-x, 0px), var(--dw-y, 0px)) scale(var(--dw-s, 1));
+  transform-origin: 0 0;
+  will-change: transform;
 }
 
-/* Ferramenta Mover: o dedo desliza a mesa (Pintar/Apagar mantêm `touch-action: none`). */
-.dw-table.is-move {
-  touch-action: pan-x pan-y;
-  cursor: grab;
+/* Ajustar / botões de zoom animam; os gestos não (sem `is-anim`). */
+@media (prefers-reduced-motion: no-preference) {
+  .dw-viewport.is-anim .dw-table {
+    transition: transform var(--m200) ease-out;
+  }
 }
 
 .dw-table.is-move .dw-cell {
   cursor: grab;
+}
+
+/* Enquanto há um traço, a página não puxa para atualizar nem faz scroll chain. */
+html:has(body.is-drawing),
+body.is-drawing {
+  overscroll-behavior-y: contain;
+}
+
+/* Botões − Ajustar + Anular no cabeçalho da mesa. */
+.dw-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dw-zoom__btn.btn {
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+}
+
+@media (pointer: coarse) {
+  .dw-zoom__btn.btn {
+    min-width: 44px;
+    height: 44px;
+  }
 }
 
 .dw-seg .seg__btn.dw-seg__btn--icon {
@@ -461,25 +517,6 @@
 
   .dw-panel {
     max-width: none;
-  }
-}
-
-/* Telemóvel: esbatido na margem direita da mesa, a avisar que desliza na horizontal. */
-.dw-scroll {
-  position: relative;
-}
-
-@media (max-width: 899.98px) {
-  .dw-scroll::after {
-    content: '';
-    position: absolute;
-    top: 1px;
-    right: 1px;
-    bottom: 1px;
-    width: 28px;
-    border-radius: 0 7px 7px 0;
-    background: linear-gradient(to right, transparent, var(--panel));
-    pointer-events: none;
   }
 }
 
@@ -763,5 +800,127 @@
   .dw-pm__seg .seg__btn,
   .dw-pm__copy.btn {
     height: 44px;
+  }
+}
+
+/* ---- Ecrã estreito: mesa acima da dobra; marca, tiles por porta e vista num <details> depois da mesa */
+.dw-more {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bar);
+}
+
+.dw-more__sum {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text2);
+  cursor: pointer;
+}
+
+.dw-more[open] > .dw-more__sum {
+  border-bottom: 1px solid var(--border);
+}
+
+/* O corpo reaproveita `.dw-bar` (grupos, segmentos), sem moldura própria. */
+.dw-more__body.dw-bar {
+  border: 0;
+  background: transparent;
+}
+
+@media (pointer: coarse) {
+  .dw-more__sum {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 899.98px) {
+  /* A barra compacta só tem as ferramentas: menos folga para a mesa caber acima da navegação. */
+  .dw-bar--compact {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  /* Altura do viewport: largura × 12/24 + 2 células (18 px), no máximo 60 svh. `cqw` = largura útil da mesa. */
+  .dw-board {
+    container-type: inline-size;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  /* Só o zoom e a legenda (2 linhas) à vista; o título («Mesa · 24 × 12 m», fixo) fica só para leitores de ecrã.
+     Com a barra de URL do Safari (664 px) a mesa e a linha de resumo ainda cabem acima da navegação. */
+  .dw-board__top {
+    position: relative;
+    gap: 4px 10px;
+  }
+
+  .dw-board__title {
+    order: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dw-zoom {
+    order: 1;
+  }
+
+  .dw-legend {
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  /* Mesmo comprimento que a mesa e o painel (e que `.dw-board`, que estica). */
+  .dw-more {
+    align-self: stretch;
+    width: 100%;
+  }
+
+  /* Sem `cqw` (Chromium < 105, Safari < 16) fica o `aspect-ratio: 2 / 1` base; nunca colapsa (min-height). */
+  .dw-viewport {
+    min-height: 160px;
+  }
+
+  @supports (height: 1cqw) {
+    .dw-viewport {
+      height: min(60svh, calc(50cqw + 36px));
+    }
+  }
+}
+
+/* Seta do resumo: aponta para a direita (fechado) e roda 90° quando aberto. */
+.dw-more__sum {
+  list-style: none;
+}
+
+.dw-more__sum::-webkit-details-marker {
+  display: none;
+}
+
+.dw-more__sum::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 12px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.dw-more[open] > .dw-more__sum::before {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dw-more__sum::before {
+    transition: transform var(--m150) var(--ease);
   }
 }
