@@ -486,7 +486,7 @@ test('Repor automático: folha de confirmação; Repor apaga o manual e avisa', 
   expect(cell(root, 50).classList.contains('is-unlinked')).toBe(false);
 });
 
-test('resumo: " · ligações manuais" e " · 2 tiles por ligar" (is-warn); sem manual não aparecem', () => {
+test('resumo: " · ligações manuais em E1" e " · 2 tiles por ligar" (is-warn); sem manual não aparecem', () => {
   const store = lineStore([50, 51, 52, 53]);
   mountDraw(root, { catalog, store });
   const hint = root.querySelector<HTMLElement>('.dw-hint')!;
@@ -494,13 +494,28 @@ test('resumo: " · ligações manuais" e " · 2 tiles por ligar" (is-warn); sem 
   expect(hint.querySelector('.is-warn')).toBeNull();
   store.link(50);
   store.link(51);
-  expect(hint.textContent).toContain(' · ligações manuais');
+  expect(hint.textContent).toContain(' · ligações manuais em E1');
   expect(hint.textContent!.endsWith(' · 2 tiles por ligar')).toBe(true);
   expect(hint.querySelector('.is-warn')!.textContent).toBe(' · 2 tiles por ligar');
   expect(root.querySelector<HTMLButtonElement>('#dw-send')!.disabled).toBe(false);
   store.link(52);
   store.link(53);
-  expect(hint.textContent!.endsWith(' · ligações manuais')).toBe(true);
+  expect(hint.textContent!.endsWith(' · ligações manuais em E1')).toBe(true);
+  expect(hint.querySelector('.is-warn')).toBeNull();
+});
+
+test('resumo: lista os ecrãs manuais (E2; depois E1, E2); o ecrã automático não conta por ligar', () => {
+  const store = lineStore([50, 51, 60, 61]);
+  mountDraw(root, { catalog, store });
+  const hint = root.querySelector<HTMLElement>('.dw-hint')!;
+  store.link(60);
+  expect(hint.textContent).toContain(' · ligações manuais em E2');
+  expect(hint.textContent).not.toContain('E1');
+  expect(hint.textContent).toContain(' · 1 tile por ligar');
+  store.link(61);
+  store.link(50);
+  store.link(51);
+  expect(hint.textContent!.endsWith(' · ligações manuais em E1, E2')).toBe(true);
   expect(hint.querySelector('.is-warn')).toBeNull();
 });
 

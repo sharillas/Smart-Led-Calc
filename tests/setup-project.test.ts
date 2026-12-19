@@ -541,7 +541,7 @@ test('projeto do Draw com ligações manuais incompletas: aviso "tiles por ligar
   );
   await open(p);
   const warn = $('#pl-unlinked');
-  expect(warn.textContent).toBe('3 tiles por ligar — sem circuito nem porta');
+  expect(warn.textContent).toBe('2 tiles por ligar — sem circuito nem porta');
   expect(warn.classList.contains('is-warn')).toBe(true);
   // A meta (primeira linha) não muda.
   expect($('.pl-meta').textContent).toContain('6 tiles · forma livre');
@@ -561,21 +561,22 @@ test('projeto do Draw sem manual, ou com todos os tiles ligados: sem aviso', asy
 
 // ---- Ecrã sem circuitos no Setup (ligações manuais incompletas)
 test.each([
-  ['1.º ecrã ligado', [[25, 24, 0, 1]], 0],
-  ['2.º ecrã ligado (o 1.º fica sem circuitos)', [[10, 11, 35, 34]], 1],
-])('Setup abre projeto do Draw com um ecrã sem circuitos (%s): sem rebentar, com aviso e linha de picking', async (_n, manual, linked) => {
+  ['parcial no 1.º ecrã', [[25, 24]], 0],
+  ['parcial no 2.º ecrã (o 1.º fica em serpentina)', [[10, 11]], 1],
+])('Setup abre projeto do Draw com tiles por ligar (%s): sem rebentar, com aviso e linha de picking', async (_n, manual, linked) => {
   const layout: Layout = { cols: 24, rows: 12, cells: [0, 1, 10, 11, 24, 25, 34, 35], maxPort: 16, pack: 'h', manual };
-  const p = await saveProject(newProject({ name: 'Parcial', brandId: 'reto', layout, screens: layoutToScreens(layout), createdBy: 'draw', routing: 2 }));
+  const p = await saveProject(newProject({ name: 'Parcial', brandId: 'reto', layout, screens: layoutToScreens(layout), createdBy: 'draw', routing: 3 }));
   const r = projectResult(p, catalog);
-  expect(r.unlinked).toBe(r.screens[1 - linked]!.tt);
-  expect(r.circuits.length).toBe(r.screens[linked]!.circuits);
+  expect(r.unlinked).toBe(2);
+  expect(r.screens[1 - linked]!.circuits).toBe(1);
+  expect(r.circuits.length).toBe(2);
   await open(p);
-  expect($('#pl-unlinked').textContent).toBe('4 tiles por ligar — sem circuito nem porta');
+  expect($('#pl-unlinked').textContent).toBe('2 tiles por ligar — sem circuito nem porta');
   // Aviso na picking list (não conta para o progresso) e as três vistas 2D desenham sem erro.
   const warn = $('.item--warn[data-key="layout:porligar"]');
   expect(warn.textContent).toContain('Tiles por ligar');
   expect(warn.textContent).toContain('sem circuito nem porta — liga-os no Draw');
-  expect(warn.textContent).toContain('4 tiles');
+  expect(warn.textContent).toContain('2 tiles');
   expect(progress()).toBe(`separados 0 de ${pickingRows(pickingItems(r, catalog)).length}`);
   for (const tab of ['plano', 'sinal', 'power']) $<HTMLButtonElement>(`#pl-tab-${tab}`).click();
   window.location.hash = '';
@@ -608,7 +609,7 @@ test('C-2: projeto 2.1.0 (sem routing) com quantidades que mudaram: ✓ limpo na
   await open(p);
   await view!.settled();
   const saved = (await getProject(p.id))!;
-  expect(saved.routing).toBe(2);
+  expect(saved.routing).toBe(3);
   expect(saved.picking.checkedBy).toBeNull();
   for (const [k, e] of Object.entries(saved.picking.items)) {
     if (changed.includes(k)) expect(e).toEqual({ status: 'todo', changed: true });
@@ -624,8 +625,8 @@ test('C-2: projeto 2.1.0 (sem routing) com quantidades que mudaram: ✓ limpo na
   window.location.hash = '';
 });
 
-test('C-2: projeto já marcado (routing 2), sem desenho ou com manual não é revalidado', async () => {
-  const marked = await bridgeProject({ routing: 2 });
+test('C-2: projeto já marcado (routing 3), sem desenho ou com manual completo não é revalidado', async () => {
+  const marked = await bridgeProject({ routing: 3 });
   await open(marked);
   await view!.settled();
   const same = (await getProject(marked.id))!;
@@ -637,7 +638,7 @@ test('C-2: projeto já marcado (routing 2), sem desenho ou com manual não é re
   await open(manual);
   await view!.settled();
   const m = (await getProject(manual.id))!;
-  expect(m.routing).toBe(2);
+  expect(m.routing).toBe(3);
   expect(m.picking.checkedBy).toBe('Ana');
   window.location.hash = '';
 });

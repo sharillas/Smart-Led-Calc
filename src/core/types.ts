@@ -64,8 +64,8 @@ export type ProjectInput = {
   screens: ScreenInput[];
   /** Mesa do Draw: quando existe, `compute()` usa `computeLayout` (ecrãs mascarados). */
   layout?: Layout | null;
-  /** Só `computeLayout`: circuitos pela regra da 2.1.0 (paridade da coluna), para revalidar o picking de projetos antigos. */
-  legacyRouting?: boolean;
+  /** Só `computeLayout`: circuitos pela regra de versões antigas, para revalidar o picking: `1`/`true` = 2.1.0 (paridade da coluna), `2` = 2.1.1 (ecrã sem circuitos manuais fica por ligar). */
+  legacyRouting?: boolean | 1 | 2;
 };
 
 export type ScreenResult = {
@@ -149,6 +149,8 @@ export type ProjectResult = {
   stock: { brand: Brand; ok: boolean; missing: number };
   /** Tiles sem circuito (só com ligações manuais no Draw); `0` nos restantes resultados. */
   unlinked: number;
+  /** Só com layout: índices (0-based) dos ecrãs manuais (algum circuito manual começa neles); `[]` caso contrário. */
+  manualScreens: number[];
   /** Só com layout: por ecrã (length `tw*th`), ordem global 1-based de cada tile na cablagem; 0 nas células vazias. */
   stockOrder?: number[][];
   /** Só com layout: o layout que deu origem ao resultado. */

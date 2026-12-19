@@ -81,13 +81,13 @@ export function openSendToSetup(state: DrawState, existing: Project | null): Pro
           ...fields,
           controllerId: defaultController(catalog).id,
           createdBy: 'draw',
-          routing: 2,
+          routing: 3,
           source: { kind: 'draw', at: new Date().toISOString() },
         });
       }
       // Projeto da 2.1.0 ainda por abrir no Setup: primeiro o picking é validado pela regra antiga → atual.
       const base = upgradeRouting(existing) ?? existing;
-      const updated: Project = { ...base, ...fields, schema: schemaFor(fields), routing: 2 };
+      const updated: Project = { ...base, ...fields, schema: schemaFor(fields), routing: 3 };
       return revalidatePicking(updated, itemsOf(base), itemsOf(updated));
     }
 

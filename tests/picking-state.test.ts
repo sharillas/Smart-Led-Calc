@@ -1,7 +1,13 @@
 import { expect, test } from 'vitest';
 import type { PickingItem } from '../src/core/types';
-import { checkProject, revalidatePicking, setItemStatus, setMissing, uncheckProject } from '../src/storage/picking-state';
-import { newProject, projectState, type Project } from '../src/storage/projects';
+import { compute } from '../src/core/compute';
+import { layoutToScreens } from '../src/core/layout';
+import { pickingItems } from '../src/core/picking';
+import type { Layout } from '../src/core/types';
+import { getCatalog } from '../src/data/catalog';
+import { checkProject, revalidatePicking, setItemStatus, setMissing, uncheckProject, upgradeRouting } from '../src/storage/picking-state';
+import { projectInput } from '../src/storage/project-input';
+import { newProject, pickingRows, projectState, type Project } from '../src/storage/projects';
 
 function it(key: string, qty: number, warn = false): PickingItem {
   return { key, group: 'scr', name: key, rule: '', qty: warn ? 0 : qty, unit: 'un', qtyText: `${qty} un`, ...(warn ? { warn: true } : {}) };
@@ -118,4 +124,35 @@ test("setItemStatus 'falta' sem missing define missing = 1; setMissing continua 
   const q = setMissing(p, 'a', 3, 4);
   expect(q.picking.items.a).toEqual({ status: 'falta', missing: 3 });
   expect(setItemStatus(q, 'a', 'falta').picking.items.a).toEqual({ status: 'falta', missing: 3 });
+});
+
+// ---- upgradeRouting (2.1.2: Ligar híbrido por ecrã, marcador routing 3)
+const HYBRID: Layout = { cols: 24, rows: 12, cells: [0, 1, 24, 25, 4, 5, 28, 29], maxPort: 16, pack: 'h', manual: [[4, 5]] };
+const cat = getCatalog();
+function hybridProject(partial: Partial<Project> = {}): Project {
+  const base = newProject({ name: 'Híbrido', brandId: 'reto', layout: HYBRID, screens: layoutToScreens(HYBRID), createdBy: 'draw', ...partial });
+  const old = pickingRows(pickingItems(compute({ ...projectInput(base), legacyRouting: 2 }, cat), cat));
+  const done = Object.fromEntries(old.map((i) => [i.key, { status: 'done' as const }]));
+  return { ...base, picking: { items: done, checkedBy: 'Ana', checkedAt: '2026-12-01T10:00:00.000Z' } };
+}
+
+test('upgradeRouting: routing 2 com manual → revalida pela semântica 2.1.1 e grava routing 3', () => {
+  const p = hybridProject({ routing: 2 });
+  const u = upgradeRouting(p, cat)!;
+  expect(u.routing).toBe(3);
+  expect(u.picking.items['cab:rede20']).toEqual({ status: 'todo', changed: true });
+  expect(u.picking.checkedBy).toBeNull();
+});
+
+test('upgradeRouting: routing ausente com manual também usa a semântica 2.1.1; routing 3 → null', () => {
+  expect(upgradeRouting(hybridProject(), cat)!.picking.items['cab:rede20']).toEqual({ status: 'todo', changed: true });
+  expect(upgradeRouting(hybridProject({ routing: 3 }), cat)).toBeNull();
+  expect(upgradeRouting(newProject(), cat)).toBeNull();
+});
+
+test('upgradeRouting: sem manual e sem routing → paridade 2.1.0 e marcador 3', () => {
+  const { manual: _m, ...plain } = HYBRID;
+  const u = upgradeRouting(hybridProject({ layout: plain }), cat)!;
+  expect(u.routing).toBe(3);
+  expect(u.picking.checkedBy).toBe('Ana');
 });

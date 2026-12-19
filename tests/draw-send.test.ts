@@ -154,6 +154,7 @@ test('criar pelo Draw: projeto com layout e ecrãs derivados, toast, #setup/<id>
     { wM: 1, hM: 4 },
   ]);
   expect(p.createdBy).toBe('draw');
+  expect(p.routing).toBe(3);
   expect(p.schema).toBe(2);
   expect(p.source?.kind).toBe('draw');
   expect($('.toast__msg').textContent).toBe('Projeto criado');

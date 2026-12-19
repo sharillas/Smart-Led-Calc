@@ -156,7 +156,7 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
       const base = `${plural(r.screens.length, 'ecrã', 'ecrãs')} · ${plural(r.circuits.length, 'circuito', 'circuitos')} · ${fmtInt(r.controller.unitsNeeded)}× ${r.controller.ctrl.name} · cada ecrã é um conjunto de tiles ligados entre si`;
       // Com ligações manuais: aviso do que falta ligar (continua a poder enviar para o Setup).
       hint.replaceChildren(
-        base + (s.layout.manual ? ' · ligações manuais' : ''),
+        base + (r.manualScreens.length ? ` · ligações manuais em ${r.manualScreens.map((i) => `E${i + 1}`).join(', ')}` : ''),
         ...(r.unlinked > 0 ? [el('span', { class: 'is-warn' }, ` · ${plural(r.unlinked, 'tile', 'tiles')} por ligar`)] : []),
       );
     }

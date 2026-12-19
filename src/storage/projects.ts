@@ -36,10 +36,10 @@ export type Project = {
   };
   source?: { kind: 'link' | 'file' | 'calculator' | 'manual' | 'draw'; at: string };
   /**
-   * Só projetos do Draw: `2` = o picking já foi validado com a escolha de sentido por coluna (2.1.1). Ausente nos
-   * projetos guardados pela 2.1.0 — ao abri-los o Setup revalida o picking (`upgradeRouting`) e grava o marcador.
+   * Só projetos do Draw: `3` = picking validado com o Ligar híbrido por ecrã (2.1.2); `2` = só com a escolha de sentido
+   * por coluna (2.1.1). Ausente = 2.1.0. Ao abrir, o Setup revalida o picking (`upgradeRouting`) e grava `3`.
    */
-  routing?: 2;
+  routing?: 2 | 3;
 };
 
 export type ProjectState = 'por-separar' | 'em-curso' | 'pronto';

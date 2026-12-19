@@ -78,19 +78,19 @@ export function revalidatePicking(p: Project, prevItems: PickingItem[], nextItem
 /**
  * Projeto do Draw guardado pela 2.1.0 (sem `routing`): os circuitos de agora podem ser menos do que quando o picking
  * foi marcado (sentido de cada coluna). Compara as quantidades pela regra antiga com as atuais e revalida o picking
- * (`done` com qty diferente → por separar + `changed`; Pronto perde o conferido). Devolve o projeto com `routing: 2`,
- * ou `null` quando não há nada a fazer (sem desenho, ou já marcado). Com circuitos manuais as quantidades não mudam.
+ * (`done` com qty diferente → por separar + `changed`; Pronto perde o conferido). Devolve o projeto com `routing: 3`,
+ * ou `null` quando não há nada a fazer (sem desenho, ou já marcado). Com `layout.manual` (ou `routing: 2`) compara pela
+ * semântica 2.1.1 (`legacyRouting: 2`: ecrã sem circuitos manuais = por ligar); a 2.1.2 devolve esses ecrãs à serpentina.
  */
 export function upgradeRouting(p: Project, c: Catalog = getCatalog()): Project | null {
-  if (!p.layout || p.routing === 2) return null;
-  if (p.layout.manual) return { ...p, routing: 2 };
+  if (!p.layout || p.routing === 3) return null;
   const input = projectInput(p);
-  const prev = pickingItems(compute({ ...input, legacyRouting: true }, c), c);
+  const prev = pickingItems(compute({ ...input, legacyRouting: p.layout.manual || p.routing === 2 ? 2 : 1 }, c), c);
   const next = pickingItems(compute(input, c), c);
   const a = pickingRows(prev);
   const b = pickingRows(next);
   const same = a.length === b.length && a.every((x, i) => x.key === b[i]?.key && x.qty === b[i]?.qty);
-  return { ...(same ? p : revalidatePicking(p, prev, next)), routing: 2 };
+  return { ...(same ? p : revalidatePicking(p, prev, next)), routing: 3 };
 }
 
 /** Marca o projeto como conferido; só se há linhas, todas `done` (sem avisos) e zero `falta`. */
