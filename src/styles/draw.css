@@ -294,6 +294,8 @@
   position: relative;
   width: 100%;
   aspect-ratio: 2 / 1;
+  /* Piso para browsers sem `aspect-ratio`: o viewport nunca fica sem altura. */
+  min-height: 160px;
   max-height: 60vh;
   max-height: 60svh;
   overflow: hidden;

@@ -147,6 +147,11 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     if (on) animT = setTimeout(() => cls(node, 'is-anim', false), 260);
   };
   function applyView(v: View, m = measure()): void {
+    // Viewport sem tamanho (ainda fora do DOM, escondido): não escreve nada; o 1.º tamanho real ajusta (`refit`).
+    if (!(m.w > 0 && m.h > 0) || !Number.isFinite(v.s) || !Number.isFinite(v.x) || !Number.isFinite(v.y)) {
+      resizePending = true;
+      return;
+    }
     view = v;
     grid.style.setProperty('--dw-s', String(v.s));
     grid.style.setProperty('--dw-x', `${v.x}px`);
@@ -158,6 +163,10 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
   /** Enquadra as células pintadas (ou a mesa toda se vazia). */
   function fit(animated = true): void {
     const m = measure();
+    if (!(m.w > 0 && m.h > 0)) {
+      resizePending = true;
+      return;
+    }
     animate(animated);
     fitRef = fitView(store.get().layout.cells, m.w, m.h, CELL);
     applyView(fitRef, m);

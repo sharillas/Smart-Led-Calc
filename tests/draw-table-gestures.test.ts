@@ -228,6 +228,27 @@ test('redimensionar a meio de um gesto adia o reajuste para depois de levantar o
   }
 });
 
+test('viewport 0×0: fit(), zoom() e pan não rebentam nem escrevem NaN nas variáveis', () => {
+  store = createDrawStore({}, null, catalog);
+  table = createTable(store);
+  document.body.append(table.node);
+  table.node.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+  const grid = table.node.querySelector<HTMLElement>('.dw-table')!;
+  const before = ['--dw-s', '--dw-x', '--dw-y'].map((k) => grid.style.getPropertyValue(k));
+  expect(() => {
+    table.fit();
+    table.zoom(2);
+    table.zoom(0.5);
+  }).not.toThrow();
+  const after = ['--dw-s', '--dw-x', '--dw-y'].map((k) => grid.style.getPropertyValue(k));
+  expect(after).toEqual(before);
+  expect(after.join('')).not.toContain('NaN');
+  // O 1.º tamanho real ajusta.
+  mockRect(table.node);
+  table.fit();
+  expect(table.getView().s).toBeCloseTo(fitAll(VW, VH, CELL).s, 6);
+});
+
 test('Mover com rato desliza mesmo ajustado (sem toque não há página a puxar)', () => {
   setup({ tool: 'move' });
   table.zoom(2);
