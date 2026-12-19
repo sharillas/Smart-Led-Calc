@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { wiringOrder } from '../src/core/routing';
 import { detectScreens, isAdjacent, layoutToScreens, isManualScreen, normalizeLayout, pruneManual, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
 import { pruneManualPorts } from '../src/core/layout';
+import { MAX_PORT_INDEX } from '../src/core/types';
 import type { Layout } from '../src/core/types';
 
 const L = (cells: number[], maxPort = 16): Layout => ({ cols: 24, rows: 12, cells, maxPort, pack: 'h' });
@@ -291,4 +292,12 @@ test('normalizeLayout mantém manualPorts alinhado depois do prune', () => {
   const out = normalizeLayout({ ...L([0, 1, 24]), manual: [[0, 1, 24]], manualPorts: [4] });
   expect(out.manual).toEqual([[0, 1], [24]]);
   expect(out.manualPorts).toEqual([4, null]);
+});
+
+test('normalizeLayout rejeita porta pedida absurda (limite MAX_PORT_INDEX)', () => {
+  const bad = (g: number) => expect(() => normalizeLayout(withManual({ manualPorts: [g, null] }))).toThrow('Layout inválido');
+  bad(1e9);
+  bad(2 ** 40);
+  bad(MAX_PORT_INDEX);
+  expect(normalizeLayout(withManual({ manualPorts: [MAX_PORT_INDEX - 1, null] })).manualPorts).toEqual([MAX_PORT_INDEX - 1, null]);
 });

@@ -1,5 +1,5 @@
 import { detectScreens } from '../../core/layout';
-import { circuitOffsets, circuitPaths } from '../../core/plan-geometry';
+import { circuitGlobal, circuitOffsets, circuitPaths } from '../../core/plan-geometry';
 import { LAYOUT_COLS, LAYOUT_ROWS } from '../../core/types';
 import type { ProjectResult } from '../../core/types';
 import { cls, el } from '../shared/dom';
@@ -22,7 +22,7 @@ export function cellInfo(state: DrawState, r: ProjectResult): (CellInfo | undefi
     if (!box) return;
     const order = r.stockOrder?.[si];
     circuitPaths(s).forEach((path, ci) => {
-      const g = (offs[si] ?? 0) + ci;
+      const g = circuitGlobal(r.screens, offs, si, ci);
       const phase = r.electrical.phases[g] ?? 0;
       path.forEach((t, k) => {
         const i = (box.minRow + t.row) * LAYOUT_COLS + box.minCol + t.col;

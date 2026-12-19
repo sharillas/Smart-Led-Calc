@@ -1,7 +1,7 @@
 import { controllerUnits } from './controllers';
 import { assignPhases, plugFor } from './electrical';
 import { assignPorts, unitLoads } from './ports';
-import type { PortAssignment } from './ports';
+import type { PortAssignment, PortInfo } from './ports';
 import { totalsFor } from './totals';
 import type { Brand, Catalog, Controller, ProjectInput, ProjectResult, Rules, ScreenResult } from './types';
 
@@ -50,9 +50,21 @@ export function assembleResult(
   assign.order.forEach((old, k) => {
     newIndex[old] = k;
   });
-  const ports = assign.ports.map((x) => ({ ...x, circuit: newIndex[x.circuit] ?? 0 }));
+  // Ligação circuito ↔ ecrã: o circuito de entrada `k` é o `local`-ésimo do ecrã `screen`; `circuitIndex` guarda o
+  // índice global (na ordem das portas) de cada circuito do ecrã, para quem percorre `circuitPath` por ecrã.
+  const owner: { screen: number; local: number }[] = [];
+  screens.forEach((s, si) => {
+    s.circuitIndex = s.circuitSizes.map((_, local) => {
+      owner.push({ screen: si, local });
+      return newIndex[owner.length - 1] ?? 0;
+    });
+  });
+  const ports: PortInfo[] = assign.ports.map((x) => {
+    const o = owner[x.circuit] ?? { screen: 0, local: 0 };
+    const path = screens[o.screen]?.circuitPath?.[o.local];
+    return { ...x, circuit: newIndex[x.circuit] ?? 0, screen: o.screen, ...(path ? { path } : {}) };
+  });
   const unitLoad = unitLoads(ports, ctrl, assign.unitsMain);
-  // Regra 2.2 em todos os caminhos (Calculator incluída); só `legacyRouting` (computeLayout) a desliga.
   // Todos os caminhos (Calculator e Draw): distribuição por unidade (mínimo de unidades, equilibrada, como na v1.6.0)
   // e backupUnits vêm da atribuição de portas, logo `unitsBackup === backupUnits`. Só `legacyRouting` usa a regra antiga.
   const newRule = extra?.newRule ?? true;

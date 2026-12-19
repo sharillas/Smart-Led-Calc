@@ -1,4 +1,5 @@
-import { MAX_PORT_MAX } from './types';
+import type { TilePos } from './routing';
+import { LAYOUT_COLS, MAX_PORT_MAX } from './types';
 import type { Controller, Redundancy } from './types';
 
 /**
@@ -7,7 +8,7 @@ import type { Controller, Redundancy } from './types';
  * Porta backup (redundância "Portas"): repete `circuit`/`tiles`/`pct` da main e aponta-lhe com `backupOf`
  * (índice dessa main na lista ordenada).
  */
-export type PortInfo = {
+export type AssignedPort = {
   unit: number;
   port: number;
   circuit: number;
@@ -17,11 +18,17 @@ export type PortInfo = {
   backupOf?: number;
 };
 
+/**
+ * `AssignedPort` + de onde vem o circuito: `screen` (índice do ecrã) e `path` (tiles do circuito, relativos à caixa
+ * do ecrã, só nos ecrãs do Draw), preenchidos por `assembleResult`; a backup repete os da main.
+ */
+export type PortInfo = AssignedPort & { screen: number; path?: TilePos[] };
+
 /** Carga de uma unidade main: tiles e portas main usadas (sem percentagem — a % é por porta). */
 export type UnitLoad = { tiles: number; ports: number };
 
 export type PortAssignment = {
-  ports: PortInfo[];
+  ports: AssignedPort[];
   /** Índices (de entrada) dos circuitos pela ordem global `(unit, port)` das portas main. */
   order: number[];
   unitsMain: number;
@@ -57,12 +64,16 @@ export function assignPorts(
   const P = Math.max(1, Math.floor(ctrl.ports));
   const n = sizes.length;
   const requested = new Set<number>();
+  const placed = new Set<number>(); // pedidos que ficam fixos (os outros contam como automáticos)
   const slot = new Array<number | null>(n).fill(null);
   for (let i = 0; i < n; i++) {
     const g = manualIdx[i];
     if (g === null || g === undefined) continue;
     if (!Number.isInteger(g) || g < 0 || requested.has(g)) return invalid();
     requested.add(g);
+    // Uma unidade além do nº de circuitos nunca é precisa: o pedido conta como automático (e não aloca unidades à toa).
+    if (Math.floor(g / P) >= n) continue;
+    placed.add(g);
     slot[i] = g;
   }
   // Unidades como na v1.6.0: o mínimo que cabe (`ceil(mains / ports)`, mais se uma porta pedida cair numa unidade
@@ -70,12 +81,12 @@ export function assignPorts(
   const autos: number[] = [];
   for (let i = 0; i < n; i++) if (slot[i] === null) autos.push(i);
   let units = Math.max(1, Math.ceil(n / P));
-  for (const g of requested) units = Math.max(units, Math.floor(g / P) + 1);
+  for (const g of placed) units = Math.max(units, Math.floor(g / P) + 1);
   let want: number[] = [];
   let fixed: number[] = [];
   for (;;) {
     fixed = new Array<number>(units).fill(0);
-    for (const g of requested) fixed[Math.floor(g / P)] = (fixed[Math.floor(g / P)] ?? 0) + 1;
+    for (const g of placed) fixed[Math.floor(g / P)] = (fixed[Math.floor(g / P)] ?? 0) + 1;
     const base = Math.floor(n / units);
     const rem = n % units;
     want = Array.from({ length: units }, (_, u) => Math.min(P - (fixed[u] ?? 0), Math.max(0, base + (u < rem ? 1 : 0) - (fixed[u] ?? 0))));
@@ -93,7 +104,7 @@ export function assignPorts(
     if (sum === autos.length) break;
     units++;
   }
-  const taken = new Set<number>(requested);
+  const taken = new Set<number>(placed);
   let next = 0;
   for (let u = 0; u < units; u++) {
     let q = 0;
@@ -110,7 +121,7 @@ export function assignPorts(
   const mains = sizes
     .map((tiles, i) => {
       const g = slot[i] as number;
-      const info: PortInfo = {
+      const info: AssignedPort = {
         unit: Math.floor(g / P),
         port: g % P,
         circuit: i,
@@ -122,8 +133,8 @@ export function assignPorts(
     })
     .sort((a, b) => a.unit - b.unit || a.port - b.port);
 
-  const unitsMain = mains.length ? (mains[mains.length - 1] as PortInfo).unit + 1 : 0;
-  const entries: { info: PortInfo; main?: PortInfo }[] = mains.map((info) => ({ info }));
+  const unitsMain = mains.length ? (mains[mains.length - 1] as AssignedPort).unit + 1 : 0;
+  const entries: { info: AssignedPort; main?: AssignedPort }[] = mains.map((info) => ({ info }));
   let backupUnits = 0;
   if (redundancy === 'ports') {
     for (let u = 0; u < unitsMain; u++) {
@@ -146,7 +157,7 @@ export function assignPorts(
     }
   }
   entries.sort((a, b) => a.info.unit - b.info.unit || a.info.port - b.info.port);
-  const indexOf = new Map<PortInfo, number>();
+  const indexOf = new Map<AssignedPort, number>();
   entries.forEach((e, k) => indexOf.set(e.info, k));
   for (const e of entries) if (e.main) e.info.backupOf = indexOf.get(e.main) as number;
 
@@ -159,7 +170,7 @@ export function assignPorts(
 }
 
 /** Tiles e portas main usadas por unidade main (as backups não contam). */
-export function unitLoads(ports: PortInfo[], _ctrl: Controller, unitsMain: number): UnitLoad[] {
+export function unitLoads(ports: Pick<AssignedPort, 'unit' | 'tiles' | 'backupOf'>[], _ctrl: Controller, unitsMain: number): UnitLoad[] {
   const out: UnitLoad[] = Array.from({ length: unitsMain }, () => ({ tiles: 0, ports: 0 }));
   for (const p of ports) {
     if (p.backupOf !== undefined) continue;
@@ -183,5 +194,5 @@ export function tileLabel(p: Pick<PortInfo, 'unit' | 'port'>, order: number, uni
 
 /** Coordenada de uma célula da mesa (índice `row*24+col`): coluna em letra A–X, linha em número, ex. `A1`, `X12`. */
 export function coordLabel(i: number): string {
-  return `${String.fromCharCode(65 + (i % 24))}${Math.floor(i / 24) + 1}`;
+  return `${String.fromCharCode(65 + (i % LAYOUT_COLS))}${Math.floor(i / LAYOUT_COLS) + 1}`;
 }

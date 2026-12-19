@@ -9,9 +9,10 @@ export function projectInput(p: Project): ProjectInput {
   return {
     screens: p.screens,
     brandId: p.brandId,
-    // Ruling (2.2): a controladora e a redundância escolhidas no Draw (`layout.controllerId`/`layout.redundancy`)
-    // têm precedência sobre `project.controllerId`/`project.redundancy` (a Cablagem é onde o dono as escolhe).
-    controllerId: p.layout?.controllerId ?? p.controllerId,
+    // Decisão (2.2): a controladora e a redundância escolhidas no Draw (`layout.controllerId`/`layout.redundancy`)
+    // têm precedência sobre `project.controllerId`/`project.redundancy` (a Cablagem é onde o dono as escolhe);
+    // uma controladora do layout que o catálogo não conhece é ignorada.
+    controllerId: getCatalog().controllers.some((k) => k.id === p.layout?.controllerId) ? (p.layout?.controllerId as string) : p.controllerId,
     redundancy: p.layout?.redundancy ?? p.redundancy,
     mount: p.mount,
     gapM: p.gapM,

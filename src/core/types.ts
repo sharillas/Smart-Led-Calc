@@ -91,6 +91,8 @@ export type ScreenResult = {
   cells?: boolean[];
   /** Só em ecrãs do Draw: tiles de cada circuito pela ordem de cablagem (posições relativas à caixa). */
   circuitPath?: TilePos[][];
+  /** Índice global (em `ProjectResult.circuits`/`electrical.phases`) de cada circuito do ecrã (`circuitSizes[k]`, `circuitPath[k]`); depois de `assembleResult`. Com portas manuais a ordem global segue `(unit, port)`, por isso não é `offset + k`. */
+  circuitIndex?: number[];
   /** Só em ecrãs do Draw com ligações manuais: tiles sem circuito; `0` caso contrário. */
   unlinked?: number;
 };
@@ -195,3 +197,5 @@ export const LAYOUT_COLS = 24;
 export const LAYOUT_ROWS = 12;
 export const MAX_PORT_MIN = 4;
 export const MAX_PORT_MAX = 16;
+/** Limite (exclusivo) da porta global pedida em `Layout.manualPorts`: bem acima de qualquer uso real, só impede entradas absurdas. */
+export const MAX_PORT_INDEX = LAYOUT_COLS * LAYOUT_ROWS * 4;

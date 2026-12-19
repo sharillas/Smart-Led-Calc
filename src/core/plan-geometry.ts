@@ -110,3 +110,11 @@ export function screenTiles(s: Pick<ScreenResult, 'tw' | 'th' | 'cells'>): TileP
   for (let row = 0; row < s.th; row++) for (let col = 0; col < s.tw; col++) if (!s.cells || s.cells[row * s.tw + col]) out.push({ row, col });
   return out;
 }
+
+/**
+ * Índice global do circuito `local` do ecrã `si`: `circuitIndex` quando existe (com `manualPorts` a ordem global
+ * segue as portas); senão `offsets[si] + local` (ecrã a ecrã).
+ */
+export function circuitGlobal(screens: Pick<ScreenResult, 'circuitIndex'>[], offsets: number[], si: number, local: number): number {
+  return screens[si]?.circuitIndex?.[local] ?? (offsets[si] ?? 0) + local;
+}

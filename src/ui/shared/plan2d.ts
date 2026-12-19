@@ -1,5 +1,5 @@
 import '../../styles/plan2d.css';
-import { circuitOffsets, circuitPaths, DIAG_PAL, isMasked, MIN_TILE_PX, PHASE_COLORS, planGeometry, screenTiles, SOFT_PAPER, type RGB } from '../../core/plan-geometry';
+import { circuitGlobal, circuitOffsets, circuitPaths, DIAG_PAL, isMasked, MIN_TILE_PX, PHASE_COLORS, planGeometry, screenTiles, SOFT_PAPER, type RGB } from '../../core/plan-geometry';
 import type { ProjectResult } from '../../core/types';
 import { el, svg } from './dom';
 import { fmt, fmtInt, plural } from './format';
@@ -139,7 +139,7 @@ function drawDiag(r: ProjectResult, fitW: number, mode: 'signal' | 'power'): Dra
     const byTile: { c: number; first: boolean; last: boolean }[] = [];
     const paths = circuitPaths(s);
     paths.forEach((path, local) => {
-      const c = offsets[si]! + local;
+      const c = circuitGlobal(r.screens, offsets, si, local);
       path.forEach((p, k) => (byTile[p.row * s.tw + p.col] = { c, first: k === 0, last: k === path.length - 1 }));
     });
     for (let row = 0; row < s.th; row++) {
@@ -160,7 +160,7 @@ function drawDiag(r: ProjectResult, fitW: number, mode: 'signal' | 'power'): Dra
       }
     }
     paths.forEach((path, local) => {
-      const c = offsets[si]! + local;
+      const c = circuitGlobal(r.screens, offsets, si, local);
       const first = path[0];
       const last = path[path.length - 1];
       if (!first || !last) return;

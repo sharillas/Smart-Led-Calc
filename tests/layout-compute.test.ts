@@ -271,3 +271,45 @@ test('layout vazio: sem portas nem cargas', () => {
   expect(e.unitLoad).toEqual([]);
   expect(e.backupUnits).toBe(0);
 });
+
+// ---- circuitIndex / PortInfo.screen+path: ligação ecrã <-> índice global depois de reordenar pelas portas
+const REORDERED: Layout = { ...L([0, 1, 24, 25, 4, 5]), manual: [[0, 1, 25, 24]], manualPorts: [3] };
+
+test('circuitIndex: o índice global de cada circuito do ecrã segue a ordem das portas', () => {
+  const m = computeLayout({ ...input, layout: REORDERED }, cat);
+  expect(m.circuits).toEqual([2, 4]);
+  expect(m.screens[0]!.circuitIndex).toEqual([1]); // o quadrado (manual, P4) é o 2.º circuito global
+  expect(m.screens[1]!.circuitIndex).toEqual([0]); // o par (automático, P1) é o 1.º
+  expect(m.ports.map((p) => [p.circuit, p.screen, p.path?.length])).toEqual([[0, 1, 2], [1, 0, 4]]);
+});
+
+test('PortInfo.screen/path: a backup repete o ecrã e o percurso da main', () => {
+  const m = computeLayout({ ...input, layout: { ...REORDERED, redundancy: 'ports' } }, cat);
+  const bk = m.ports.filter((p) => p.backupOf !== undefined);
+  expect(bk.length).toBe(2);
+  for (const b of bk) {
+    const main = m.ports[b.backupOf!]!;
+    expect([b.screen, b.path]).toEqual([main.screen, main.path]);
+  }
+});
+
+test('circuitIndex: na Calculator é a sequência natural', () => {
+  const p = compute({ ...input, screens: [{ wM: 2, hM: 1 }, { wM: 1, hM: 1 }] }, cat);
+  expect(p.screens.map((s) => s.circuitIndex)).toEqual([[0], [1]]);
+  expect(p.ports.map((x) => x.screen)).toEqual([0, 1]);
+});
+
+test('cellInfo (Draw): circuito, fase e numeração por tile seguem o índice global reordenado', async () => {
+  const { cellInfo } = await import('../src/ui/draw/table');
+  // 3 ecrãs: quadrado manual (4 tiles, porta 4), par (2) e trio (3) automáticos nas portas 1 e 2 -> ordem global [par, trio, quadrado]
+  const l: Layout = { ...L([0, 1, 24, 25, 4, 5, 8, 9, 10]), manual: [[0, 1, 25, 24]], manualPorts: [3] };
+  const m = computeLayout({ ...input, layout: l }, cat);
+  expect(m.circuits).toEqual([2, 3, 4]);
+  const ph = m.electrical.phases;
+  expect(new Set(ph).size).toBeGreaterThan(1);
+  const info = cellInfo({ layout: m.layout! } as never, m);
+  expect(info[0]).toMatchObject({ circuit: 2, phase: ph[2], start: true }); // quadrado manual = 3.º circuito global
+  expect(info[25]).toMatchObject({ circuit: 2, phase: ph[2] });
+  expect(info[4]).toMatchObject({ circuit: 0, phase: ph[0], start: true });
+  expect(info[8]).toMatchObject({ circuit: 1, phase: ph[1], start: true });
+});

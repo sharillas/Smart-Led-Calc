@@ -58,8 +58,8 @@ test('12 cadeias: uma unidade (12 <= 16); 22 cadeias: [11,11]; porta pedida numa
 });
 
 test('porta 20 com 16 portas = unidade 2, porta 5; duplicada lança', () => {
-  const a = assignPorts([8], [20], mctrl4k);
-  expect(pos(a)).toEqual([[1, 4]]);
+  const a = assignPorts([8, 8], [20, null], mctrl4k);
+  expect(pos(a)).toEqual([[0, 0], [1, 4]]);
   expect(a.unitsMain).toBe(2);
   expect(() => assignPorts([8, 8], [3, 3], mctrl4k)).toThrow(RangeError);
   expect(() => assignPorts([8, 8], [3, 3], mctrl4k)).toThrow('Layout inválido');
@@ -151,4 +151,14 @@ test("redundância 'none' e 'unit': sem portas backup", () => {
 test('sem circuitos', () => {
   const a = assignPorts([], [], mctrl4k, 'ports');
   expect(a).toEqual({ ports: [], order: [], unitsMain: 0, backupUnits: 0 });
+});
+
+test('porta pedida numa unidade além do nº de circuitos conta como automática (sem alocar unidades)', () => {
+  const a = assignPorts([8], [1e9], mctrl4k);
+  expect(pos(a)).toEqual([[0, 0]]);
+  expect(a.unitsMain).toBe(1);
+  const b = assignPorts([8, 8], [2 ** 40, null], mctrl4k);
+  expect(pos(b)).toEqual([[0, 0], [0, 1]]);
+  // duplicadas continuam a lançar, mesmo fora do intervalo útil
+  expect(() => assignPorts([8, 8], [1e9, 1e9], mctrl4k)).toThrow('Layout inválido');
 });

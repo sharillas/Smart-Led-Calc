@@ -1,5 +1,5 @@
 import type { TilePos } from './routing';
-import { LAYOUT_COLS, LAYOUT_ROWS, MAX_PORT_MAX, MAX_PORT_MIN } from './types';
+import { LAYOUT_COLS, LAYOUT_ROWS, MAX_PORT_INDEX, MAX_PORT_MAX, MAX_PORT_MIN } from './types';
 import type { Layout, Pack, ScreenInput } from './types';
 
 export type LayoutScreen = {
@@ -245,7 +245,7 @@ export function normalizeLayout(l: unknown): Layout {
       const ports = new Set<number>();
       for (const g of o.manualPorts as unknown[]) {
         if (g === null) continue;
-        if (typeof g !== 'number' || !Number.isInteger(g) || g < 0 || ports.has(g)) return bad();
+        if (typeof g !== 'number' || !Number.isInteger(g) || g < 0 || g >= MAX_PORT_INDEX || ports.has(g)) return bad();
         ports.add(g);
       }
       rawPorts = [...(o.manualPorts as (number | null)[])];

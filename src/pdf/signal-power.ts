@@ -1,6 +1,6 @@
 import type { jsPDF } from 'jspdf';
 import { fmt, plural } from '../core/format';
-import { circuitOffsets, circuitPaths, DIAG_PAL, isMasked, PHASE_COLORS, planGeometry } from '../core/plan-geometry';
+import { circuitGlobal, circuitOffsets, circuitPaths, DIAG_PAL, isMasked, PHASE_COLORS, planGeometry } from '../core/plan-geometry';
 import type { ProjectResult, ScreenResult } from '../core/types';
 import { ALERT, arrowRight, BODY, DIM, FAINT, fitText, hexRgb, INK, markEnd, markStart, MUTED, onPaper, pdfCopyright, pdfFrame, type RGB } from './draw';
 import { pdfHeader } from './header';
@@ -329,7 +329,7 @@ function eachCircuit(r: ProjectResult, L: DiagLayout, fn: CircuitFn): void {
     const box = L.screens[si]!;
     const cx = (col: number) => box.x + col * s0 + s0 / 2;
     const cy = (row: number) => box.y + row * s0 + s0 / 2;
-    circuitPaths(sc).forEach((path, local) => fn(box, offsets[si]! + local, path, cx, cy));
+    circuitPaths(sc).forEach((path, local) => fn(box, circuitGlobal(r.screens, offsets, si, local), path, cx, cy));
   });
 }
 
@@ -345,7 +345,7 @@ export function diagTiles(r: ProjectResult, L: DiagLayout): DiagTile[] {
   r.screens.forEach((sc, si) => {
     const box = L.screens[si]!;
     circuitPaths(sc).forEach((path, local) => {
-      for (const t of path) out.push({ screen: si, c: offsets[si]! + local, x: box.x + t.col * L.scale, y: box.y + t.row * L.scale });
+      for (const t of path) out.push({ screen: si, c: circuitGlobal(r.screens, offsets, si, local), x: box.x + t.col * L.scale, y: box.y + t.row * L.scale });
     });
   });
   return out;
