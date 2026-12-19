@@ -58,8 +58,11 @@ function seg<T extends string>(key: string, label: string, options: Opt<T>[], on
 const sep = (): HTMLElement => el('span', { class: 'dw-bar__sep', 'aria-hidden': 'true' });
 
 /** Barra de ferramentas do Draw (Pintar/Apagar, marca, tiles por porta, vista). */
-export function createToolbar(store: DrawStore, catalog: Catalog, hooks: { onResetManual?: () => void } = {}) {
-  const tools = seg('tool', 'Ferramenta', TOOLS, (v) => store.setTool(v));
+export function createToolbar(store: DrawStore, catalog: Catalog, hooks: { onResetManual?: () => void; onTool?: (tool: DrawTool) => void } = {}) {
+  const tools = seg('tool', 'Ferramenta', TOOLS, (v) => {
+    store.setTool(v);
+    hooks.onTool?.(v);
+  });
   const brands = seg('brand', 'Marca', catalog.brands.map((b) => ({ id: b.id, label: b.short })), (v) => store.setBrand(v));
   const views = seg('view', 'Vista', VIEWS, (v) => store.setView(v));
 

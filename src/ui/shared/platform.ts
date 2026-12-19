@@ -22,6 +22,19 @@ export function isIosBrowser(p: Platform): boolean {
   return (/iPhone|iPad/.test(p.ua) || ipados) && !p.standalone;
 }
 
+/** `window.matchMedia` (injetável nos testes). */
+export type MqLike = (query: string) => { matches: boolean };
+
+/** Ponteiro principal grosso (dedo): `(pointer: coarse)`. Sem `matchMedia` (testes, SSR) é falso. */
+export function isCoarsePointer(mq?: MqLike): boolean {
+  try {
+    const f = mq ?? (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? (q: string) => window.matchMedia(q) : undefined);
+    return f?.('(pointer: coarse)').matches ?? false;
+  } catch {
+    return false;
+  }
+}
+
 const PERSIST_KEY = 'slc.persistAsked';
 
 type PersistApi = { persist?: () => Promise<boolean> } | undefined;
