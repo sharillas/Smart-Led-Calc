@@ -85,7 +85,7 @@ type Opts = {
   coarse?: boolean;
   /** Chamado em cada mudança de vista (botões, indicadores). */
   view?: (v: View) => void;
-  onLink?: (res: LinkResult, reason: 'cap' | 'jump' | null) => void;
+  onLink?: (res: LinkResult, reason: 'cap' | 'jump' | 'backup' | null) => void;
 };
 
 /**

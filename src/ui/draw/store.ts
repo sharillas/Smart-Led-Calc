@@ -128,7 +128,7 @@ export function createDrawStore(
   let memo: { layout: Layout; brandId: string; r: ProjectResult } | null = null;
   /** Índice (em `layout.manual`) do circuito em construção; só em memória, não vai para o rascunho. */
   let open: number | null = null;
-  let lastReason: 'cap' | 'jump' | null = null;
+  let lastReason: 'cap' | 'jump' | 'backup' | null = null;
   /** Historico para anular: mesas anteriores (imutaveis), so em memoria, no maximo HISTORY_MAX. */
   let past: Layout[] = [];
   /** Traco em curso: `base` = mesa antes do traco; `pushed` = ja entrou na pilha. */
@@ -293,10 +293,24 @@ export function createDrawStore(
     setRedundancy(r: Redundancy): void {
       if (REDUNDANCIES.includes(r) && state.layout.redundancy !== r) setLayout({ redundancy: r });
     },
-    /** Porta global selecionada na Cablagem (`unit * ctrl.ports + port`), ou `null`; valores inválidos são ignorados. */
+    /**
+     * Porta global selecionada na Cablagem (`unit * ctrl.ports + port`), ou `null`. Inválido é ignorado; uma porta backup
+     * (redundância "Portas") também: nada muda e `lastReason` fica `'backup'`.
+     */
     selectPort(g: number | null): void {
-      if (g === null || (Number.isInteger(g) && g >= 0 && g < MAX_PORT_INDEX)) set({ port: g });
+      lastReason = null;
+      if (g !== null && !(Number.isInteger(g) && g >= 0 && g < MAX_PORT_INDEX)) return;
+      if (g !== null) {
+        const r = resultOf(state.layout, state.brandId);
+        const P = Math.max(1, controllerById(catalog, r.controllerId).ports);
+        if (r.ports.some((p) => p.backupOf !== undefined && p.unit * P + p.port === g)) {
+          lastReason = 'backup';
+          return;
+        }
+      }
+      set({ port: g });
     },
+
     /** Separador de unidade visível (0-based, até à unidade seguinte à última com circuitos). */
     setUnit(u: number): void {
       if (!Number.isInteger(u) || u < 0) return;
@@ -307,7 +321,7 @@ export function createDrawStore(
       open = null;
       set(tool === 'link' && state.view === 'plano' ? { tool, view: 'sinal' } : { tool });
     },
-    get lastReason(): 'cap' | 'jump' | null {
+    get lastReason(): 'cap' | 'jump' | 'backup' | null {
       return lastReason;
     },
     /**
@@ -359,11 +373,13 @@ export function createDrawStore(
     },
     /**
      * Cablagem: toque (ou passo de um arrasto) no tile `i` com a porta selecionada `state.port`.
-     * `ignored` tile fora da mesa ou vazio; `cut` tile já ligado trunca o circuito antes dele (o circuito vazio desaparece com a porta);
-     * depois, na porta `g` (a selecionada, ou a primeira livre da unidade visível — que passa a selecionada):
-     * circuito dessa porta e último tile vizinho de `i` → `added`; porta cheia (`maxPort`) → `full` (`lastReason` `cap`);
-     * não vizinho → `jump` (`lastReason` `jump`, nada muda); porta ocupada por um circuito automático → esse circuito
-     * passa a manual nessa porta e aplica-se a regra (se `i` já era desse circuito, recomeça aí: `started`); livre → `started`.
+     * `ignored` tile fora da mesa ou vazio. Primeiro toque num ecrã automático: todos os circuitos automáticos desse ecrã
+     * passam a manual, cada um na sua porta atual (uma só entrada no histórico, com o toque), e o tile conta como já ligado.
+     * `cut` tile já ligado trunca o circuito antes dele (no primeiro tile do circuito fica `[i]`; um circuito que ficasse vazio
+     * desaparece com a porta; com `port` nulo a porta do circuito cortado passa a selecionada).
+     * Tile por ligar, na porta `g` (a selecionada, ou a primeira livre da unidade visível, que passa a selecionada):
+     * circuito dessa porta e último tile vizinho de `i` -> `added`; porta cheia (`maxPort`) -> `full` (`lastReason` `cap`);
+     * não vizinho -> `jump` (`lastReason` `jump`, nada muda); porta livre -> `started`.
      */
     cable(i: number): CableResult {
       lastReason = null;
@@ -383,6 +399,30 @@ export function createDrawStore(
       const r = resultOf(l, state.brandId);
       const P = Math.max(1, controllerById(catalog, r.controllerId).ports);
       const mains = r.ports.filter((p) => p.backupOf === undefined);
+      const screens = detectScreens(l);
+      const cellsOf = (p: PortInfo): number[] => {
+        const box = screens[p.screen];
+        return box ? (p.path ?? []).map((t) => (box.minRow + t.row) * l.cols + box.minCol + t.col) : [];
+      };
+      // Primeiro toque num ecrã automático: fotografa todos os circuitos desse ecrã como manuais, cada um na sua porta
+      // (a imagem não muda e nada fica por ligar); depois o tile tocado já está ligado e a regra é a do corte. Recomeçar
+      // no primeiro tile de um circuito deixa `[i]` (corta tudo o que vem depois); noutro tile o corte tira-o e à cauda.
+      const si = screens.findIndex((s) => s.cells.includes(i));
+      const autos = mains.filter((p) => p.screen === si && !p.manual);
+      if (autos.length) {
+        for (const p of autos) {
+          manual.push(cellsOf(p));
+          ports.push(p.unit * P + p.port);
+        }
+        const ci = manual.findIndex((c) => c.includes(i));
+        if (ci >= 0) {
+          const c = manual[ci] as number[];
+          const at = c.indexOf(i);
+          manual[ci] = at === 0 ? [i] : c.slice(0, at);
+          setCircuits(manual, ports, state.port === null ? { port: ports[ci] as number } : {});
+          return 'cut';
+        }
+      }
       let g = state.port;
       let adopt = false;
       if (g === null) {
@@ -398,29 +438,12 @@ export function createDrawStore(
 
       let k = ports.indexOf(g);
       if (k < 0) {
-        const entry = mains.find((p) => p.unit * P + p.port === g);
+        // Circuito manual sem porta pedida que ocupa a `g`: passa a tê-la.
+        const entry = mains.find((p) => p.manual && p.unit * P + p.port === g);
         if (entry) {
-          const box = detectScreens(l)[entry.screen];
-          const cellsOf = (p: PortInfo): number[] =>
-            box ? (p.path ?? []).map((t) => (box.minRow + t.row) * l.cols + box.minCol + t.col) : [];
-          if (entry.manual) {
-            // Circuito manual sem porta pedida: passa a ter a que lhe coube.
-            const first = cellsOf(entry)[0];
-            k = manual.findIndex((c) => c[0] === first);
-            if (k >= 0) ports[k] = g;
-          } else {
-            // Automático: só este circuito passa a manual na sua porta (o ecrã fica manual, como na 2.1.2: os outros
-            // circuitos automáticos do ecrã ficam por ligar). Se `i` já era dele, recomeça aí; se era de outro, salta.
-            k = manual.length;
-            manual.push(cellsOf(entry));
-            ports.push(g);
-            const again = manual.findIndex((c) => c.includes(i));
-            if (again === k) {
-              manual[k] = [i];
-              setCircuits(manual, ports, extra);
-              return 'started';
-            }
-          }
+          const first = cellsOf(entry)[0];
+          k = manual.findIndex((c) => c[0] === first);
+          if (k >= 0) ports[k] = g;
         }
       }
       if (k >= 0) {
