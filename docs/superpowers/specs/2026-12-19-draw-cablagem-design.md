@@ -68,9 +68,10 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
 - `Layout.controllerId?: string` (ausente = controladora por defeito do catálogo).
 - `Layout.redundancy?: 'none' | 'ports' | 'unit'` (ausente = `none`); ao Enviar/Atualizar vai para `project.redundancy`;
   "Abrir no Draw" traz a do projeto. A folha Enviar deixa de perguntar a redundância (fica a do layout).
-- `Layout.manualPorts?: number[]` — paralelo a `manual`: porta global de cada circuito manual
-  (`g = unit * ctrl.ports + port`, 0-based). Sem `manualPorts`, os circuitos manuais ocupam portas pela ordem
-  (comportamento 2.1.2). Validação: inteiros ≥ 0, únicos, comprimento = `manual.length`.
+- `Layout.manualPorts?: (number | null)[]` — paralelo a `manual`: porta global de cada circuito manual
+  (`g = unit * ctrl.ports + port`, 0-based) ou `null` (sem porta pedida, ex. troço criado por `pruneManual`). Sem
+  `manualPorts`, os circuitos manuais ocupam portas pela ordem (2.1.2). Validação: inteiros ≥ 0 ou `null`, números
+  únicos, comprimento = `manual.length`.
 - Resultado: `ProjectResult.ports: PortInfo[]` com `{ unit, port, circuit (índice global), tiles, pct, manual }`
   ordenado por `(unit, port)`; `ProjectResult.unitLoad: { tiles, ports }[]` (contagens, sem %); `ProjectResult.controllerId`.
 - Ordem global dos circuitos (que define fases e numeração `C…`) passa a ser por `(unit, port)` quando há
@@ -83,14 +84,17 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
    atribuição; `unitsNeeded` e `capacityWarn` como hoje (por tiles).
 3. `pct` da porta = `tiles / maxPort` (limitado a 100). Por unidade só contagens (`tiles`, `ports`); a capacidade
    da unidade fica no aviso `ctrl:capacidade` já existente.
-4. **Backups (redundância "Portas")**, por unidade: com `m` cadeias main e `ctrl.ports − m ≥ m`, as backups
-   ficam nas portas `m+1 … 2m` da mesma unidade (`PortInfo.backupOf = índice da main`), ligadas ao último tile;
-   as main só podem ocupar `P1 … P⌊ports/2⌋` (uma porta manual pedida acima disso com redundância ativa é
-   reposta pela ordem, com aviso). Se `ctrl.ports − m < m` (só acontece quando `m > ⌊ports/2⌋`, i.e. a unidade
-   nasceu de portas manuais altas) → a unidade ganha uma **backup unit** 1:1; `ProjectResult.backupUnits`
-   conta-as e a picking list leva `ctrl:splitter` (`Splitter HDMI/DP`, qty = backupUnits, regra
-   `1 por par main + backup — sinal do media server / presentation switcher`). Com redundância "Unidade":
-   como hoje (`units = unitsMain × 2`, sem cabos de backup).
+4. **Backups (redundância "Portas")** — regra do dono (19 dez, 22:5x, exemplo das 12 cadeias): as **main enchem
+   as portas da unidade por ordem, até `ctrl.ports`** (MCTRL 4K: até 16 mains na Ctrl 1). Depois, por unidade com
+   `m` mains: se as portas livres `ctrl.ports − m ≥ m`, as backups ficam nas **portas livres da mesma unidade**,
+   por ordem crescente (mains contíguas P1–P8 → backups P9–P16; `PortInfo.backupOf = índice da main`), ligadas
+   ao último tile da cadeia; senão (`livres < m`) essa unidade ganha uma **controladora backup 1:1**
+   (`ProjectResult.backupUnits++`) e a picking list leva `ctrl:splitter` (`Splitter HDMI/DP`, qty = backupUnits,
+   regra `1 por par main + backup — sinal do media server / presentation switcher`). Ex.: 8 cadeias → 1 unidade
+   (P1–8 + P9–16); 12 cadeias → Ctrl 1 com P1–P12 main (4 livres < 12) + Ctrl 2 backup + splitter; 17 cadeias →
+   Ctrl 1 com 16 mains (0 livres → backup unit) e Ctrl 2 com 1 main + backup em P2. Portas manuais podem usar
+   qualquer porta `< ports` da unidade. Com redundância "Unidade": como hoje (`units = unitsMain × 2`, sem cabos de
+   backup).
 
 ### Draw — ferramenta Cablagem
 - Ao escolher Cablagem (vista muda para Sinal se estava em Plano) abre o painel: `Controladora` (segmentado
