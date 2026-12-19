@@ -135,18 +135,19 @@ test('Review Focus 2: pinch a fechar nunca desce de fit.s e pan para fora fica p
   ptr('pointerup', 1, { clientX: 100, clientY: 100 });
 });
 
-test('Mover: 1 ponteiro com !isFit desliza; com isFit em toque não captura nem mexe', () => {
+test('Mover em toque: ajustada, 1 dedo captura mas não mexe a vista; com zoom desliza', () => {
   setup({ coarse: true });
   expect(store.get().tool).toBe('move');
   const cap = vi.fn();
   table.node.setPointerCapture = cap;
-  // Ajustada (mesa toda): o toque é da página.
+  // Ajustada (mesa toda): nada para deslizar (e o dedo é sempre da mesa: touch-action none).
   const v0 = table.getView();
   ptr('pointerdown', 1, { clientX: 200, clientY: 100 });
   ptr('pointermove', 1, { clientX: 150, clientY: 90 });
   ptr('pointerup', 1, { clientX: 150, clientY: 90 });
-  expect(cap).not.toHaveBeenCalled();
+  expect(cap).toHaveBeenCalled();
   expect(table.getView()).toEqual(v0);
+  cap.mockClear();
   // Com zoom: um dedo desliza.
   table.zoom(2);
   const v1 = table.getView();
@@ -160,6 +161,41 @@ test('Mover: 1 ponteiro com !isFit desliza; com isFit em toque não captura nem 
   expect(v2.x).toBeLessThan(v1.x);
   expect(v2.y).toBeLessThan(v1.y);
   expect(painted()).toEqual([]);
+});
+
+test('dois dedos em Mover ajustado (toque): pinch faz zoom e pan desliza', () => {
+  setup({ coarse: true });
+  expect(table.node.classList.contains('is-fit')).toBe(true);
+  const s0 = table.getView().s;
+  ptr('pointerdown', 1, { clientX: 150, clientY: 100 });
+  ptr('pointerdown', 2, { clientX: 240, clientY: 100 });
+  ptr('pointermove', 1, { clientX: 100, clientY: 100 });
+  ptr('pointermove', 2, { clientX: 290, clientY: 100 });
+  const v1 = table.getView();
+  expect(v1.s).toBeGreaterThan(s0 * 1.5);
+  // Os dois a deslizar na vertical, com zoom: a vista mexe.
+  ptr('pointerup', 2, { clientX: 290, clientY: 100 });
+  ptr('pointerup', 1, { clientX: 100, clientY: 100 });
+  ptr('pointerdown', 1, { clientX: 150, clientY: 150 });
+  ptr('pointerdown', 2, { clientX: 250, clientY: 150 });
+  ptr('pointermove', 1, { clientX: 150, clientY: 100 });
+  ptr('pointermove', 2, { clientX: 250, clientY: 100 });
+  expect(table.getView().y).toBeLessThan(v1.y);
+  expect(painted()).toEqual([]);
+});
+
+test('is-fit também com a mesa toda à vista (zoom mínimo), mesmo com enquadramento nas células', () => {
+  setup({ coarse: true });
+  store.paint(50, true);
+  store.paint(51, true);
+  table.fit();
+  const fitted = table.getView().s;
+  expect(fitted).toBeGreaterThan(fitAll(VW, VH, CELL).s);
+  table.zoom(2);
+  expect(table.node.classList.contains('is-fit')).toBe(false);
+  table.zoom(1 / 100);
+  expect(table.getView().s).toBe(fitAll(VW, VH, CELL).s);
+  expect(table.node.classList.contains('is-fit')).toBe(true);
 });
 
 test('Mover com rato desliza mesmo ajustado (sem toque não há página a puxar)', () => {

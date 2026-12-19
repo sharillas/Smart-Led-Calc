@@ -79,9 +79,9 @@ const HYST = 0.3;
 /** Fator de cada passo de zoom (botões e roda do rato). */
 const STEP = 1.1;
 
-type Mode = 'idle' | 'stroke' | 'pan' | 'pinch' | 'inert' | 'page';
+type Mode = 'idle' | 'stroke' | 'pan' | 'pinch' | 'inert';
 type Opts = {
-  /** Ponteiro grosso: `is-coarse`, e em Mover ajustado o toque fica para a página. */
+  /** Ponteiro grosso: classe `is-coarse` (alvos de 44 px). */
   coarse?: boolean;
   /** Chamado em cada mudança de vista (botões, indicadores). */
   view?: (v: View) => void;
@@ -151,7 +151,8 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     grid.style.setProperty('--dw-s', String(v.s));
     grid.style.setProperty('--dw-x', `${v.x}px`);
     grid.style.setProperty('--dw-y', `${v.y}px`);
-    cls(node, 'is-fit', isFit(v, fitRef));
+    // Ajustada: no enquadramento ou com a mesa toda à vista (nada para deslizar).
+    cls(node, 'is-fit', isFit(v, fitRef) || v.s <= sMin() + 1e-3);
     opts.view?.(v);
   }
   /** Enquadra as células pintadas (ou a mesa toda se vazia). */
@@ -305,7 +306,7 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     const tool = store.get().tool;
     animate(false);
     // 2.º ponteiro: o traço em curso é revertido (rejeição de palma) e passa-se a gesto.
-    if (pointers.size === 1 && (mode === 'stroke' || mode === 'pan' || mode === 'inert' || mode === 'page')) {
+    if (pointers.size === 1 && (mode === 'stroke' || mode === 'pan' || mode === 'inert')) {
       const [firstId] = [...pointers.keys()];
       if (mode === 'stroke') endStroke(true);
       pointers.set(e.pointerId, local(e));
@@ -317,13 +318,7 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     }
     if (pointers.size > 0) return; // 3.º ponteiro: ignorado
     if (tool === 'move') {
-      // Telemóvel com a mesa ajustada: o toque é da página (`touch-action: pan-y`), nada a capturar.
-      // O ponteiro fica registado (em modo 'page') para que um 2.º dedo ainda faça pinch/pan.
-      if (opts.coarse && node.classList.contains('is-fit')) {
-        pointers.set(e.pointerId, local(e));
-        mode = 'page';
-        return;
-      }
+      // Em Mover um dedo desliza a mesa (sem efeito quando está ajustada); a página puxa-se fora da mesa.
       pointers.set(e.pointerId, local(e));
       panLast = local(e);
       mode = 'pan';
@@ -444,6 +439,11 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     ro = new ResizeObserver(() => {
       const m = measure();
       if (m.w <= 0 || m.h <= 0) return;
+      // A meio de um gesto não se mexe na vista (o pinch parte de `pinch0`); só se prende ao novo tamanho.
+      if (mode === 'pinch' || mode === 'pan') {
+        lastW = m.w;
+        return;
+      }
       const first = lastW <= 0;
       const wasFit = isFit(view, fitRef);
       lastW = m.w;
@@ -513,6 +513,9 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
 
   function destroy(): void {
     ro?.disconnect();
+    if (stroke) endStroke(true);
+    pointers.clear();
+    mode = 'idle';
     clearTimeout(animT);
     setDrawing(false);
   }

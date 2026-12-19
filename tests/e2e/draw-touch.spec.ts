@@ -49,6 +49,15 @@ async function tap(page: Page, selector: string): Promise<void> {
   await page.locator(selector).tap();
 }
 
+/** Toque num botão de ação com retry: repete até `done()` ser verdade (a ação só pode correr uma vez, daí a condição). */
+async function tapUntil(page: Page, selector: string, done: () => Promise<boolean>): Promise<void> {
+  await page.waitForTimeout(800);
+  await expect(async () => {
+    if (!(await done())) await page.locator(selector).tap();
+    expect(await done()).toBe(true);
+  }).toPass({ timeout: 10000 });
+}
+
 /** Escolhe uma ferramenta com toque; repete se o 1.º toque depois de um gesto se perder (idempotente). */
 async function pickTool(page: Page, tool: string): Promise<void> {
   await page.waitForTimeout(800);
@@ -69,19 +78,41 @@ test('telemóvel 390: abre em Mover e ajustado; Pintar pinta com o dedo; dois de
   await expect(page.locator('.dw-cell')).toHaveCount(288);
   await page.evaluate(() => document.fonts.ready);
 
-  // Abre em Mover e ajustado: o dedo sobre a mesa é da página (pan-y), nada se pinta.
+  // Abre em Mover e ajustado: um dedo sobre a mesa não pinta.
   const vp = page.locator('.dw-viewport');
   await expect(vp).toHaveClass(/is-coarse/);
   await expect(vp).toHaveClass(/is-move/);
   await expect(vp).toHaveClass(/is-fit/);
   await expect(page.locator('[data-tool="move"]')).toHaveAttribute('aria-pressed', 'true');
-  expect(await touchAction(page)).toBe('pan-y');
+  // Em toque a mesa é sempre dos gestos do motor (a página puxa-se fora dela).
+  expect(await touchAction(page)).toBe('none');
   await vp.scrollIntoViewIfNeeded();
   const cdp = await page.context().newCDPSession(page);
-  const box = await vp.boundingBox();
-  if (!box) throw new Error('viewport sem caixa');
-  expect(box.width).toBeGreaterThan(300);
-  await finger(cdp, [{ x: box.x + 60, y: box.y + box.height / 2 }, { x: box.x + 200, y: box.y + box.height / 2 }]);
+  const box0 = await vp.boundingBox();
+  if (!box0) throw new Error('viewport sem caixa');
+  expect(box0.width).toBeGreaterThan(300);
+  await finger(cdp, [{ x: box0.x + 60, y: box0.y + box0.height / 2 }, { x: box0.x + 200, y: box0.y + box0.height / 2 }]);
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(0);
+
+  // Dois dedos em Mover ajustado (o estado em que o telemóvel abre): pinch horizontal e depois vertical fazem zoom.
+  const sFit = await scale(page);
+  const cx0 = box0.x + box0.width / 2;
+  const cy0 = box0.y + box0.height / 2;
+  await twoFingers(cdp, { x: cx0 - 40, y: cy0 }, { x: cx0 + 40, y: cy0 }, { x: cx0 - 100, y: cy0 }, { x: cx0 + 100, y: cy0 });
+  await expect.poll(() => scale(page)).toBeGreaterThan(sFit * 1.3);
+  await tapUntil(page, '#dw-fit', async () => Math.abs((await scale(page)) - sFit) < 1e-3);
+  // Mesa bem acima da barra de separadores fixa (os dedos não podem cair sobre ela).
+  await page.evaluate(() => {
+    const r = document.querySelector('.dw-viewport')!.getBoundingClientRect();
+    window.scrollBy(0, r.top - 120);
+  });
+  await page.waitForTimeout(300);
+  const box1 = await vp.boundingBox();
+  if (!box1) throw new Error('viewport sem caixa');
+  const cy1 = box1.y + box1.height / 2;
+  await twoFingers(cdp, { x: cx0, y: cy1 - 25 }, { x: cx0, y: cy1 + 25 }, { x: cx0, y: cy1 - 60 }, { x: cx0, y: cy1 + 60 });
+  await expect.poll(() => scale(page)).toBeGreaterThan(sFit * 1.3);
+  await tapUntil(page, '#dw-fit', async () => Math.abs((await scale(page)) - sFit) < 1e-3);
   await expect(page.locator('.dw-cell.is-on')).toHaveCount(0);
 
   // Pintar: dica única; a mesa deixa de deixar a página puxar (touch-action: none).
@@ -100,13 +131,14 @@ test('telemóvel 390: abre em Mover e ajustado; Pintar pinta com o dedo; dois de
 
   // Anular o último traço (a barra do L) e voltar a desenhá-la.
   await expect(page.locator('#dw-undo')).toBeEnabled();
-  await tap(page, '#dw-undo');
-  await expect(page.locator('.dw-cell.is-on')).toHaveCount(4);
+  await tapUntil(page, '#dw-undo', async () => (await page.locator('.dw-cell.is-on').count()) === 4);
   await finger(cdp, [await center(page, 5 * 24 + 3), await center(page, 5 * 24 + 4), await center(page, 5 * 24 + 5), await center(page, 5 * 24 + 6)]);
   await expect(page.locator('.dw-cell.is-on')).toHaveCount(7);
 
   // Dois dedos: pinch para fora faz zoom e não pinta.
   const s0 = await scale(page);
+  const box = await vp.boundingBox(); // a página pode ter deslizado com os toques nos botões
+  if (!box) throw new Error('viewport sem caixa');
   const my = box.y + box.height / 2;
   await twoFingers(cdp, { x: box.x + 150, y: my }, { x: box.x + 240, y: my }, { x: box.x + 90, y: my }, { x: box.x + 300, y: my });
   await expect.poll(() => scale(page)).toBeGreaterThan(s0 * 1.5);
@@ -121,8 +153,7 @@ test('telemóvel 390: abre em Mover e ajustado; Pintar pinta com o dedo; dois de
   await expect(page.locator('.dw-cell.is-on')).toHaveCount(7);
 
   // Ajustar: enquadra o L e volta a ser da página.
-  await tap(page, '#dw-fit');
-  await expect(vp).toHaveClass(/is-fit/);
+  await tapUntil(page, '#dw-fit', async () => (await vp.getAttribute('class'))?.includes('is-fit') ?? false);
   await page.waitForTimeout(400);
   expect(await scale(page)).toBeGreaterThan(s0 * 1.5);
   // Só a janela, com a mesa à vista e sem a dica (some aos 4 s): é o que o dedo vê.

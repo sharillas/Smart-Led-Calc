@@ -307,16 +307,12 @@
   user-select: none;
   -webkit-user-select: none;
   overscroll-behavior: contain;
-  /* Os gestos são do motor (pointer events); só em toque com a mesa ajustada em Mover a página puxa. */
+  /* Os gestos são do motor (pointer events); a página puxa-se fora da mesa (nunca com um dedo sobre ela). */
   touch-action: none;
 }
 
 .dw-viewport.is-coarse {
   touch-action: none;
-}
-
-.dw-viewport.is-coarse.is-move.is-fit {
-  touch-action: pan-y;
 }
 
 .dw-viewport.is-move {
