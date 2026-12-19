@@ -24,6 +24,7 @@ function readEditing(v: unknown): DrawEditing | null {
 export const DRAW_KEY = 'slc.draw';
 const SAVE_MS = 150;
 const NAME_MAX = 120;
+const HISTORY_MAX = 50;
 const TOOLS: DrawTool[] = ['paint', 'erase', 'link', 'move'];
 const VIEWS: DrawView[] = ['plano', 'sinal', 'power'];
 
@@ -83,6 +84,7 @@ export function createDrawStore(
   initial: Partial<DrawState> = {},
   storage: Storage | null = defaultStorage(),
   catalog: Catalog = getCatalog(),
+  opts?: { coarse?: boolean },
 ) {
   const hasBrand = brandIn(catalog);
   const draft = readDraft(storage, hasBrand);
@@ -95,6 +97,7 @@ export function createDrawStore(
     name: '',
     editing: null,
     ...draft,
+    ...(opts?.coarse ? { tool: 'move' as const } : {}),
     ...initial,
   };
   if (!hasBrand(state.brandId)) state = { ...state, brandId: firstBrand };
@@ -105,6 +108,35 @@ export function createDrawStore(
   /** Índice (em `layout.manual`) do circuito em construção; só em memória, não vai para o rascunho. */
   let open: number | null = null;
   let lastReason: 'cap' | 'jump' | null = null;
+  /** Historico para anular: mesas anteriores (imutaveis), so em memoria, no maximo HISTORY_MAX. */
+  let past: Layout[] = [];
+  /** Traco em curso: `base` = mesa antes do traco; `pushed` = ja entrou na pilha. */
+  let stroke: { base: Layout; pushed: boolean } | null = null;
+
+  const sameLayout = (a: Layout, b: Layout): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+  function pushPast(l: Layout): void {
+    past.push(l);
+    if (past.length > HISTORY_MAX) past = past.slice(past.length - HISTORY_MAX);
+  }
+
+  /** Grava a mesa atual como ponto de anulacao (1 por traco; fora de um traco, 1 por chamada). */
+  function record(before: Layout): void {
+    if (stroke) {
+      if (stroke.pushed) return;
+      stroke.pushed = true;
+      pushPast(stroke.base);
+      return;
+    }
+    pushPast(before);
+  }
+
+  /** `set` de uma mudanca de mesa anulavel: so entra no historico se a mesa mudou de facto. */
+  function setRecorded(p: Partial<DrawState>): void {
+    const before = state.layout;
+    if (p.layout !== undefined && !sameLayout(before, p.layout)) record(before);
+    set(p);
+  }
 
   function flush(): void {
     if (timer !== null) {
@@ -140,14 +172,14 @@ export function createDrawStore(
     if (!same) commit(next);
   }
 
-  const setLayout = (patch: Partial<Layout>): void => set({ layout: pruned({ ...state.layout, ...patch }) });
+  const setLayout = (patch: Partial<Layout>): void => setRecorded({ layout: pruned({ ...state.layout, ...patch }) });
 
   /** Grava `manual` (sem a chave quando não há circuitos) e notifica. */
   const setManual = (manual: number[][]): void => {
     const l: Layout = { ...state.layout };
     delete l.manual;
     if (manual.length) l.manual = manual;
-    set({ layout: l });
+    setRecorded({ layout: l });
   };
 
   return {
@@ -169,7 +201,7 @@ export function createDrawStore(
     },
     /** Limpar mesa: apaga os tiles e o projeto em edição (a mesa seguinte é um projeto novo). */
     clear(): void {
-      if (state.layout.cells.length || state.editing) set({ layout: pruned({ ...state.layout, cells: [] }), editing: null });
+      if (state.layout.cells.length || state.editing) setRecorded({ layout: pruned({ ...state.layout, cells: [] }), editing: null });
     },
     /** Projeto do Setup que esta mesa edita; fica no rascunho (`#draw` volta a "a editar"). */
     setEditing(editing: DrawEditing | null): void {
@@ -255,6 +287,31 @@ export function createDrawStore(
       open = null;
       if (state.layout.manual) setManual([]);
     },
+    /** Abre um traco: varias mudancas seguidas (paint/link) ate `endStroke` = 1 entrada no historico. */
+    beginStroke(): void {
+      stroke = { base: state.layout, pushed: false };
+    },
+    endStroke(): void {
+      stroke = null;
+    },
+    /** Reverte o traco em curso (mesa antes do traco) sem deixar entrada no historico. */
+    cancelStroke(): void {
+      const s = stroke;
+      stroke = null;
+      if (!s || !s.pushed) return;
+      past.pop();
+      set({ layout: s.base });
+    },
+    /** Repoe a mesa anterior (incl. `manual`); `false` se nao havia nada para anular. */
+    undo(): boolean {
+      stroke = null;
+      const prev = past.pop();
+      if (!prev) return false;
+      open = null;
+      set({ layout: prev });
+      return true;
+    },
+    canUndo: (): boolean => past.length > 0,
     setView: (view: DrawView): void => set({ view }),
     setBrand: (brandId: string): void => set({ brandId }),
     setName: (name: string): void => set({ name }),
