@@ -25,10 +25,8 @@ export type PortAssignment = {
   /** Índices (de entrada) dos circuitos pela ordem global `(unit, port)` das portas main. */
   order: number[];
   unitsMain: number;
-  /** Unidades backup 1:1 (e splitter HDMI/DP) precisas quando as backups não cabem nas portas livres da unidade. */
+  /** Unidades backup 1:1 (e splitter HDMI/DP) precisas onde as backups não cabem nas portas livres da unidade. */
   backupUnits: number;
-  /** Índices (de entrada) dos circuitos cuja porta pedida foi reposta pela ordem (acima do limite das main). */
-  reset: number[];
 };
 
 const invalid = (): never => {
@@ -38,45 +36,41 @@ const invalid = (): never => {
 /**
  * Atribui uma porta a cada circuito.
  * - `sizes[i]`: tiles do circuito `i` (ordem de entrada); `manualIdx[i]`: porta global pedida (`unit * ctrl.ports + port`,
- *   0-based) ou `null`. Pedidas duplicadas → `RangeError('Layout inválido')`.
- * - Os pedidos ficam onde pedem; os restantes ocupam as portas livres por ordem `(unit 0, P1…), (unit 1, …)`
- *   (o manual ganha a um automático, nunca duas cadeias na mesma porta).
- * - Redundância `'ports'`: as main só ocupam as primeiras `h = ⌊ports/2⌋` portas de cada unidade (um pedido acima
- *   é reposto pela ordem e devolvido em `reset`); a backup da main na porta `k` fica na porta `h + k` da mesma
- *   unidade, quando `ports − m ≥ m` (`m` = main da unidade); senão a unidade conta em `backupUnits`.
+ *   0-based) ou `null`/ausente (automático). Pedidas duplicadas → `RangeError('Layout inválido')`.
+ * - As main enchem as portas de cada unidade por ordem, até `ctrl.ports`: os pedidos ficam onde pedem (o manual ganha
+ *   sempre), os restantes ocupam as portas livres mais baixas, abrindo uma unidade nova só quando a atual está cheia.
+ * - Redundância `'ports'`, por unidade com `m` main: se `ports − m ≥ m`, cada main (por ordem de porta) ganha uma
+ *   backup nas portas livres da mesma unidade, por ordem crescente (`backupOf` = índice da main); senão a unidade
+ *   conta em `backupUnits` (controladora backup 1:1, sem entradas de backup).
  * - `maxPort`: tiles por porta, para `pct = tiles / maxPort` (máx. 100).
  */
 export function assignPorts(
   sizes: number[],
-  manualIdx: (number | null)[],
+  manualIdx: (number | null | undefined)[],
   ctrl: Controller,
   redundancy: Redundancy = 'none',
   maxPort: number = MAX_PORT_MAX,
 ): PortAssignment {
   const P = Math.max(1, Math.floor(ctrl.ports));
-  const limit = redundancy === 'ports' ? Math.max(1, Math.floor(P / 2)) : P;
   const n = sizes.length;
   const requested = new Set<number>();
   const slot = new Array<number | null>(n).fill(null);
-  const reset: number[] = [];
   for (let i = 0; i < n; i++) {
     const g = manualIdx[i];
     if (g === null || g === undefined) continue;
     if (!Number.isInteger(g) || g < 0 || requested.has(g)) return invalid();
     requested.add(g);
-    if (g % P >= limit) reset.push(i);
-    else slot[i] = g;
+    slot[i] = g;
   }
-  const taken = new Set<number>(slot.filter((g): g is number => g !== null));
+  const taken = new Set<number>(requested);
   let cursor = 0;
   for (let i = 0; i < n; i++) {
     if (slot[i] !== null) continue;
-    while (taken.has(cursor) || cursor % P >= limit) cursor++;
+    while (taken.has(cursor)) cursor++;
     slot[i] = cursor;
     taken.add(cursor);
   }
 
-  const resetSet = new Set(reset);
   const cap = Math.max(1, maxPort);
   const pctOf = (tiles: number): number => Math.min(100, (tiles * 100) / cap);
   const mains = sizes
@@ -88,7 +82,7 @@ export function assignPorts(
         circuit: i,
         tiles,
         pct: pctOf(tiles),
-        manual: manualIdx[i] !== null && manualIdx[i] !== undefined && !resetSet.has(i),
+        manual: manualIdx[i] !== null && manualIdx[i] !== undefined,
       };
       return info;
     })
@@ -106,12 +100,15 @@ export function assignPorts(
         backupUnits++;
         continue;
       }
-      for (const main of mine) {
+      const used = new Set(mine.map((x) => x.port));
+      const free: number[] = [];
+      for (let q = 0; q < P && free.length < m; q++) if (!used.has(q)) free.push(q);
+      mine.forEach((main, k) => {
         entries.push({
-          info: { unit: u, port: limit + main.port, circuit: main.circuit, tiles: main.tiles, pct: main.pct, manual: main.manual },
+          info: { unit: u, port: free[k] as number, circuit: main.circuit, tiles: main.tiles, pct: main.pct, manual: main.manual },
           main,
         });
-      }
+      });
     }
   }
   entries.sort((a, b) => a.info.unit - b.info.unit || a.info.port - b.info.port);
@@ -124,7 +121,6 @@ export function assignPorts(
     order: mains.map((m) => m.circuit),
     unitsMain,
     backupUnits,
-    reset,
   };
 }
 

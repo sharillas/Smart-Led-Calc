@@ -84,11 +84,6 @@ export function computeLayout(p: ProjectInput & { layout: Layout }, c: Catalog):
   const assign = assignPorts(entry, manualIdx, ctrl, legacy ? 'none' : redundancy, layout.maxPort);
   const r = assembleResult({ ...p, redundancy }, screens, brand, ctrl, c, { assign, newRule: !legacy });
   r.manualScreens = manualScreens;
-  if (assign.reset.length) {
-    const pos = new Map<number, number>();
-    assign.order.forEach((old, k) => pos.set(old, k));
-    r.portsReset = assign.reset.map((old) => pos.get(old) as number);
-  }
   if (r.circuits.length === 0) {
     // Mesa vazia: sem controladoras (o artboard mostra "0×").
     r.controller = {

@@ -15,7 +15,6 @@ test('automáticos: uma porta por circuito, pela ordem; pct = tiles / 16', () =>
   expect(a.order).toEqual([0, 1, 2]);
   expect(a.unitsMain).toBe(1);
   expect(a.backupUnits).toBe(0);
-  expect(a.reset).toEqual([]);
 });
 
 test('porta pedida: o manual fica onde pede, os automáticos nas livres; order reordena', () => {
@@ -63,9 +62,13 @@ test('rótulos de porta e de tile', () => {
   expect(coordLabel(25)).toBe('B2');
 });
 
-test("redundância 'ports': 3 cadeias → backups em P9..P11 da mesma unidade, sem backup unit", () => {
+const chains = (n: number, tiles = 16) => ({ sizes: Array<number>(n).fill(tiles), idx: Array<number | null>(n).fill(null) });
+const backups = (a: ReturnType<typeof assignPorts>) => a.ports.filter((p) => p.backupOf !== undefined).map((p) => [p.unit, p.port]);
+const mainsOf = (a: ReturnType<typeof assignPorts>) => a.ports.filter((p) => p.backupOf === undefined).map((p) => [p.unit, p.port]);
+
+test("redundância 'ports': 3 cadeias -> backups nas livres (0,3..5) com backupOf 0..2, sem backup unit", () => {
   const a = assignPorts([16, 16, 16], [null, null, null], mctrl4k, 'ports');
-  expect(pos(a)).toEqual([[0, 0], [0, 1], [0, 2], [0, 8], [0, 9], [0, 10]]);
+  expect(pos(a)).toEqual([[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5]]);
   expect(a.ports.map((p) => p.backupOf)).toEqual([undefined, undefined, undefined, 0, 1, 2]);
   expect(a.ports.slice(3).map((p) => p.circuit)).toEqual([0, 1, 2]);
   expect(a.backupUnits).toBe(0);
@@ -73,30 +76,55 @@ test("redundância 'ports': 3 cadeias → backups em P9..P11 da mesma unidade, s
   expect(unitLoads(a.ports, mctrl4k, a.unitsMain)).toEqual([{ tiles: 48, ports: 3 }]);
 });
 
-test("redundância 'ports': 9 cadeias → main limitadas a 8 por unidade (8 + 1)", () => {
-  const a = assignPorts(Array<number>(9).fill(16), Array<number | null>(9).fill(null), mctrl4k, 'ports');
-  expect(a.unitsMain).toBe(2);
-  expect(a.ports.filter((p) => p.backupOf === undefined).map((p) => [p.unit, p.port])).toEqual([
-    [0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6], [0, 7], [1, 0],
-  ]);
-  expect(a.ports.filter((p) => p.backupOf !== undefined).map((p) => [p.unit, p.port])).toEqual([
-    [0, 8], [0, 9], [0, 10], [0, 11], [0, 12], [0, 13], [0, 14], [0, 15], [1, 8],
-  ]);
+test("redundância 'ports': 8 cadeias -> main P1..P8, backups P9..P16 (MCTRL 4K)", () => {
+  const { sizes, idx } = chains(8);
+  const a = assignPorts(sizes, idx, mctrl4k, 'ports');
+  expect(mainsOf(a)).toEqual([0, 1, 2, 3, 4, 5, 6, 7].map((q) => [0, q]));
+  expect(backups(a)).toEqual([8, 9, 10, 11, 12, 13, 14, 15].map((q) => [0, q]));
+  expect(a.ports.filter((p) => p.backupOf !== undefined).map((p) => p.backupOf)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   expect(a.backupUnits).toBe(0);
 });
 
-test("redundância 'ports': porta manual 12 é reposta (reset) e vai para a primeira livre", () => {
+test("redundância 'ports': 9 e 12 cadeias -> 1 unidade main e 1 backup unit (sem entradas de backup)", () => {
+  for (const n of [9, 12]) {
+    const { sizes, idx } = chains(n);
+    const a = assignPorts(sizes, idx, mctrl4k, 'ports');
+    expect(a.unitsMain).toBe(1);
+    expect(a.backupUnits).toBe(1);
+    expect(mainsOf(a)).toEqual(Array.from({ length: n }, (_, q) => [0, q]));
+    expect(backups(a)).toEqual([]);
+  }
+});
+
+test("redundância 'ports': 17 cadeias -> Ctrl 1 com 16 main (backup unit), Ctrl 2 com 1 main + backup em (1,1)", () => {
+  const { sizes, idx } = chains(17);
+  const a = assignPorts(sizes, idx, mctrl4k, 'ports');
+  expect(a.unitsMain).toBe(2);
+  expect(a.backupUnits).toBe(1);
+  expect(mainsOf(a).length).toBe(17);
+  expect(backups(a)).toEqual([[1, 1]]);
+  expect(a.ports[a.ports.length - 1]!.backupOf).toBe(16);
+  expect(unitLoads(a.ports, mctrl4k, a.unitsMain)).toEqual([{ tiles: 256, ports: 16 }, { tiles: 16, ports: 1 }]);
+});
+
+test("redundância 'ports': porta manual 12 fica em (0,12); a backup vai para a primeira livre", () => {
   const a = assignPorts([16], [12], mctrl4k, 'ports');
-  expect(a.reset).toEqual([0]);
-  expect(pos(a)).toEqual([[0, 0], [0, 8]]);
-  expect(a.ports[0]!.manual).toBe(false);
+  expect(mainsOf(a)).toEqual([[0, 12]]);
+  expect(backups(a)).toEqual([[0, 0]]);
+  expect(a.ports.find((p) => p.backupOf !== undefined)!.backupOf).toBe(1);
+  expect(a.backupUnits).toBe(0);
 });
 
-test("redundância 'ports' na R5 (8 portas): main máx. 4 por unidade", () => {
-  const a = assignPorts(Array<number>(5).fill(16), Array<number | null>(5).fill(null), r5, 'ports');
-  expect(a.unitsMain).toBe(2);
-  expect(a.ports.filter((p) => p.backupOf !== undefined).map((p) => [p.unit, p.port])).toEqual([[0, 4], [0, 5], [0, 6], [0, 7], [1, 4]]);
-  expect(a.backupUnits).toBe(0);
+test("redundância 'ports' na R5 (8 portas): 4 cadeias com backups (0,4..7); 5 cadeias -> backup unit", () => {
+  const four = chains(4);
+  const a4 = assignPorts(four.sizes, four.idx, r5, 'ports');
+  expect(backups(a4)).toEqual([[0, 4], [0, 5], [0, 6], [0, 7]]);
+  expect(a4.backupUnits).toBe(0);
+  const five = chains(5);
+  const a5 = assignPorts(five.sizes, five.idx, r5, 'ports');
+  expect(a5.unitsMain).toBe(1);
+  expect(a5.backupUnits).toBe(1);
+  expect(backups(a5)).toEqual([]);
 });
 
 test("redundância 'none' e 'unit': sem portas backup", () => {
@@ -104,10 +132,11 @@ test("redundância 'none' e 'unit': sem portas backup", () => {
     const a = assignPorts([16, 16], [null, null], mctrl4k, red);
     expect(a.ports.every((p) => p.backupOf === undefined)).toBe(true);
     expect(a.ports.length).toBe(2);
+    expect(a.backupUnits).toBe(0);
   }
 });
 
 test('sem circuitos', () => {
   const a = assignPorts([], [], mctrl4k, 'ports');
-  expect(a).toEqual({ ports: [], order: [], unitsMain: 0, backupUnits: 0, reset: [] });
+  expect(a).toEqual({ ports: [], order: [], unitsMain: 0, backupUnits: 0 });
 });

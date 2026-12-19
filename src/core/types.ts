@@ -164,8 +164,6 @@ export type ProjectResult = {
   backupUnits: number;
   /** Controladora usada (`layout.controllerId` ou a do projeto). */
   controllerId: string;
-  /** Só `computeLayout`: índices (em `circuits`) cujas portas pedidas foram repostas pela ordem (acima do limite das main). */
-  portsReset?: number[];
 };
 
 export type RatioInfo = ReturnType<typeof ratioInfo>;
@@ -188,9 +186,10 @@ export type Layout = {
   redundancy?: Redundancy;
   /**
    * Cablagem 2.2: porta global (`unit * ctrl.ports + port`, 0-based) de cada circuito manual; paralelo a `manual`
-   * (inteiros ≥ 0, únicos). Ausente = os manuais ocupam portas pela ordem (2.1.2).
+   * (inteiros ≥ 0 únicos; `null` = sem porta pedida, ocupa a livre mais baixa como um automático). Ausente = os
+   * manuais ocupam portas pela ordem (2.1.2).
    */
-  manualPorts?: number[];
+  manualPorts?: (number | null)[];
 };
 export const LAYOUT_COLS = 24;
 export const LAYOUT_ROWS = 12;

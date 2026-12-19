@@ -266,11 +266,20 @@ test('pruneManualPorts: remove a porta do circuito removido', () => {
   expect(pruneManual(l)).toEqual([[0, 1]]);
 });
 
-test('pruneManualPorts: circuito dividido fica com a porta no primeiro troço; o resto recebe a menor porta livre', () => {
+test('pruneManualPorts: circuito dividido fica com a porta no primeiro troço; o resto fica com null', () => {
   const jump: Layout = { ...L(SQ), manual: [[0, 1, 24]], manualPorts: [7] }; // 1→24 não é adjacente: corta
-  expect(pruneManualPorts(jump)).toEqual({ manual: [[0, 1], [24]], manualPorts: [7, 0] });
+  expect(pruneManualPorts(jump)).toEqual({ manual: [[0, 1], [24]], manualPorts: [7, null] });
   const taken: Layout = { ...L(SQ), manual: [[0, 1, 24], [25]], manualPorts: [0, 1] };
-  expect(pruneManualPorts(taken).manualPorts).toEqual([0, 2, 1]);
+  expect(pruneManualPorts(taken).manualPorts).toEqual([0, null, 1]);
+  const dup: Layout = { ...L(SQ), manual: [[0, 1], [24, 25]], manualPorts: [3, 3] };
+  expect(pruneManualPorts(dup).manualPorts).toEqual([3, null]);
+});
+
+test('normalizeLayout aceita null em manualPorts (sem porta pedida); duplicadas contam só as não nulas', () => {
+  const ok = normalizeLayout(withManual({ manualPorts: [null, 4] }));
+  expect(ok.manualPorts).toEqual([null, 4]);
+  expect(normalizeLayout(withManual({ manualPorts: [null, null] })).manualPorts).toEqual([null, null]);
+  expect(() => normalizeLayout(withManual({ manualPorts: [4, 4] }))).toThrow('Layout inválido');
 });
 
 test('pruneManualPorts: sem manualPorts não os inventa; sem circuitos devolve vazio', () => {
@@ -281,5 +290,5 @@ test('pruneManualPorts: sem manualPorts não os inventa; sem circuitos devolve v
 test('normalizeLayout mantém manualPorts alinhado depois do prune', () => {
   const out = normalizeLayout({ ...L([0, 1, 24]), manual: [[0, 1, 24]], manualPorts: [4] });
   expect(out.manual).toEqual([[0, 1], [24]]);
-  expect(out.manualPorts).toEqual([4, 0]);
+  expect(out.manualPorts).toEqual([4, null]);
 });

@@ -184,28 +184,21 @@ function prunePieces(l: Layout): { circuit: number[]; src: number; first: boolea
 /**
  * `pruneManual` com `manualPorts` alinhado (a única regra, usada por `normalizeLayout`, pelo store e por `computeLayout`):
  * o circuito removido leva a porta consigo; um circuito dividido fica com a sua porta no primeiro troço e os restantes
- * troços recebem a menor porta global livre (a validação de `manualPorts` não admite "sem porta"; fica editável na
- * Cablagem). Sem `l.manualPorts` não cria portas. Porta ausente, inválida ou repetida conta como "sem porta".
+ * troços ficam com `null` (sem porta pedida: ocupam a porta livre mais baixa, como um automático). Sem
+ * `l.manualPorts` não cria portas. Porta ausente, inválida ou repetida conta como `null`.
  */
-export function pruneManualPorts(l: Layout): { manual?: number[][]; manualPorts?: number[] } {
+export function pruneManualPorts(l: Layout): { manual?: number[][]; manualPorts?: (number | null)[] } {
   const pieces = prunePieces(l);
   if (!pieces.length) return {};
   const manual = pieces.map((p) => p.circuit);
   const src = l.manualPorts;
   if (!src) return { manual };
   const used = new Set<number>();
-  const kept = pieces.map((p) => {
+  const manualPorts = pieces.map((p): number | null => {
     const g = p.first ? src[p.src] : undefined;
-    if (g === undefined || !Number.isInteger(g) || g < 0 || used.has(g)) return undefined;
+    if (g === undefined || g === null || !Number.isInteger(g) || g < 0 || used.has(g)) return null;
     used.add(g);
     return g;
-  });
-  let next = 0;
-  const manualPorts = kept.map((g) => {
-    if (g !== undefined) return g;
-    while (used.has(next)) next++;
-    used.add(next);
-    return next;
   });
   return { manual, manualPorts };
 }
@@ -246,15 +239,16 @@ export function normalizeLayout(l: unknown): Layout {
       }
       manual.push([...(c as number[])]);
     }
-    let rawPorts: number[] | undefined;
+    let rawPorts: (number | null)[] | undefined;
     if (o.manualPorts !== undefined) {
       if (!Array.isArray(o.manualPorts) || o.manualPorts.length !== manual.length) return bad();
       const ports = new Set<number>();
       for (const g of o.manualPorts as unknown[]) {
+        if (g === null) continue;
         if (typeof g !== 'number' || !Number.isInteger(g) || g < 0 || ports.has(g)) return bad();
         ports.add(g);
       }
-      rawPorts = [...(o.manualPorts as number[])];
+      rawPorts = [...(o.manualPorts as (number | null)[])];
     }
     const pr = pruneManualPorts({ ...out, manual, ...(rawPorts ? { manualPorts: rawPorts } : {}) });
     if (pr.manual) {
