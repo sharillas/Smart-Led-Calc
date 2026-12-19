@@ -83,8 +83,12 @@ Canais:
 *Ligar: um circuito desenhado à mão no pilar (anel = entrada do cabo); os tiles a cinzento ainda estão por ligar.*
 
 - **A mesa** — 24 × 12 m, 1 quadrado = 1 tile (500 × 500 mm). Pinta-se e apaga-se com clique, arrasto ou
-  toque. Pensado para portátil; no telemóvel usa a ferramenta **Mover** para deslocar a mesa (com *Pintar*
-  e *Apagar* o dedo pinta/apaga).
+  toque. Desenhado para portátil, mas usável no telemóvel (ver abaixo).
+- **No telemóvel** — o Draw abre em **Mover** e com a mesa toda à vista, sem deslize horizontal da página.
+  Um dedo faz o que a ferramenta diz (*Pintar*, *Apagar*, *Ligar* ou, em *Mover*, desliza a mesa); dois dedos
+  deslizam e fazem zoom em qualquer ferramenta, sem pintar nada. **−**, **Ajustar** e **+** (por cima da mesa)
+  dão zoom e enquadram o desenho, e **Anular** desfaz o último traço. Marca, tiles por porta e vista ficam
+  no painel «Marca, tiles por porta e vista», logo abaixo da mesa. Tocar fora da mesa desliza a página.
 - **Ecrãs** — um ecrã é um conjunto de tiles ligados pelos lados (4-vizinhança): dois tiles só tocados na
   diagonal contam como ecrãs separados. Pintar um tile que junta dois ecrãs faz deles um só e renumera-os
   (`E1…`, por coluna e depois por linha).
@@ -101,8 +105,10 @@ Canais:
   cabo da porta (anel), só se liga a tiles vizinhos e ao chegar ao limite de tiles por porta começa um
   circuito novo. Tocar num tile já ligado corta o circuito aí; soltar o dedo depois de um arrasto fecha o
   circuito; **Novo circuito** começa outro. Os tiles ainda sem circuito ficam a cinzento e o resumo, a
-  picking list e o PDF avisam "N tiles por ligar". **Repor automático** volta à serpentina. O desenho
-  manual fica guardado no projeto e viaja no link e no `.ledcalc`.
+  picking list e o PDF avisam "N tiles por ligar". A ligação é por ecrã: só os ecrãs em que desenhas
+  circuitos passam a manuais (o resumo diz "ligações manuais em E2, E3"); os outros continuam na
+  serpentina automática, com os seus números de circuito. **Repor automático** volta à serpentina em todos
+  os ecrãs. O desenho manual fica guardado no projeto e viaja no link e no `.ledcalc`.
 - **Vistas** — *Plano* (os tiles além do stock da marca — a partir do tile stock + 1, pela ordem de
   cablagem — ficam a vermelho), *Sinal* (ordem dos cabos por porta) e *Power* (circuitos por fase).
   O painel mostra os totais e a ficha.

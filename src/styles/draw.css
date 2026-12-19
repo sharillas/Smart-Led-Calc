@@ -295,6 +295,7 @@
   width: 100%;
   aspect-ratio: 2 / 1;
   max-height: 60vh;
+  max-height: 60svh;
   overflow: hidden;
   background: var(--stage);
   /* Sem borda (o tamanho medido é o da área útil). */
@@ -841,9 +842,43 @@ body.is-drawing {
     gap: 8px;
   }
 
-  /* Altura do viewport: largura × 12/24 + 2 células (18 px), no máximo 60 vh. `cqw` = largura útil da mesa. */
+  /* Altura do viewport: largura × 12/24 + 2 células (18 px), no máximo 60 svh. `cqw` = largura útil da mesa. */
   .dw-board {
     container-type: inline-size;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  /* Só o zoom e a legenda (2 linhas) à vista; o título («Mesa · 24 × 12 m», fixo) fica só para leitores de ecrã.
+     Com a barra de URL do Safari (664 px) a mesa e a linha de resumo ainda cabem acima da navegação. */
+  .dw-board__top {
+    position: relative;
+    gap: 4px 10px;
+  }
+
+  .dw-board__title {
+    order: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .dw-zoom {
+    order: 1;
+  }
+
+  .dw-legend {
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  /* Mesmo comprimento que a mesa e o painel (e que `.dw-board`, que estica). */
+  .dw-more {
+    align-self: stretch;
+    width: 100%;
   }
 
   /* Sem `cqw` (Chromium < 105, Safari < 16) fica o `aspect-ratio: 2 / 1` base; nunca colapsa (min-height). */
@@ -853,7 +888,7 @@ body.is-drawing {
 
   @supports (height: 1cqw) {
     .dw-viewport {
-      height: min(60vh, calc(50cqw + 36px));
+      height: min(60svh, calc(50cqw + 36px));
     }
   }
 }
