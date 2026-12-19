@@ -16,7 +16,10 @@ mostrava a ocupação. A 2.2 substitui-o por um modo **Cablagem**.
   arrastando a partir do primeiro tile; números pequenos e setas de direção entre tiles; **% de ocupação em
   tempo real por porta** (tiles na porta ÷ tiles por porta). **A % é só por porta, não da unidade** (dono, 19 dez).
 - Várias unidades: **separadores por unidade** (Ctrl 1 / Ctrl 2 …) com o número de portas usadas (`12/16 portas`), sem percentagem.
-- Números nos tiles: **ordem dentro da porta** (1, 2, 3…); a porta lê-se na etiqueta do primeiro tile e na cor.
+- Números nos tiles (dono, 19 dez, 20:27): em **Criar** cada tile pintado mostra em pequeno a sua **coordenada na
+  mesa** — coluna em letra (A–X) e linha em número (1–12), ex. `C4` — com réguas à volta da mesa; **só em Criar**.
+  Em **Cablagem** (vista Sinal) cada tile mostra **`P1.1`, `P1.2`, …, `P2.1`, `P2.2`, …** (porta.ordem na porta);
+  com várias unidades `C2·P1.3`. A cor continua a ser por porta e as setas dão o sentido.
 - **Redundância por portas** (dono, 19 dez): as portas backup são as portas **livres da mesma controladora** depois
   das main (MCTRL 4K: P1–P8 main → P9–P16 backup), e cada backup liga ao **último tile** da cadeia da sua main.
   Se numa unidade sobrarem **menos portas livres do que cadeias main**, acrescenta-se uma **controladora backup**
@@ -106,8 +109,17 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
 - Gestos 2.1.2 mantêm-se (um dedo = ferramenta, dois = pan/zoom, Anular).
 
 ### Vista Sinal (todos os modos)
-- Camada SVG sobre a grelha (mesmo `transform`): seta curta entre centros de tiles consecutivos; etiqueta
-  `P3` (ou `C2·P3`) no primeiro tile; número pequeno (ordem na porta) no canto do tile; cor por porta.
+- Cada tile ligado mostra `P<porta>.<ordem>` em pequeno, **no canto superior esquerdo do tile** (dono, 19 dez)
+  (ex. `P1.1`, `P1.2`; com `unitsMain > 1`, `C2·P1.3`);
+  o primeiro tile tem o anel (`is-start`); com redundância "Portas", o último tile ganha a etiqueta `← P9`.
+- Camada SVG sobre a grelha (mesmo `transform`): seta curta entre centros de tiles consecutivos; cor por porta.
+
+### Ferramenta Criar
+- Tiles pintados mostram em pequeno, **no canto superior esquerdo**, a coordenada `A1 … X12` (coluna em letra A–X,
+  linha em número 1–12).
+- Réguas: letras A–X por cima da mesa, números 1–12 à esquerda (dentro do viewport, acompanham o zoom/pan).
+- Em Apagar, Cablagem e Mover as coordenadas e réguas não aparecem (Cablagem mostra `P…`; Apagar/Mover o que a
+  vista mostrar).
 - Plano e Power não mudam (Power mantém `L1/L2/L3`).
 
 ### Setup / picking / PDF
