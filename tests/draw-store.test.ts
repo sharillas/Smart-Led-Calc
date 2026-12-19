@@ -475,3 +475,38 @@ test('o historico nao vai para o rascunho', () => {
   expect(st.getItem(DRAW_KEY)).not.toContain('past');
   expect(createDrawStore({}, st).canUndo()).toBe(false);
 });
+
+test('anular um link: manual volta a [[0, 1]] (sem aliasing dos circuitos)', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.link(0);
+  s.link(1);
+  expect(s.get().layout.manual).toEqual([[0, 1]]);
+  const snap = s.get().layout.manual;
+  s.link(2);
+  expect(s.get().layout.manual).toEqual([[0, 1, 2]]);
+  expect(snap).toEqual([[0, 1]]);
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.manual).toEqual([[0, 1]]);
+});
+
+test('anular um traco de Ligar (begin + 3 link + end): manual desaparece', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.beginStroke();
+  s.link(0);
+  s.link(1);
+  s.link(2);
+  s.endStroke();
+  expect(s.get().layout.manual).toEqual([[0, 1, 2]]);
+  expect(s.undo()).toBe(true);
+  expect(s.get().layout.manual).toBeUndefined();
+  expect(s.canUndo()).toBe(false);
+});
+
+test('undo fecha o circuito aberto: o link seguinte comeca um circuito novo', () => {
+  const s = createDrawStore({ layout: lineLayout([0, 1, 2]) }, null);
+  s.link(0);
+  s.link(1);
+  s.undo();
+  expect(s.get().layout.manual).toEqual([[0]]);
+  expect(s.link(2)).toBe('started');
+});

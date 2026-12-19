@@ -13,9 +13,12 @@ export const S_MAX = 4;
 export type View = { s: number; x: number; y: number };
 export type Pt = { x: number; y: number };
 
-/** Mesa inteira, a maior escala que cabe (tecto S_MAX), centrada. */
+/** Escala minima de seguranca: um viewport sem tamanho (ainda sem layout) nunca da `s = 0`. */
+const S_MIN = 1e-3;
+
+/** Mesa inteira, a maior escala que cabe (tecto S_MAX; piso S_MIN com viewport vazio), centrada. */
 export function fitAll(vw: number, vh: number, cell: number): View {
-  const s = Math.min(S_MAX, vw / (COLS * cell), vh / (ROWS * cell));
+  const s = Math.max(S_MIN, Math.min(S_MAX, vw / (COLS * cell), vh / (ROWS * cell)));
   return { s, x: (vw - COLS * cell * s) / 2, y: (vh - ROWS * cell * s) / 2 };
 }
 
@@ -81,7 +84,7 @@ export function pinch(v: View, a0: Pt, b0: Pt, a1: Pt, b1: Pt, vw: number, vh: n
 export function cellAt(v: View, px: number, py: number, cell: number): number {
   const mx = (px - v.x) / v.s / cell;
   const my = (py - v.y) / v.s / cell;
-  if (mx < 0 || my < 0 || mx >= COLS || my >= ROWS) return -1;
+  if (!(mx >= 0 && my >= 0 && mx < COLS && my < ROWS)) return -1;
   return Math.floor(my) * COLS + Math.floor(mx);
 }
 

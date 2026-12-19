@@ -111,6 +111,31 @@ test('cellAt: indice da celula e -1 fora da mesa', () => {
   expect(cellAt(v, 20, 20 + 12 * CELL * 2 + 1, CELL)).toBe(-1);
 });
 
+test('cellAt: bordas exatas e entradas degeneradas', () => {
+  const v = { s: 2, x: 10, y: 20 };
+  expect(cellAt(v, 10, 20, CELL)).toBe(0);
+  expect(cellAt(v, 10 + 24 * CELL * 2 - 0.001, 20 + 12 * CELL * 2 - 0.001, CELL)).toBe(287);
+  expect(cellAt(v, 10 + 24 * CELL * 2, 30, CELL)).toBe(-1);
+  expect(cellAt(v, 30, 20 + 12 * CELL * 2, CELL)).toBe(-1);
+  expect(cellAt({ s: 0, x: 0, y: 0 }, 5, 5, CELL)).toBe(-1);
+  expect(cellAt(v, Number.NaN, 30, CELL)).toBe(-1);
+});
+
+test('fitAll com viewport sem tamanho: s minimo seguro, nunca 0', () => {
+  expect(fitAll(0, 0, CELL).s).toBeGreaterThan(0);
+  expect(fitAll(0, 195, CELL).s).toBeGreaterThan(0);
+});
+
+test('zoomAt e pinch: o ponto da mesa sob o cursor mantem-se (1e-9)', () => {
+  const v0 = clampView({ s: 2, x: -100, y: -30 }, VW, VH, CELL, fit.s);
+  const v1 = zoomAt(v0, 1.37, 200, 90, VW, VH, CELL, fit.s);
+  expect((200 - v1.x) / v1.s).toBeCloseTo((200 - v0.x) / v0.s, 9);
+  expect((90 - v1.y) / v1.s).toBeCloseTo((90 - v0.y) / v0.s, 9);
+  const p = pinch(v0, { x: 150, y: 100 }, { x: 250, y: 100 }, { x: 130, y: 100 }, { x: 270, y: 100 }, VW, VH, CELL, fit.s);
+  expect((200 - p.x) / p.s).toBeCloseTo((200 - v0.x) / v0.s, 9);
+  expect((100 - p.y) / p.s).toBeCloseTo((100 - v0.y) / v0.s, 9);
+});
+
 test('isFit compara s com tolerancia 1e-3', () => {
   expect(isFit({ s: fit.s + 0.0005, x: 0, y: 0 }, fit)).toBe(true);
   expect(isFit({ s: fit.s + 0.01, x: 0, y: 0 }, fit)).toBe(false);
