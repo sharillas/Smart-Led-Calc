@@ -17,6 +17,12 @@ mostrava a ocupação. A 2.2 substitui-o por um modo **Cablagem**.
   tempo real por porta** (tiles na porta ÷ tiles por porta). **A % é só por porta, não da unidade** (dono, 19 dez).
 - Várias unidades: **separadores por unidade** (Ctrl 1 / Ctrl 2 …) com o número de portas usadas (`12/16 portas`), sem percentagem.
 - Números nos tiles: **ordem dentro da porta** (1, 2, 3…); a porta lê-se na etiqueta do primeiro tile e na cor.
+- **Redundância por portas** (dono, 19 dez): as portas backup são as portas **livres da mesma controladora** depois
+  das main (MCTRL 4K: P1–P8 main → P9–P16 backup), e cada backup liga ao **último tile** da cadeia da sua main.
+  Se numa unidade sobrarem **menos portas livres do que cadeias main**, acrescenta-se uma **controladora backup**
+  (espelho 1:1) e é preciso **splitar o sinal HDMI/DP** vindo do media server / presentation switcher (item na
+  picking list).
+- A redundância escolhe-se **no Setup e na Cablagem do Draw** (mesmo valor, sincronizado pelo projeto).
 
 ## Objetivos
 
@@ -32,10 +38,14 @@ mostrava a ocupação. A 2.2 substitui-o por um modo **Cablagem**.
    livres por ordem.
 5. A controladora escolhida no Draw segue para o projeto do Setup (`controllerId`), picking list e PDF.
 6. Power continua a seguir o sinal (mesmos circuitos → fases).
+7. **Redundância**: com "Portas", as backups ocupam as portas livres da mesma unidade (`Pm+k` ← fim da cadeia
+   `Pk`) quando `livres ≥ cadeias main`; senão a unidade ganha uma backup 1:1 e a picking list acrescenta
+   `Splitter HDMI/DP` (1 por par main+backup). Com "Unidade", como hoje (reserva 1:1, sem cabos próprios).
+   Sem redundância, nada.
 
 ## Não objetivos
 
-Portas de backup desenhadas à mão (continuam espelho do main). Editar a serpentina automática sem ser
+Escolher à mão a porta backup (é sempre a porta livre seguinte da mesma unidade). Editar a serpentina automática sem ser
 redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
 
 ## Abordagens consideradas
@@ -53,6 +63,8 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
 
 ### Dados
 - `Layout.controllerId?: string` (ausente = controladora por defeito do catálogo).
+- `Layout.redundancy?: 'none' | 'ports' | 'unit'` (ausente = `none`); ao Enviar/Atualizar vai para `project.redundancy`;
+  "Abrir no Draw" traz a do projeto. A folha Enviar deixa de perguntar a redundância (fica a do layout).
 - `Layout.manualPorts?: number[]` — paralelo a `manual`: porta global de cada circuito manual
   (`g = unit * ctrl.ports + port`, 0-based). Sem `manualPorts`, os circuitos manuais ocupam portas pela ordem
   (comportamento 2.1.2). Validação: inteiros ≥ 0, únicos, comprimento = `manual.length`.
@@ -68,11 +80,21 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
    atribuição; `unitsNeeded` e `capacityWarn` como hoje (por tiles).
 3. `pct` da porta = `tiles / maxPort` (limitado a 100). Por unidade só contagens (`tiles`, `ports`); a capacidade
    da unidade fica no aviso `ctrl:capacidade` já existente.
+4. **Backups (redundância "Portas")**, por unidade: com `m` cadeias main e `ctrl.ports − m ≥ m`, as backups
+   ficam nas portas `m+1 … 2m` da mesma unidade (`PortInfo.backupOf = índice da main`), ligadas ao último tile;
+   as main só podem ocupar `P1 … P⌊ports/2⌋` (uma porta manual pedida acima disso com redundância ativa é
+   reposta pela ordem, com aviso). Se `ctrl.ports − m < m` (só acontece quando `m > ⌊ports/2⌋`, i.e. a unidade
+   nasceu de portas manuais altas) → a unidade ganha uma **backup unit** 1:1; `ProjectResult.backupUnits`
+   conta-as e a picking list leva `ctrl:splitter` (`Splitter HDMI/DP`, qty = backupUnits, regra
+   `1 por par main + backup — sinal do media server / presentation switcher`). Com redundância "Unidade":
+   como hoje (`units = unitsMain × 2`, sem cabos de backup).
 
 ### Draw — ferramenta Cablagem
 - Ao escolher Cablagem (vista muda para Sinal se estava em Plano) abre o painel: `Controladora` (segmentado
-  com `short`), separadores `Ctrl 1 · 12/16 portas`…, chips `P1 · 75 %` (cor da porta, `aria-pressed` na
+  com `short`), `Redundância` (Sem / Portas / Unidade), separadores `Ctrl 1 · 12/16 portas`…, chips `P1 · 75 %` (cor da porta, `aria-pressed` na
   selecionada, `is-full` a 100 %, `is-auto` quando ocupada por um circuito automático, `is-free` vazia).
+  Com redundância "Portas" os chips backup aparecem a seguir aos main como `P9 ← P1` (`is-backup`, não
+  selecionáveis); na vista Sinal a etiqueta `P9` fica no **último** tile da cadeia de P1.
 - Selecionar uma porta e tocar num tile livre começa (ou continua, se a porta já tem circuito e o tile é vizinho
   do último) o circuito dessa porta; arrastar acrescenta vizinhos; não vizinho → nada (toast
   `Tile não adjacente — continua a partir do último tile`); limite → `Porta Pn cheia (16 tiles)`.
@@ -97,7 +119,10 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
 
 Projetos/links/`.ledcalc` 2.1.x: sem `controllerId`/`manualPorts` → iguais. 2.2 → 2.1.2: campos ignorados
 pelo `normalizeLayout` da 2.1.2 (descarta chaves desconhecidas); a porta escolhida perde-se, o resto fica.
-Migração de picking: quantidades não mudam só por atribuir portas (mesmos circuitos) — sem `routing` novo.
+Migração de picking: atribuir portas não muda quantidades, mas a nova regra de redundância **muda a contagem de
+controladoras** nos projetos com redundância "Portas" (ex.: 8 cadeias numa MCTRL 4K passam de 2 para 1 unidade).
+`upgradeRouting` passa a marcar `routing: 4` e revalida o picking desses projetos uma vez (semântica anterior:
+`legacyRouting: 3` = backup sempre em unidade própria).
 
 ## Fica para quem constrói
 

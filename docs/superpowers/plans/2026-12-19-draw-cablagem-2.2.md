@@ -14,6 +14,7 @@
 
 - CSP: sem `style=`/`on*=`/innerHTML com markup; estilo por JS só `style.setProperty('--…')`; SVG via o helper `svg()`. PT-PT, sentence case. Motion tokens. 44 px em ponteiro grosso. CRLF. Commits só com a identidade do dono, sem menções a IA.
 - Um circuito por porta; `pct` da porta = `tiles / maxPort`. **Não há % por unidade** (decisão do dono): os separadores mostram `Ctrl n · usadas/total portas`.
+- Redundância "Portas": backups nas portas livres da **mesma** unidade (`Pm+k ← fim de Pk`) quando `ports − m ≥ m`; senão backup unit 1:1 + item `ctrl:splitter`. Main só até `P⌊ports/2⌋` com redundância ativa. Redundância escolhe-se no Setup **e** na Cablagem (`Layout.redundancy`, sincronizada com `project.redundancy`).
 - Rótulos: ferramentas **Criar / Apagar / Cablagem / Mover** (ids internos `paint`/`erase`/`link`/`move` mantêm-se — só o texto muda; o rascunho `slc.draw` continua válido). Etiqueta de porta `P3`; com `unitsMain > 1` → `C2·P3`.
 - Sem `manualPorts`/`controllerId` nada muda para projetos existentes (golden e testes 2.1.2 intocados salvo os que pinam textos "Pintar"/"Ligar").
 - Nada vai para GitHub/VPS/produção nas Tasks 1–5. A Task 6 só com autorização explícita do dono.
@@ -38,7 +39,9 @@
   `assignPorts(sizes: number[], manualIdx: (number | null)[], ctrl: Controller): { ports: PortInfo[]; order: number[]; unitsMain: number }` — `sizes[i]` tiles do circuito `i` (ordem de entrada: ecrã a ecrã), `manualIdx[i]` = porta global pedida ou `null`; devolve `ports` ordenado por `(unit, port)`, `order` = índices de circuitos pela nova ordem global, `unitsMain`. Portas pedidas duplicadas → `RangeError('Layout inválido')`. Automáticos nas portas livres por ordem.
   `unitLoads(ports: PortInfo[], ctrl: Controller, unitsMain: number): UnitLoad[]`.
   `portLabel(p: Pick<PortInfo, 'unit' | 'port'>, unitsMain: number): string` → `P3` / `C2·P3`.
-- `controllerUnits(circuits, tt, ctrl, redundancy, byUnit?: number[])` — com `byUnit` (circuitos por unidade já decididos) usa-o em vez da distribuição equilibrada; sem ele, igual a hoje.
+  `PortInfo.backupOf?: number` (índice em `ports` da main que esta backup espelha). `assignPorts(sizes, manualIdx, ctrl, redundancy)`: com `'ports'`, main limitadas a `⌊ports/2⌋` por unidade (porta manual acima → reposta pela ordem e devolvida em `reset: number[]`), e por cada unidade com `m` mains e `ports − m ≥ m` acrescenta `m` backups em `m … 2m−1` com `backupOf`; unidades em que não cabem → `backupUnits++`. Devolve `{ ports, order, unitsMain, backupUnits, reset }`.
+  `ProjectResult.backupUnits: number`; `Layout.redundancy?: Redundancy` (validado em `normalizeLayout`); `ProjectInput.legacyRouting?: 1 | 2 | 3` (`3` = regra 2.1.2: backup sempre em unidade própria).
+- `controllerUnits(circuits, tt, ctrl, redundancy, byUnit?: number[], backupUnits?: number)` — com `byUnit` usa-o em vez da distribuição equilibrada; com `redundancy === 'ports'` e `backupUnits` definido, `unitsBackup = backupUnits` (em vez de `unitsMain`) e `portsBackup = chainsMain` na mesma; sem `byUnit`, igual a hoje (`legacyRouting: 3`).
 - `computeLayout`: constrói `sizes`/`manualIdx` a partir dos ecrãs (`circuitPath` por ecrã; `manualIdx` da posição do circuito em `layout.manual` → `layout.manualPorts[k] ?? null`), chama `assignPorts`, **reordena** `r.circuits`/`screens[].circuitPath`-derived lists pela `order` (as fases seguem a nova ordem), define `r.ports`, `r.unitLoad`, `r.controllerId = layout.controllerId ?? p.controllerId`; `stockOrder` segue a ordem das portas. `ProjectResult.ports`/`unitLoad` existem sempre (`[]` sem layout? **não** — na Calculator também se derivam: cada circuito na porta seguinte; assim o PDF usa sempre `r.ports`).
 - `Project.controllerId` do Setup passa a ser `layout.controllerId` quando existe (em `projectInput`).
 
@@ -48,6 +51,8 @@
   - 17 circuitos de 8 em MCTRL 4K (16 portas) → `unitsMain 2`, o 17.º em `(1,0)`; `unitLoads` `[{tiles:128,ports:16},{tiles:8,ports:1}]`.
   - Porta pedida 20 em `ports 16` → `(1,4)` (unidade 2, porta 5); duplicada → `RangeError`.
   - `portLabel({unit:1,port:2}, 2)` → `C2·P3`; com `unitsMain 1` → `P3`.
+  - Redundância `'ports'`: `assignPorts([16,16,16], [null,null,null], mctrl4k, 'ports')` → mains `(0,0..2)`, backups `(0,8),(0,9),(0,10)` com `backupOf 0,1,2`, `backupUnits 0`; 9 cadeias → `unitsMain 2` (8 + 1), backups `(0,8..15)` e `(1,8)`; porta manual 12 pedida com `'ports'` → reposta (`reset [0]`); R5 (8 portas) com redundância Portas tem main máx. 4 por unidade: 5 cadeias → `unitsMain 2`, backups `(0,4..7)` e `(1,4)`.
+  - `legacyRouting: 3` reproduz a contagem 2.1.2 (`unitsBackup = unitsMain`).
 - [ ] **Step 2 — testes falhados (layout/compute)**: `normalizeLayout` aceita/rejeita `manualPorts` e `controllerId`; `pruneManual` alinha `manualPorts`; `computeLayout` com `manual:[[4,5]]`, `manualPorts:[3]` num 2-ecrãs → `r.ports` tem o manual em `(0,3)` e o automático em `(0,0)`, `r.circuits` reordenado `(auto, manual)`, fases coerentes; `controllerId:'r5'` → `r.controller.ctrl.id === 'r5'`; Calculator (`compute` sem layout) → `r.ports.length === r.circuits.length`.
 - [ ] **Step 3–4:** RED → GREEN (`npm test`, `npm run typecheck`). Golden 1.6.0 intocado.
 - [ ] **Step 5: Commit** — `core: portas por circuito, controladora no layout e cargas por unidade`
@@ -61,7 +66,7 @@
 **Interfaces:**
 - `DrawState` ganha `port: number | null` (porta global selecionada; não persistida) e `unit: number` (separador visível; não persistido).
 - `setController(id: string)`: valida no catálogo; grava `layout.controllerId`; `manualPorts` ≥ `unitsNeeded*ports`… **regra simples:** portas fora de `[0, 64*ports)` ou duplicadas depois da troca → repostas pela ordem (`manualPorts` removido) e `lastReason = 'ports-reset'`.
-- `selectPort(g: number | null)`, `setUnit(u: number)`.
+- `selectPort(g: number | null)`, `setUnit(u: number)`, `setRedundancy(r: Redundancy)` (grava `layout.redundancy`; com `'ports'` repõe portas manuais acima de `⌊ports/2⌋` → `lastReason = 'ports-reset'`).
 - `cable(i): 'added' | 'started' | 'cut' | 'ignored' | 'full' | 'jump'` com `lastReason`: 
   1. `i` não pintado → `'ignored'`.
   2. `i` já ligado → corta aí (como `link`), `'cut'`.
@@ -81,8 +86,8 @@
 
 **Interfaces:**
 - Toolbar: rótulos `Criar` / `Apagar` / `Cablagem` / `Mover`; ícone da Cablagem = o do Ligar. A linha do Ligar (`Novo circuito`…) desaparece; `Repor automático` passa para o painel de portas.
-- `createPortsPanel(store, catalog)` → `{ node, update(state, pv: ReturnType<DrawStore['portsView']>) }`: segmentado `Controladora` (`short`), separadores `Ctrl n · u/p portas` (`role="tablist"`), chips `Pn · xx %` (`button`, `aria-pressed`, classes `is-free`/`is-auto`/`is-manual`/`is-full`, cor `--c` da porta por `g % 8` via classe `c-k`), botão `Repor automático` (confirmação como hoje). 44 px em toque; em ecrã estreito o painel fica entre a barra de ferramentas e a mesa, recolhível (`details`, aberto por defeito quando a ferramenta é Cablagem).
-- `createWires()` → `{ node: SVGSVGElement (.dw-wires, viewBox 0 0 24 12, pointer-events none), render(r: ProjectResult, boxes: LayoutScreen[], unitsMain: number) }`: para cada circuito, `path` por par consecutivo (do centro ao centro, encurtado 0,3 célula de cada lado, `marker-end` seta), `text` da etiqueta de porta no primeiro tile (`portLabel`), classe `c-k` por porta. Renderiza só na vista Sinal.
+- `createPortsPanel(store, catalog)` → `{ node, update(state, pv: ReturnType<DrawStore['portsView']>) }`: segmentado `Controladora` (`short`), segmentado `Redundância` (Sem / Portas / Unidade → `store.setRedundancy`), separadores `Ctrl n · u/p portas` (`role="tablist"`), chips `Pn · xx %` (`button`, `aria-pressed`, classes `is-free`/`is-auto`/`is-manual`/`is-full`, cor `--c` da porta por `g % 8` via classe `c-k`), chips backup `P9 ← P1` (`is-backup`, `disabled`), botão `Repor automático` (confirmação como hoje). 44 px em toque; em ecrã estreito o painel fica entre a barra de ferramentas e a mesa, recolhível (`details`, aberto por defeito quando a ferramenta é Cablagem).
+- `createWires()` → `{ node: SVGSVGElement (.dw-wires, viewBox 0 0 24 12, pointer-events none), render(r: ProjectResult, boxes: LayoutScreen[], unitsMain: number) }`: para cada circuito, `path` por par consecutivo (do centro ao centro, encurtado 0,3 célula de cada lado, `marker-end` seta), `text` da etiqueta de porta no primeiro tile (`portLabel`) e, com backup, a etiqueta da backup (`P9`) no **último** tile, classe `c-k` por porta. Renderiza só na vista Sinal.
 - Table: na vista Sinal o número grande do tile passa a **pequeno** (ordem na porta, canto inferior direito, `.dw-cell__n--small`); o tile inicial mantém `is-start`. Ferramenta `link` com `cable(i)` em vez de `link(i)`; toasts: `'full'` → `Porta Pn cheia (N tiles)` (uma vez por traço), `'jump'` → `Tile não adjacente — continua a partir do último tile`.
 - View: ao escolher Cablagem em Plano → Sinal; painel de portas visível só em Cablagem; dica única `Escolhe a porta e arrasta o cabo tile a tile` (`slc.draw.hint2`).
 - Panel (lado direito): mostra `controller.ctrl.short` e `unitsNeeded` como hoje; acrescenta `portas usadas / total`.
@@ -98,8 +103,10 @@
 
 - `Enviar`/`Atualizar` gravam `controllerId: layout.controllerId ?? default`; no Setup, projeto do Draw → controladora só de leitura com nota `Escolhida no Draw`.
 - Picking `ctrl:unidades` rule usa `r.unitLoad` (`16 portas · 128/8 tiles` → `tilesPerUnit` já vem da atribuição).
+- Picking: item `ctrl:splitter` (`Splitter HDMI/DP`, qty `r.backupUnits`, regra `1 por par main + backup — sinal do media server / presentation switcher`) só quando `> 0`; `ctrl:unidades` passa a dizer `8 main + 8 backup na mesma unidade` quando `backupUnits === 0` com redundância Portas.
+- `upgradeRouting`: projetos com `redundancy === 'ports'` e `routing < 4` → comparar `legacyRouting: 3` com a atual, revalidar, marcar `routing: 4`; os outros só ganham a marca. `Project.routing?: 2 | 3 | 4`. Setup form: a redundância continua editável (projetos do Draw incluídos) e escreve também em `layout.redundancy`; `Enviar` deixa de perguntar redundância (fica a do layout); `Abrir no Draw` traz a do projeto.
 - PDF Sinal: `signalRows` itera `r.ports` por unidade: `Pn → E<k> · C<c> · <tiles> tiles`; backups como hoje. Vista Sinal 2D do Setup: etiqueta de porta no primeiro tile (reutiliza `portLabel`).
-- [ ] Testes: projeto com `manualPorts [3]` → PDF linha `P4` na unidade 1; Setup mostra `MCTRL R5` quando `controllerId:'r5'`; formulário só de leitura.
+- [ ] Testes: projeto com `manualPorts [3]` → PDF linha `P4` na unidade 1; redundância Portas com 3 cadeias → linhas `P9 ← P1`… na mesma unidade e sem banda BACKUP; 9 cadeias em MCTRL 4K → 2 unidades, sem splitter; `backupUnits 1` → item `ctrl:splitter`; migração `routing 4` revalida um projeto 2.1.2 com redundância Portas (unidades 2 → 1); Setup mostra `MCTRL R5` quando `controllerId:'r5'`; controladora só de leitura, redundância editável.
 - [ ] **Commit** — `setup/pdf: controladora do Draw e portas por circuito`
 
 ---
