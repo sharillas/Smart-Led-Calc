@@ -84,15 +84,16 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
    atribuição; `unitsNeeded` e `capacityWarn` como hoje (por tiles).
 3. `pct` da porta = `tiles / maxPort` (limitado a 100). Por unidade só contagens (`tiles`, `ports`); a capacidade
    da unidade fica no aviso `ctrl:capacidade` já existente.
-4. **Backups (redundância "Portas")** — regra do dono (19 dez, 22:5x, exemplo das 12 cadeias): as **main enchem
-   as portas da unidade por ordem, até `ctrl.ports`** (MCTRL 4K: até 16 mains na Ctrl 1). Depois, por unidade com
+4. **Backups (redundância "Portas")** — regra do dono (19 dez, 22:5x, exemplo das 12 cadeias): as **main usam o
+   número mínimo de unidades (`ceil(mains / ports)`), distribuídas de forma equilibrada como na 1.6.0** (MCTRL 4K:
+   até 16 mains numa só Ctrl 1; 22 cadeias → 11 + 11), com as portas manuais fixas onde foram pedidas. Depois, por unidade com
    `m` mains: se as portas livres `ctrl.ports − m ≥ m`, as backups ficam nas **portas livres da mesma unidade**,
    por ordem crescente (mains contíguas P1–P8 → backups P9–P16; `PortInfo.backupOf = índice da main`), ligadas
    ao último tile da cadeia; senão (`livres < m`) essa unidade ganha uma **controladora backup 1:1**
    (`ProjectResult.backupUnits++`) e a picking list leva `ctrl:splitter` (`Splitter HDMI/DP`, qty = backupUnits,
    regra `1 por par main + backup — sinal do media server / presentation switcher`). Ex.: 8 cadeias → 1 unidade
-   (P1–8 + P9–16); 12 cadeias → Ctrl 1 com P1–P12 main (4 livres < 12) + Ctrl 2 backup + splitter; 17 cadeias →
-   Ctrl 1 com 16 mains (0 livres → backup unit) e Ctrl 2 com 1 main + backup em P2. Portas manuais podem usar
+   (P1–8 + P9–16); 12 cadeias → Ctrl 1 com P1–P12 main (4 livres < 12) + Ctrl 2 backup + splitter; 17 cadeias → Ctrl 1 com
+   9 mains (7 livres < 9 → backup unit) e Ctrl 2 com 8 mains + backups P9–P16. Portas manuais podem usar
    qualquer porta `< ports` da unidade. Com redundância "Unidade": como hoje (`units = unitsMain × 2`, sem cabos de
    backup).
 
