@@ -1,0 +1,104 @@
+# Smart Led Calc 2.2 — Cablagem no Draw (desenho)
+
+Data: 19 dez 2026. Dono: Nelson Teixeira. Estado: por aprovar (plano a seguir).
+
+## Intenção
+
+O dono quer fazer no Draw a cablagem de sinal como se faz no armazém: escolher a **controladora**, ver as
+suas **portas** com a ocupação, escolher a porta e **arrastar o cabo tile a tile**, com números pequenos e
+**setas de direção** entre tiles. O Ligar (2.1.1/2.1.2) só ordenava tiles; não dizia a que porta ligam nem
+mostrava a ocupação. A 2.2 substitui-o por um modo **Cablagem**.
+
+## Decisões do dono (19 dez)
+
+- Ferramentas passam a **Criar** / Apagar / **Cablagem** / Mover (eram Pintar e Ligar).
+- Em Cablagem: escolher a controladora; ver as portas; escolher a porta que vai ligar os tiles; ligar
+  arrastando a partir do primeiro tile; números pequenos e setas de direção entre tiles; **% de ocupação em
+  tempo real** por porta e por controladora.
+- Várias unidades: **separadores por unidade** (Ctrl 1 / Ctrl 2 …), com a % da unidade no separador.
+- Números nos tiles: **ordem dentro da porta** (1, 2, 3…); a porta lê-se na etiqueta do primeiro tile e na cor.
+
+## Objetivos
+
+1. Painel **Cablagem** sobre a mesa: controladora (catálogo), separadores de unidade, chips de porta
+   `P1…Pn` com `% = tiles na porta ÷ tiles por porta`, % da unidade `= tiles na unidade ÷ maxTiles`.
+2. Porta selecionada → tocar no primeiro tile e arrastar pelos vizinhos liga-os a essa porta (um circuito por
+   porta). Ao chegar ao limite de tiles por porta a porta fica a 100 % e o traço pára (toast).
+3. Vista **Sinal** redesenhada para todos (automático e manual): etiqueta da porta (`P3`, e `C2·P3` com mais
+   de uma unidade) no primeiro tile, número pequeno = ordem dentro da porta, seta entre tiles consecutivos;
+   cor por porta (paleta de 8, como hoje por circuito).
+4. Portas sem cablagem manual continuam automáticas (serpentina por ecrã, como na 2.1.2), ocupando as portas
+   livres por ordem.
+5. A controladora escolhida no Draw segue para o projeto do Setup (`controllerId`), picking list e PDF.
+6. Power continua a seguir o sinal (mesmos circuitos → fases).
+
+## Não objetivos
+
+Portas de backup desenhadas à mão (continuam espelho do main). Editar a serpentina automática sem ser
+redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
+
+## Abordagens consideradas
+
+1. **Só rótulos** — mostrar a porta de cada circuito automático e deixar o Ligar como está. Não dá escolha
+   de porta nem %; rejeitada.
+2. **Portas explícitas por circuito manual** (escolhida): `Layout` ganha `controllerId` e, por circuito
+   manual, a porta global (`unidade × portas + porta`). O core atribui as portas livres aos circuitos
+   automáticos e deriva unidades/portas/fases da atribuição. Compatível: sem `manualPorts` tudo fica como
+   hoje.
+3. **Modelo de grafo de cabos** (arestas tile→tile): mais fiel mas obriga a reescrever rotas, picking e PDF;
+   excessivo para o resultado pedido.
+
+## Como se comporta
+
+### Dados
+- `Layout.controllerId?: string` (ausente = controladora por defeito do catálogo).
+- `Layout.manualPorts?: number[]` — paralelo a `manual`: porta global de cada circuito manual
+  (`g = unit * ctrl.ports + port`, 0-based). Sem `manualPorts`, os circuitos manuais ocupam portas pela ordem
+  (comportamento 2.1.2). Validação: inteiros ≥ 0, únicos, comprimento = `manual.length`.
+- Resultado: `ProjectResult.ports: PortInfo[]` com `{ unit, port, circuit (índice global), tiles, pct, manual }`
+  ordenado por `(unit, port)`; `ProjectResult.unitLoad: { tiles, pct, ports }[]`; `ProjectResult.controllerId`.
+- Ordem global dos circuitos (que define fases e numeração `C…`) passa a ser por `(unit, port)` quando há
+  `manualPorts`; sem eles, igual à de hoje.
+
+### Atribuição de portas (core)
+1. Circuitos manuais com porta: ficam na porta pedida. Duas portas iguais → `RangeError('Layout inválido')`.
+2. Circuitos automáticos e manuais sem porta: ocupam as portas livres por ordem `(unit 0, P1…), (unit 1, …)`,
+   abrindo unidades conforme precisas. `unitsMain = max(unit) + 1`; `chainsPerUnit`/`tilesPerUnit` derivam da
+   atribuição; `unitsNeeded` e `capacityWarn` como hoje (por tiles).
+3. `pct` da porta = `tiles / maxPort` (limitado a 100); `pct` da unidade = `tiles / ctrl.maxTiles` (pode passar
+   100 → aviso de capacidade, já existente).
+
+### Draw — ferramenta Cablagem
+- Ao escolher Cablagem (vista muda para Sinal se estava em Plano) abre o painel: `Controladora` (segmentado
+  com `short`), separadores `Ctrl 1 · 62 %`…, chips `P1 · 75 %` (cor da porta, `aria-pressed` na
+  selecionada, `is-full` a 100 %, `is-auto` quando ocupada por um circuito automático, `is-free` vazia).
+- Selecionar uma porta e tocar num tile livre começa (ou continua, se a porta já tem circuito e o tile é vizinho
+  do último) o circuito dessa porta; arrastar acrescenta vizinhos; não vizinho → nada (toast
+  `Tile não adjacente — continua a partir do último tile`); limite → `Porta Pn cheia (16 tiles)`.
+- Tocar num tile já ligado (qualquer porta) corta aí (como no Ligar). Tocar numa porta `is-auto` passa esse
+  circuito automático a manual nessa porta (fica editável).
+- `Repor automático` (confirmação) limpa `manual`/`manualPorts`; `Novo circuito` deixa de existir (a porta é o
+  circuito).
+- Sem porta selecionada, tocar num tile livre usa a primeira porta livre da unidade visível.
+- Gestos 2.1.2 mantêm-se (um dedo = ferramenta, dois = pan/zoom, Anular).
+
+### Vista Sinal (todos os modos)
+- Camada SVG sobre a grelha (mesmo `transform`): seta curta entre centros de tiles consecutivos; etiqueta
+  `P3` (ou `C2·P3`) no primeiro tile; número pequeno (ordem na porta) no canto do tile; cor por porta.
+- Plano e Power não mudam (Power mantém `L1/L2/L3`).
+
+### Setup / picking / PDF
+- `Enviar`/`Atualizar no Setup` gravam `controllerId` do layout no projeto. No formulário do Setup, a
+  controladora de um projeto do Draw é só de leitura ("Abrir no Draw").
+- Picking list e PDF Sinal usam `r.ports`: linhas `MAIN u · Pn → E1 · C3 · 16 tiles`; backups como hoje.
+
+## Compatibilidade
+
+Projetos/links/`.ledcalc` 2.1.x: sem `controllerId`/`manualPorts` → iguais. 2.2 → 2.1.2: campos ignorados
+pelo `normalizeLayout` da 2.1.2 (descarta chaves desconhecidas); a porta escolhida perde-se, o resto fica.
+Migração de picking: quantidades não mudam só por atribuir portas (mesmos circuitos) — sem `routing` novo.
+
+## Fica para quem constrói
+
+Geometria exata das setas e etiquetas (tamanhos relativos ao tile, legíveis a 1× e 4×), paleta de 8 cores por
+porta, animações (motion tokens), texto da dica única de Cablagem.
