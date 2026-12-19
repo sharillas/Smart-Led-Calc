@@ -1,5 +1,7 @@
 import { controllerUnits } from './controllers';
 import { assignPhases, plugFor } from './electrical';
+import { assignPorts, unitLoads } from './ports';
+import type { PortAssignment } from './ports';
 import { totalsFor } from './totals';
 import type { Brand, Catalog, Controller, ProjectInput, ProjectResult, Rules, ScreenResult } from './types';
 
@@ -16,6 +18,14 @@ export function screenStructure(tw: number, hM: number, rules: Rules) {
   };
 }
 
+/** Extras de `assembleResult` vindos de `computeLayout`. */
+export type AssembleExtra = {
+  /** Atribuição de portas já calculada (circuitos em ordem de entrada = ecrã a ecrã). */
+  assign?: PortAssignment;
+  /** Regra 2.2: distribuição por unidade e backups nas portas livres vêm da atribuição; senão, regra 2.1.2 / v1.6.0. */
+  newRule?: boolean;
+};
+
 /**
  * Parte comum do resultado do projeto a partir dos ecrãs já calculados: lista global de circuitos,
  * elétrica, ficha, socapex/polvos, controladora, stock e totais. Usada por `compute` e `computeLayout`.
@@ -26,10 +36,24 @@ export function assembleResult(
   brand: Brand,
   ctrl: Controller,
   c: Catalog,
+  extra?: AssembleExtra,
 ): ProjectResult {
   const rules = c.rules;
   const tt = screens.reduce((a, s) => a + s.tt, 0);
-  const circuits = screens.flatMap((s) => s.circuitSizes);
+  const sizes = screens.flatMap((s) => s.circuitSizes);
+  // Portas: com `extra.assign` (computeLayout) vêm de lá; sem ele (Calculator) cada circuito ocupa a porta seguinte.
+  const assign =
+    extra?.assign ?? assignPorts(sizes, sizes.map(() => null), ctrl, p.redundancy, rules.tilesPerPortCap);
+  // Lista global de circuitos pela ordem das portas `(unit, port)`; as fases seguem esta ordem.
+  const circuits = assign.order.map((i) => sizes[i] ?? 0);
+  const newIndex = new Array<number>(sizes.length).fill(0);
+  assign.order.forEach((old, k) => {
+    newIndex[old] = k;
+  });
+  const ports = assign.ports.map((x) => ({ ...x, circuit: newIndex[x.circuit] ?? 0 }));
+  const unitLoad = unitLoads(ports, ctrl, assign.unitsMain);
+  const byUnit = extra?.newRule ? unitLoad.map((u) => u.ports) : undefined;
+  const controller = controllerUnits(circuits, tt, ctrl, p.redundancy, byUnit, byUnit ? assign.backupUnits : undefined);
 
   const electrical = assignPhases(circuits, brand.powerW, rules.voltage);
   const plug = plugFor(electrical.totalA, electrical.maxPhaseA, circuits.length, rules);
@@ -45,11 +69,15 @@ export function assembleResult(
     circuits,
     electrical,
     plug,
-    controller: { ...controllerUnits(circuits, tt, ctrl, p.redundancy), ctrl },
+    controller: { ...controller, ctrl },
     socapex,
     polvos: socapex,
     stock: { brand, ok: tt <= brand.stock, missing: Math.max(0, tt - brand.stock) },
     unlinked: screens.reduce((a, s) => a + (s.unlinked ?? 0), 0),
     manualScreens: [],
+    ports,
+    unitLoad,
+    backupUnits: extra?.newRule ? assign.backupUnits : controller.unitsBackup,
+    controllerId: ctrl.id,
   };
 }

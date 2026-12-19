@@ -80,7 +80,7 @@ function store(cells: number[] = ARTBOARD, name = 'IAPMEI Batalha') {
 /** Projeto feito no Draw, com tudo separado (✓). */
 async function drawProject(cells: number[] = ARTBOARD): Promise<Project> {
   const layout = layoutOf(cells);
-  const p = newProject({ name: 'Feira', client: 'CNEMA', brandId: 'reto', layout, screens: layoutToScreens(layout), createdBy: 'draw', source: { kind: 'draw', at: '2026-12-17T10:00:00.000Z' } });
+  const p = newProject({ name: 'Feira', client: 'CNEMA', brandId: 'reto', layout, screens: layoutToScreens(layout), createdBy: 'draw', routing: 3, source: { kind: 'draw', at: '2026-12-17T10:00:00.000Z' } });
   const done = Object.fromEntries(projectItems(p, catalog).filter((i) => !i.warn).map((i) => [i.key, { status: 'done' as const }]));
   return saveProject({ ...p, picking: { items: done, checkedBy: null, checkedAt: null } });
 }

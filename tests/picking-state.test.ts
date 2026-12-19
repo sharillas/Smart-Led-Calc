@@ -152,7 +152,8 @@ test('upgradeRouting: routing ausente com manual também usa a semântica 2.1.1;
 
 test('upgradeRouting: sem manual e sem routing → paridade 2.1.0 e marcador 3', () => {
   const { manual: _m, ...plain } = HYBRID;
-  const u = upgradeRouting(hybridProject({ layout: plain }), cat)!;
+  // redundancy 'none': com 'ports' a regra de backups da 2.2 muda a controladora (1 unidade em vez de 2) e revalidaria o picking.
+  const u = upgradeRouting(hybridProject({ layout: plain, redundancy: 'none' }), cat)!;
   expect(u.routing).toBe(3);
   expect(u.picking.checkedBy).toBe('Ana');
 });

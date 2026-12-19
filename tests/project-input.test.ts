@@ -35,3 +35,14 @@ test('projectItems usa o caminho do layout', () => {
   expect(projectItems(l)).not.toEqual(projectItems(full));
   expect(projectItems(l).length).toBeGreaterThan(0);
 });
+
+test('projectInput: controllerId e redundancy do layout têm precedência sobre os do projeto', () => {
+  const p = newProject({ screens: [{ wM: 6, hM: 4.5 }], layout: { ...lay(), controllerId: 'r5', redundancy: 'ports' } });
+  const i = projectInput(p);
+  expect(i.controllerId).toBe('r5');
+  expect(i.redundancy).toBe('ports');
+  expect(projectResult(p).controller.ctrl.id).toBe('r5');
+  const q = newProject({ screens: [{ wM: 6, hM: 4.5 }], layout: lay() });
+  expect(projectInput(q).controllerId).toBe(q.controllerId);
+  expect(projectInput(q).redundancy).toBe(q.redundancy);
+});

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { wiringOrder } from '../src/core/routing';
 import { detectScreens, isAdjacent, layoutToScreens, isManualScreen, normalizeLayout, pruneManual, routeScreen, serpentineOrder, toggleCell } from '../src/core/layout';
+import { pruneManualPorts } from '../src/core/layout';
 import type { Layout } from '../src/core/types';
 
 const L = (cells: number[], maxPort = 16): Layout => ({ cols: 24, rows: 12, cells, maxPort, pack: 'h' });
@@ -220,4 +221,65 @@ test('50 formas 4-ligadas aleatórias: circuitos adjacentes, ≤ maxPort, cada t
   }
   // Informativo: com 50 formas irregulares há pelo menos uma melhorada.
   expect(fewer).toBeGreaterThan(0);
+});
+
+
+// ---- 2.2: controladora, redundância e portas por circuito manual
+const SQ = [0, 1, 24, 25];
+const withManual = (extra: Record<string, unknown>) => ({ ...L(SQ), manual: [[0, 1], [24, 25]], ...extra });
+
+test('normalizeLayout aceita controllerId, redundancy e manualPorts alinhadas com manual', () => {
+  const out = normalizeLayout(withManual({ controllerId: 'r5', redundancy: 'ports', manualPorts: [2, 5] }));
+  expect(out.controllerId).toBe('r5');
+  expect(out.redundancy).toBe('ports');
+  expect(out.manualPorts).toEqual([2, 5]);
+  expect(out.manual).toEqual([[0, 1], [24, 25]]);
+});
+
+test('normalizeLayout sem os campos novos não os cria', () => {
+  const out = normalizeLayout(withManual({}));
+  expect('controllerId' in out).toBe(false);
+  expect('redundancy' in out).toBe(false);
+  expect('manualPorts' in out).toBe(false);
+});
+
+test('normalizeLayout rejeita controllerId, redundancy e manualPorts inválidos', () => {
+  const bad = (extra: Record<string, unknown>) => expect(() => normalizeLayout(withManual(extra))).toThrow('Layout inválido');
+  bad({ controllerId: '' });
+  bad({ controllerId: 3 });
+  bad({ redundancy: 'tudo' });
+  bad({ manualPorts: [2] }); // comprimento
+  bad({ manualPorts: [2, 2] }); // duplicadas
+  bad({ manualPorts: [2, -1] });
+  bad({ manualPorts: [2, 1.5] });
+  bad({ manualPorts: 'x' });
+  expect(() => normalizeLayout({ ...L(SQ), manualPorts: [1] })).toThrow('Layout inválido'); // sem manual
+});
+
+test('normalizeLayout descarta manualPorts vazio quando não há manual', () => {
+  expect('manualPorts' in normalizeLayout({ ...L(SQ), manualPorts: [] })).toBe(false);
+});
+
+test('pruneManualPorts: remove a porta do circuito removido', () => {
+  const l: Layout = { ...L([0, 1]), manual: [[0, 1], [24, 25]], manualPorts: [2, 5] };
+  expect(pruneManualPorts(l)).toEqual({ manual: [[0, 1]], manualPorts: [2] });
+  expect(pruneManual(l)).toEqual([[0, 1]]);
+});
+
+test('pruneManualPorts: circuito dividido fica com a porta no primeiro troço; o resto recebe a menor porta livre', () => {
+  const jump: Layout = { ...L(SQ), manual: [[0, 1, 24]], manualPorts: [7] }; // 1→24 não é adjacente: corta
+  expect(pruneManualPorts(jump)).toEqual({ manual: [[0, 1], [24]], manualPorts: [7, 0] });
+  const taken: Layout = { ...L(SQ), manual: [[0, 1, 24], [25]], manualPorts: [0, 1] };
+  expect(pruneManualPorts(taken).manualPorts).toEqual([0, 2, 1]);
+});
+
+test('pruneManualPorts: sem manualPorts não os inventa; sem circuitos devolve vazio', () => {
+  expect(pruneManualPorts({ ...L(SQ), manual: [[0, 1]] })).toEqual({ manual: [[0, 1]] });
+  expect(pruneManualPorts(L(SQ))).toEqual({});
+});
+
+test('normalizeLayout mantém manualPorts alinhado depois do prune', () => {
+  const out = normalizeLayout({ ...L([0, 1, 24]), manual: [[0, 1, 24]], manualPorts: [4] });
+  expect(out.manual).toEqual([[0, 1], [24]]);
+  expect(out.manualPorts).toEqual([4, 0]);
 });

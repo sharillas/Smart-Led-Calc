@@ -44,6 +44,7 @@ export interface Catalog {
 // ---- Entrada/saída do motor de cálculo (compute.ts) ----
 
 import type { assignPhases, Plug } from './electrical';
+import type { PortInfo, UnitLoad } from './ports';
 import type { ratioInfo } from './ratio';
 import type { TilePos } from './routing';
 
@@ -65,7 +66,7 @@ export type ProjectInput = {
   /** Mesa do Draw: quando existe, `compute()` usa `computeLayout` (ecrãs mascarados). */
   layout?: Layout | null;
   /** Só `computeLayout`: circuitos pela regra de versões antigas, para revalidar o picking: `1`/`true` = 2.1.0 (paridade da coluna), `2` = 2.1.1 (ecrã sem circuitos manuais fica por ligar). */
-  legacyRouting?: boolean | 1 | 2;
+  legacyRouting?: boolean | 1 | 2 | 3;
 };
 
 export type ScreenResult = {
@@ -155,6 +156,16 @@ export type ProjectResult = {
   stockOrder?: number[][];
   /** Só com layout: o layout que deu origem ao resultado. */
   layout?: Layout;
+  /** Portas ocupadas por `(unit, port)`: main e (redundância "Portas") backup. Sempre presente (Calculator: um circuito por porta). */
+  ports: PortInfo[];
+  /** Tiles e portas main usadas por unidade main (sem percentagem: a % é por porta). */
+  unitLoad: UnitLoad[];
+  /** Unidades backup 1:1 (regra 2.1.2: uma por main; regra 2.2: só as unidades onde as backups não cabem). */
+  backupUnits: number;
+  /** Controladora usada (`layout.controllerId` ou a do projeto). */
+  controllerId: string;
+  /** Só `computeLayout`: índices (em `circuits`) cujas portas pedidas foram repostas pela ordem (acima do limite das main). */
+  portsReset?: number[];
 };
 
 export type RatioInfo = ReturnType<typeof ratioInfo>;
@@ -171,6 +182,15 @@ export type Layout = {
    * Ausente = automático (serpentina). Nunca `[]` (vazio ⇒ sem a chave). Saneado por `pruneManual`.
    */
   manual?: number[][];
+  /** Controladora escolhida no Draw (ausente = a do projeto / por defeito do catálogo). */
+  controllerId?: string;
+  /** Redundância escolhida no Draw (ausente = a do projeto). Tem precedência sobre `project.redundancy`. */
+  redundancy?: Redundancy;
+  /**
+   * Cablagem 2.2: porta global (`unit * ctrl.ports + port`, 0-based) de cada circuito manual; paralelo a `manual`
+   * (inteiros ≥ 0, únicos). Ausente = os manuais ocupam portas pela ordem (2.1.2).
+   */
+  manualPorts?: number[];
 };
 export const LAYOUT_COLS = 24;
 export const LAYOUT_ROWS = 12;

@@ -634,7 +634,8 @@ test('C-2: projeto já marcado (routing 3), sem desenho ou com manual completo n
   expect(Object.values(same.picking.items).every((e) => e.status === 'done')).toBe(true);
   view!.destroy();
 
-  const manual = await bridgeProject({ layout: { ...BRIDGE, manual: [[0, 24, 48, 72], [1, 2, 26, 50, 74]] } });
+  // redundancy 'none': com 'ports' a regra de backups da 2.2 muda a controladora (1 unidade em vez de 2) e revalidaria o picking.
+  const manual = await bridgeProject({ redundancy: 'none', layout: { ...BRIDGE, manual: [[0, 24, 48, 72], [1, 2, 26, 50, 74]] } });
   await open(manual);
   await view!.settled();
   const m = (await getProject(manual.id))!;
