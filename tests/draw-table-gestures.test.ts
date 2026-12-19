@@ -360,6 +360,14 @@ test('coarse: viewport is-coarse, ferramenta inicial Mover; a 1.ª escolha de Pi
   expect(toastText()).toBe('');
 });
 
+test('dica da mesa vazia: "toca" em toque, "clica" com rato', () => {
+  mount({ catalog, store: createDrawStore({}, null, catalog), coarse: true });
+  expect(root.querySelector('.dw-hint')!.textContent).toBe('Mesa vazia — escolhe Pintar e toca nos quadrados.');
+  root.remove();
+  mount({ catalog, store: createDrawStore({}, null, catalog), coarse: false });
+  expect(root.querySelector('.dw-hint')!.textContent).toBe('Mesa vazia — escolhe Pintar e clica nos quadrados.');
+});
+
 test('sem coarse: sem is-coarse e sem dica', () => {
   const st = createDrawStore({}, null, catalog);
   mount({ catalog, store: st, coarse: false });

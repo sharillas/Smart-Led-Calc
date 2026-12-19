@@ -846,8 +846,44 @@ body.is-drawing {
     container-type: inline-size;
   }
 
+  /* Sem `cqw` (Chromium < 105, Safari < 16) fica o `aspect-ratio: 2 / 1` base; nunca colapsa (min-height). */
   .dw-viewport {
-    aspect-ratio: auto;
-    height: min(60vh, calc(50cqw + 36px));
+    min-height: 160px;
+  }
+
+  @supports (height: 1cqw) {
+    .dw-viewport {
+      height: min(60vh, calc(50cqw + 36px));
+    }
+  }
+}
+
+/* Seta do resumo: aponta para a direita (fechado) e roda 90° quando aberto. */
+.dw-more__sum {
+  list-style: none;
+}
+
+.dw-more__sum::-webkit-details-marker {
+  display: none;
+}
+
+.dw-more__sum::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 12px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.dw-more[open] > .dw-more__sum::before {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dw-more__sum::before {
+    transition: transform var(--m150) var(--ease);
   }
 }

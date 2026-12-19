@@ -201,7 +201,7 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     }
     legend.textContent = s.layout.manual && s.view === 'sinal' ? LEGEND_MANUAL : LEGEND[s.view];
     const tt = r.tt;
-    if (tt === 0) hint.textContent = 'Mesa vazia — escolhe Pintar e clica nos quadrados.';
+    if (tt === 0) hint.textContent = `Mesa vazia — escolhe Pintar e ${coarse ? 'toca' : 'clica'} nos quadrados.`;
     else {
       const base = `${plural(r.screens.length, 'ecrã', 'ecrãs')} · ${plural(r.circuits.length, 'circuito', 'circuitos')} · ${fmtInt(r.controller.unitsNeeded)}× ${r.controller.ctrl.name} · cada ecrã é um conjunto de tiles ligados entre si`;
       // Com ligações manuais: aviso do que falta ligar (continua a poder enviar para o Setup).
