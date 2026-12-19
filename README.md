@@ -20,7 +20,7 @@
 Ferramenta da Smartchoice para preparar ecrãs LED de eventos: tiles 500×500 mm (P2.6), controladoras
 NovaStar, circuitos, quadro elétrico por fases, estrutura e material de armazém.
 
-A 2.1 (`2.1.1`) está organizada em três modos:
+A 2.1 (`2.1.2`) está organizada em três modos:
 
 - **Calculator** (fase 1a) — um ecrã: medidas, tiles, resolução, proporção, peso, potência,
   ficha, controladora, stock por marca; partilhar resumo e PDF do plano; "Guardar projeto" passa-o para o Setup.
@@ -236,18 +236,19 @@ As chaves (keystore Android e chave privada do updater) **não** estão no repos
 
 ## Rollback
 
-Se a 2.1.1 em produção tiver de voltar à 2.1.0 (no VPS, como root):
+Se a 2.1.2 em produção tiver de voltar à 2.1.1 (no VPS, como root):
 
 ```bash
-ls -t /root/backups/led-calculator-2.1.0-*.tgz | head -1          # backup mais recente
+ls -t /root/backups/led-calculator-2.1.1-*.tgz | head -1          # backup mais recente
 rm -rf /var/www/led-calculator.rollback && mv /var/www/led-calculator /var/www/led-calculator.rollback
-tar xzf /root/backups/led-calculator-2.1.0-<aaaammdd-hhmm>.tgz -C /var/www   # recria /var/www/led-calculator
+tar xzf /root/backups/led-calculator-2.1.1-<aaaammdd-hhmm>.tgz -C /var/www   # recria /var/www/led-calculator
 ```
 
-O nginx não mudou entre a 2.0.0, a 2.1.0 e a 2.1.1 (`/beta/` → 301 `/`), por isso não há conf a repor.
-No GitHub, `gh release edit v2.1.1 --prerelease` faz o `releases/latest` voltar à `v2.1.0`. Os projetos
-guardados pela 2.1.1 com ligações manuais (`layout.manual`) abrem na 2.1.0 sem o desenho manual (volta a
-serpentina); o marcador `routing` é ignorado.
+O nginx não mudou entre a 2.0.0 e a 2.1.2 (`/beta/` → 301 `/`), por isso não há conf a repor.
+No GitHub, `gh release edit v2.1.2 --prerelease` faz o `releases/latest` voltar à `v2.1.1`. Os projetos
+guardados pela 2.1.2 abrem na 2.1.1: o Ligar híbrido volta a mostrar a cinzento os ecrãs sem circuitos
+manuais e o marcador `routing: 3` é tratado como projeto por migrar (sem perda de dados). Projetos
+da 2.1.1 com ligações manuais abrem na 2.1.0 sem o desenho manual (volta a serpentina).
 
 Para a 2.1 voltar à 2.0.0 o procedimento é o mesmo com os backups `led-calculator-2.0.0-*.tgz`
 (`/root/backups/led-calculator-nginx-<aaaammdd-hhmm>-pre-21.conf` é a conf que servia a beta 2.1 em `/beta/`).
