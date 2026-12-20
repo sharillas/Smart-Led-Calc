@@ -6,7 +6,7 @@ import { pickingItems } from '../src/core/picking';
 import type { Layout } from '../src/core/types';
 import { getCatalog } from '../src/data/catalog';
 import { checkProject, revalidatePicking, setItemStatus, setMissing, uncheckProject, upgradeRouting } from '../src/storage/picking-state';
-import { projectInput } from '../src/storage/project-input';
+import { projectInput, projectResult } from '../src/storage/project-input';
 import { newProject, pickingRows, projectState, type Project } from '../src/storage/projects';
 
 function it(key: string, qty: number, warn = false): PickingItem {
@@ -126,7 +126,7 @@ test("setItemStatus 'falta' sem missing define missing = 1; setMissing continua 
   expect(setItemStatus(q, 'a', 'falta').picking.items.a).toEqual({ status: 'falta', missing: 3 });
 });
 
-// ---- upgradeRouting (2.1.2: Ligar híbrido por ecrã, marcador routing 3)
+// ---- upgradeRouting (2.1.2: Ligar híbrido por ecrã, marcador routing 3; 2.2: redundância "Portas", marcador routing 4)
 const HYBRID: Layout = { cols: 24, rows: 12, cells: [0, 1, 24, 25, 4, 5, 28, 29], maxPort: 16, pack: 'h', manual: [[4, 5]] };
 const cat = getCatalog();
 function hybridProject(partial: Partial<Project> = {}): Project {
@@ -136,23 +136,81 @@ function hybridProject(partial: Partial<Project> = {}): Project {
   return { ...base, picking: { items: done, checkedBy: 'Ana', checkedAt: '2026-12-01T10:00:00.000Z' } };
 }
 
-test('upgradeRouting: routing 2 com manual → revalida pela semântica 2.1.1 e grava routing 3', () => {
+test('upgradeRouting: routing 2 com manual → revalida pela semântica 2.1.1 e grava routing 4', () => {
   const p = hybridProject({ routing: 2 });
   const u = upgradeRouting(p, cat)!;
-  expect(u.routing).toBe(3);
+  expect(u.routing).toBe(4);
   expect(u.picking.items['cab:rede20']).toEqual({ status: 'todo', changed: true });
   expect(u.picking.checkedBy).toBeNull();
 });
 
-test('upgradeRouting: routing ausente com manual também usa a semântica 2.1.1; routing 3 → null', () => {
+test('upgradeRouting: routing ausente com manual também usa a semântica 2.1.1; routing 4 → null; sem desenho nem Portas → null', () => {
   expect(upgradeRouting(hybridProject(), cat)!.picking.items['cab:rede20']).toEqual({ status: 'todo', changed: true });
-  expect(upgradeRouting(hybridProject({ routing: 3 }), cat)).toBeNull();
-  expect(upgradeRouting(newProject(), cat)).toBeNull();
+  expect(upgradeRouting(hybridProject({ routing: 4 }), cat)).toBeNull();
+  // Sem desenho e sem Portas: so ganha a marca (picking intacto), para uma troca futura para Portas no formulario nao revalidar.
+  const empty = newProject();
+  expect(upgradeRouting(empty, cat)).toEqual({ ...empty, routing: 4 });
+  const none = newProject({ screens: [{ wM: 8, hM: 3 }], redundancy: 'none' });
+  expect(upgradeRouting(none, cat)).toEqual({ ...none, routing: 4 });
 });
 
-test('upgradeRouting: sem manual e sem routing → paridade 2.1.0 e marcador 3', () => {
+test('upgradeRouting: sem manual e sem routing → paridade 2.1.0 e marcador 4', () => {
   const { manual: _m, ...plain } = HYBRID;
-  const u = upgradeRouting(hybridProject({ layout: plain }), cat)!;
-  expect(u.routing).toBe(3);
+  // redundancy 'none': com 'ports' a regra de backups da 2.2 muda a controladora (1 unidade em vez de 2) e revalidaria o picking.
+  const u = upgradeRouting(hybridProject({ layout: plain, redundancy: 'none' }), cat)!;
+  expect(u.routing).toBe(4);
   expect(u.picking.checkedBy).toBe('Ana');
+});
+
+/** Mesa de 16 × `rows` tiles (circuitos de 16): `rows` circuitos, todos numa MCTRL 4K. */
+const chains = (n: number): Layout => ({ cols: 24, rows: 12, cells: Array.from({ length: n * 16 }, (_, i) => Math.floor(i / 16) * 24 + (i % 16)), maxPort: 16, pack: 'h' });
+/** Projeto da 2.1.2 (routing 3) com a lista antiga (`legacyRouting: 3`) toda separada e conferida. */
+function ports212(n: number, partial: Partial<Project> = {}): Project {
+  const layout = chains(n);
+  const base = newProject({ name: 'Portas', brandId: 'reto', controllerId: 'mctrl4k', redundancy: 'ports', layout, screens: layoutToScreens(layout), createdBy: 'draw', routing: 3, ...partial });
+  const old = pickingRows(pickingItems(compute({ ...projectInput(base), legacyRouting: 3 }, cat), cat)).filter((i) => i.key !== 'ctrl:splitter');
+  const done = Object.fromEntries(old.map((i) => [i.key, { status: 'done' as const }]));
+  return { ...base, picking: { items: done, checkedBy: 'Ana', checkedAt: '2026-12-01T10:00:00.000Z' } };
+}
+
+test('upgradeRouting 2.2: projeto 2.1.2 com redundância Portas e 8 cadeias: unidades 2 → 1, revalida e grava routing 4', () => {
+  const p = ports212(8);
+  expect(compute({ ...projectInput(p), legacyRouting: 3 }, cat).controller.units).toBe(2);
+  expect(projectResult(p, cat).controller.units).toBe(1);
+  const u = upgradeRouting(p, cat)!;
+  expect(u.routing).toBe(4);
+  expect(u.picking.items['ctrl:unidades']).toEqual({ status: 'todo', changed: true });
+  expect(u.picking.items['scr:tiles']).toEqual({ status: 'done' });
+  expect(u.picking.checkedBy).toBeNull();
+});
+
+test('upgradeRouting 2.2: 9 cadeias com Portas (unidades iguais) → o splitter novo entra por separar e o Pronto cai', () => {
+  const p = ports212(9);
+  const u = upgradeRouting(p, cat)!;
+  expect(u.routing).toBe(4);
+  expect(u.picking.items['ctrl:splitter']).toEqual({ status: 'todo' });
+  expect(u.picking.items['ctrl:unidades']).toEqual({ status: 'done' });
+  expect(u.picking.checkedBy).toBeNull();
+});
+
+test('upgradeRouting 2.2: routing 3 sem Portas só ganha a marca (nada revalidado)', () => {
+  const p = ports212(8, { redundancy: 'none' });
+  const u = upgradeRouting(p, cat)!;
+  expect(u.routing).toBe(4);
+  expect(u.picking).toEqual(p.picking);
+  expect(upgradeRouting(u, cat)).toBeNull();
+});
+
+test('upgradeRouting 2.2: Calculator/Setup (sem desenho) com Portas e 8 cadeias: 2 → 1 unidade, revalida e marca; sem Portas não toca', () => {
+  const base = newProject({ name: 'Calc', brandId: 'reto', controllerId: 'mctrl4k', redundancy: 'ports', screens: [{ wM: 8, hM: 3 }] });
+  expect(projectResult(base, cat).circuits).toHaveLength(8);
+  const old = pickingRows(pickingItems(compute({ ...projectInput(base), legacyRouting: 3 }, cat), cat));
+  expect(old.find((i) => i.key === 'ctrl:unidades')!.qty).toBe(2);
+  const p = { ...base, picking: { items: Object.fromEntries(old.map((i) => [i.key, { status: 'done' as const }])), checkedBy: 'Ana', checkedAt: '2026-12-01T10:00:00.000Z' } };
+  const u = upgradeRouting(p, cat)!;
+  expect(u.routing).toBe(4);
+  expect(u.picking.items['ctrl:unidades']).toEqual({ status: 'todo', changed: true });
+  expect(u.picking.checkedBy).toBeNull();
+  const unit = { ...p, redundancy: 'unit' as const };
+  expect(upgradeRouting(unit, cat)).toEqual({ ...unit, routing: 4 });
 });

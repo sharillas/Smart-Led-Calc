@@ -40,7 +40,8 @@ export function compute(p: ProjectInput, c: Catalog): ProjectResult {
   const brand = brandById(c, p.brandId);
   const ctrl = controllerById(c, p.controllerId);
   const screens = p.screens.map((s) => screenResult(s.wM, s.hM, brand, c));
-  return assembleResult(p, screens, brand, ctrl, c);
+  // `legacyRouting` (só para revalidar o picking): regra de redundância da 2.1.2 (backup sempre em unidade própria).
+  return assembleResult(p, screens, brand, ctrl, c, p.legacyRouting ? { newRule: false } : undefined);
 }
 
 /** Calculator: um ecrã, controladora por omissão, no chão, sem redundância. */

@@ -9,6 +9,8 @@ export function controllerUnits(
   tt: number,
   ctrl: Controller,
   redundancy: Redundancy,
+  byUnit?: number[],
+  backupUnits?: number,
 ): ControllerUnits {
   const chainsMain = circuits.length;
   const redunPorts = redundancy === 'ports';
@@ -20,22 +22,29 @@ export function controllerUnits(
   const portsTotal = portsMain + portsBackup;
 
   // Unidades main pelas portas; distribuição equilibrada (resto para as primeiras) até caber em ctrl.ports.
+  // Com `byUnit` (atribuição de portas da 2.2) a distribuição vem de lá em vez de ser equilibrada.
   let unitsMain = Math.max(1, Math.ceil(portsMain / ctrl.ports));
   let chainsPerUnit: number[];
-  for (;;) {
-    const base = Math.floor(chainsMain / unitsMain);
-    const rem = chainsMain % unitsMain;
-    const arr: number[] = [];
-    for (let i = 0; i < unitsMain; i++) arr.push(base + (i < rem ? 1 : 0));
-    if (arr.every((n) => n <= ctrl.ports)) {
-      chainsPerUnit = arr;
-      break;
+  if (byUnit) {
+    chainsPerUnit = [...byUnit];
+    unitsMain = Math.max(1, chainsPerUnit.length);
+  } else {
+    for (;;) {
+      const base = Math.floor(chainsMain / unitsMain);
+      const rem = chainsMain % unitsMain;
+      const arr: number[] = [];
+      for (let i = 0; i < unitsMain; i++) arr.push(base + (i < rem ? 1 : 0));
+      if (arr.every((n) => n <= ctrl.ports)) {
+        chainsPerUnit = arr;
+        break;
+      }
+      unitsMain++;
     }
-    unitsMain++;
   }
 
   // v1.6.0: em 'ports' há 1 unidade backup por main; em 'unit' não há unitsBackup mas o total duplica.
-  const unitsBackup = redunPorts ? unitsMain : 0;
+  // 2.2 (`byUnit` + `backupUnits`): em 'ports' só há unidade backup onde as backups não cabem na metade superior das portas da unidade.
+  const unitsBackup = redunPorts ? (byUnit && backupUnits !== undefined ? backupUnits : unitsMain) : 0;
   const capacityWarn = tt > unitsMain * ctrl.maxTiles;
   const units = redunUnit ? unitsMain * 2 : unitsMain + unitsBackup;
 

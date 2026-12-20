@@ -6,7 +6,7 @@ import type { DrawState, DrawStore, DrawTool, DrawView } from './store';
 /** Mão (Mover): a mesa desliza com o dedo em vez de pintar. */
 const HAND_ICON = ['M18 11V6a2 2 0 0 0-4 0v5', 'M14 10V4a2 2 0 0 0-4 0v6', 'M10 10.5V6a2 2 0 0 0-4 0v8', 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15'];
 
-/** Cabo (Ligar): duas pontas unidas por uma linha. */
+/** Cabo (Cablagem): duas pontas unidas por uma linha. */
 const LINK_ICON = ['M9 12h6', 'M3 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0', 'M15 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0'];
 
 function icon(paths: string[]): SVGElement {
@@ -20,9 +20,9 @@ function icon(paths: string[]): SVGElement {
 type Opt<T> = { id: T; label: string; icon?: string[] };
 
 const TOOLS: Opt<DrawTool>[] = [
-  { id: 'paint', label: 'Pintar' },
+  { id: 'paint', label: 'Criar' },
   { id: 'erase', label: 'Apagar' },
-  { id: 'link', label: 'Ligar', icon: LINK_ICON },
+  { id: 'link', label: 'Cablagem', icon: LINK_ICON },
   { id: 'move', label: 'Mover', icon: HAND_ICON },
 ];
 const VIEWS: Opt<DrawView>[] = [
@@ -76,13 +76,18 @@ const writeMore = (open: boolean): void => {
 };
 
 /**
- * `compact` (ecrã estreito): `node` só tem as ferramentas (e a linha do Ligar) e `more` é um `<details>` com
- * Marca, Tiles por porta e Vista, para pôr depois da mesa; sem `compact`, `more` é `null` e `node` tem tudo.
+ * `compact` (ecrã estreito): `node` só tem as ferramentas e `more` é um `<details>` com
+ * Marca, (`moreExtra`: Controladora, Redundância), Tiles por porta e Vista, para pôr depois da mesa; sem `compact`, `more` é `null` e `node` tem tudo.
  */
 export function createToolbar(
   store: DrawStore,
   catalog: Catalog,
-  hooks: { onResetManual?: () => void; onTool?: (tool: DrawTool) => void; compact?: boolean } = {},
+  hooks: {
+    onTool?: (tool: DrawTool) => void;
+    compact?: boolean;
+    /** Só em `compact`: grupos postos no `<details>` entre a Marca e os Tiles por porta (Controladora, Redundância). */
+    moreExtra?: HTMLElement[];
+  } = {},
 ) {
   const compact = Boolean(hooks.compact);
   const tools = seg('tool', 'Ferramenta', TOOLS, (v) => {
@@ -108,19 +113,8 @@ export function createToolbar(
   const less = step(-1);
   const more = step(1);
 
-  // Segunda linha, só com a ferramenta Ligar.
-  const newBtn = el('button', { type: 'button', id: 'dw-link-new', class: 'btn dw-bar__btn', onClick: () => store.linkEnd() }, 'Novo circuito');
-  const resetBtn = el('button', { type: 'button', id: 'dw-link-reset', class: 'btn dw-bar__btn', onClick: () => hooks.onResetManual?.() }, 'Repor automático');
-  const linkRow = el(
-    'div',
-    { class: 'dw-bar__row dw-bar__row--link' },
-    newBtn,
-    resetBtn,
-    el('span', { class: 'dw-bar__help dw-bar__help--link' }, 'Toca nos tiles pela ordem do cabo · toca num tile já ligado para cortar aí · solta o dedo para fechar o circuito'),
-  );
-  linkRow.hidden = true;
   // Em `compact` (ecrã estreito) a ajuda longa não aparece: a dica única do toque substitui-a.
-  const help = compact ? null : el('span', { class: 'dw-bar__help' }, '1 quadrado = 1 tile 500 × 500 mm · clica ou arrasta para pintar · Mover desliza a mesa');
+  const help = compact ? null : el('span', { class: 'dw-bar__help' }, '1 quadrado = 1 tile 500 × 500 mm · clica ou arrasta para criar · Mover desliza a mesa');
 
   const brandGrp = el('div', { class: 'dw-bar__grp dw-bar__grp--brand' }, el('span', { class: 'dw-bar__lbl', id: 'dw-brand-lbl' }, 'Marca'), brands.node);
   const stepGrp = el(
@@ -133,18 +127,18 @@ export function createToolbar(
   let node: HTMLElement;
   let moreNode: HTMLDetailsElement | null = null;
   if (compact) {
-    node = el('div', { class: 'dw-bar dw-bar--compact' }, tools.node, linkRow);
+    node = el('div', { class: 'dw-bar dw-bar--compact' }, tools.node);
     moreNode = el(
       'details',
       { class: 'dw-more' },
-      el('summary', { class: 'dw-more__sum' }, 'Marca, tiles por porta e vista'),
-      el('div', { class: 'dw-bar dw-more__body' }, brandGrp, stepGrp, views.node),
+      el('summary', { class: 'dw-more__sum' }, 'Marca, controladora, porta e vista'),
+      el('div', { class: 'dw-bar dw-more__body' }, brandGrp, ...(hooks.moreExtra ?? []), stepGrp, views.node),
     );
     moreNode.open = readMore();
     // Lembra o estado aberto/fechado (o `toggle` do browser chega depois de `open` mudar).
     moreNode.addEventListener('toggle', () => writeMore(Boolean(moreNode?.open)));
   } else {
-    node = el('div', { class: 'dw-bar' }, tools.node, sep(), brandGrp, sep(), stepGrp, sep(), views.node, ...(help ? [help] : []), linkRow);
+    node = el('div', { class: 'dw-bar' }, tools.node, sep(), brandGrp, sep(), stepGrp, sep(), views.node, ...(help ? [help] : []));
   }
   brands.node.removeAttribute('aria-label');
   brands.node.setAttribute('aria-labelledby', 'dw-brand-lbl');
@@ -153,9 +147,7 @@ export function createToolbar(
     tools.update(s.tool);
     brands.update(s.brandId);
     views.update(s.view);
-    linkRow.hidden = s.tool !== 'link';
     if (help) help.hidden = s.tool === 'link';
-    resetBtn.disabled = !s.layout.manual;
     const mp = s.layout.maxPort;
     value.textContent = String(mp);
     less.disabled = mp <= MAX_PORT_MIN;

@@ -1,18 +1,20 @@
 import { detectScreens } from '../../core/layout';
-import { circuitOffsets, circuitPaths } from '../../core/plan-geometry';
+import { circuitGlobal, circuitOffsets, circuitPaths } from '../../core/plan-geometry';
+import { coordLabel, tileLabel, type PortInfo } from '../../core/ports';
 import { LAYOUT_COLS, LAYOUT_ROWS } from '../../core/types';
 import type { ProjectResult } from '../../core/types';
 import { cls, el } from '../shared/dom';
-import type { DrawState, DrawStore, LinkResult } from './store';
+import type { CableResult, DrawState, DrawStore } from './store';
 import { cellAt, clampView, fitAll, fitView, isFit, panBy, pinch, zoomAt, type Pt, type View } from './viewport';
 
 const N = LAYOUT_COLS * LAYOUT_ROWS;
-/** Cores de circuito (`.c-0…c-7` em draw.css, iguais a `DIAG_PAL`). */
+/** Cores de porta (`.c-0…c-7` em draw.css, iguais a `DIAG_PAL`). */
 const PAL_N = 8;
 
-type CellInfo = { circuit: number; start: boolean; phase: number; order: number };
+/** `k`: posição do tile no circuito (0-based); `last`: último tile do circuito. */
+type CellInfo = { circuit: number; start: boolean; phase: number; order: number; k: number; last: boolean };
 
-/** Por célula da mesa: circuito global, se é o início do circuito, fase e ordem global de cablagem. */
+/** Por célula da mesa: circuito global, se é o início (e o fim) do circuito, posição nele, fase e ordem global de cablagem. */
 export function cellInfo(state: DrawState, r: ProjectResult): (CellInfo | undefined)[] {
   const out: (CellInfo | undefined)[] = new Array(N);
   const boxes = detectScreens(state.layout);
@@ -22,11 +24,11 @@ export function cellInfo(state: DrawState, r: ProjectResult): (CellInfo | undefi
     if (!box) return;
     const order = r.stockOrder?.[si];
     circuitPaths(s).forEach((path, ci) => {
-      const g = (offs[si] ?? 0) + ci;
+      const g = circuitGlobal(r.screens, offs, si, ci);
       const phase = r.electrical.phases[g] ?? 0;
       path.forEach((t, k) => {
         const i = (box.minRow + t.row) * LAYOUT_COLS + box.minCol + t.col;
-        out[i] = { circuit: g, start: k === 0, phase, order: order?.[t.row * s.tw + t.col] ?? 0 };
+        out[i] = { circuit: g, start: k === 0, phase, order: order?.[t.row * s.tw + t.col] ?? 0, k, last: k === path.length - 1 };
       });
     });
   });
@@ -85,23 +87,53 @@ type Opts = {
   coarse?: boolean;
   /** Chamado em cada mudança de vista (botões, indicadores). */
   view?: (v: View) => void;
-  onLink?: (res: LinkResult, reason: 'cap' | 'jump' | null) => void;
+  /**
+   * Cablagem: resultado de cada `store.cable(i)`. `full` e `jump` chegam no máximo uma vez por traço (um toque ou uma
+   * tecla também é um traço), para o aviso não se repetir enquanto o dedo arrasta.
+   */
+  onCable?: (res: CableResult, reason: 'cap' | 'jump' | 'backup' | null) => void;
 };
+
+/** Porta main de cada circuito global e a backup (redundância "Portas") de cada main. */
+function portMaps(r: ProjectResult): { main: Map<number, PortInfo>; backup: Map<PortInfo, PortInfo> } {
+  const main = new Map<number, PortInfo>();
+  const backup = new Map<PortInfo, PortInfo>();
+  for (const p of r.ports) if (p.backupOf === undefined) main.set(p.circuit, p);
+  for (const p of r.ports) {
+    if (p.backupOf === undefined) continue;
+    const m = r.ports[p.backupOf];
+    if (m) backup.set(m, p);
+  }
+  return { main, backup };
+}
 
 /**
  * Mesa 24 × 12 dentro de um `.dw-viewport`: 288 `<button>` criados uma vez, num grid de tamanho natural
  * (`24 × CELL` por `12 × CELL`) que se enquadra com `transform: translate(x, y) scale(s)` (variáveis CSS
  * `--dw-x/y/s`; ver `viewport.ts`). Motor de gestos por pointer events (sem scroll nativo):
- *  - 1 ponteiro: a ferramenta (Pintar/Apagar/Ligar = traço; Mover = pan);
+ *  - 1 ponteiro: a ferramenta (Criar/Apagar/Cablagem = traço; Mover = pan);
  *  - 2 ponteiros: pan + pinch, sempre, e revertem o traço em curso (`store.cancelStroke`);
  *  - ao largar um dos dois o gesto acaba e o dedo que fica é inerte até ser levantado.
  * Teclado com foco itinerante (setas), Espaço/Enter e Ctrl/Cmd+Z; roda do rato com Ctrl/Cmd faz zoom.
+ * Etiquetas: vista Sinal `P1.1` (porta.ordem) pequeno no canto superior esquerdo e `← P9` no último tile com backup;
+ * Power `L1…`; em Criar (fora da Power) a coordenada `A1…X12` dos tiles pintados e as réguas A–X / 1–12.
  */
 export function createTable(store: DrawStore, opts: Opts = {}) {
   const cells: HTMLButtonElement[] = [];
   const nums: HTMLSpanElement[] = [];
-  // Chave "classes|número" por célula; todas começam vazias.
-  const cache: string[] = new Array<string>(N).fill('dw-cell||');
+  const bks: HTMLSpanElement[] = [];
+  const us: HTMLSpanElement[] = [];
+  // Chave "classes|aria" por célula; todas começam vazias.
+  const cache: string[] = new Array<string>(N).fill('dw-cell|');
+  // Chave da etiqueta (texto, pequena, backup, unidade) por célula.
+  const labelCache: string[] = new Array<string>(N).fill('|||');
+  /** Etiqueta da vista (Sinal/Power), backup e unidade de cada célula, da última `render`; e as células pintadas. */
+  const viewText: string[] = new Array<string>(N).fill('');
+  const viewSmall: boolean[] = new Array<boolean>(N).fill(false);
+  const bkText: string[] = new Array<string>(N).fill('');
+  const unitText: string[] = new Array<string>(N).fill('');
+  let painted = new Set<number>();
+  let curView: DrawState['view'] = store.get().view;
   const rows: HTMLElement[] = [];
   let focusI = 0;
 
@@ -110,16 +142,34 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     for (let c = 0; c < LAYOUT_COLS; c++) {
       const i = r * LAYOUT_COLS + c;
       const n = el('span', { class: 'dw-cell__n', 'aria-hidden': 'true' });
-      const b = el('button', { type: 'button', role: 'gridcell', class: 'dw-cell', 'data-i': String(i), tabindex: i === 0 ? '0' : '-1', 'aria-label': label(i, false) }, n);
+      const bk = el('span', { class: 'dw-cell__bk', 'aria-hidden': 'true' });
+      const u = el('span', { class: 'dw-cell__u', 'aria-hidden': 'true' });
+      const b = el('button', { type: 'button', role: 'gridcell', class: 'dw-cell', 'data-i': String(i), tabindex: i === 0 ? '0' : '-1', 'aria-label': label(i, false) }, n, bk, u);
       cells.push(b);
       nums.push(n);
+      bks.push(bk);
+      us.push(u);
       row.append(b);
     }
     rows.push(row);
   }
   const grid = el('div', { class: 'dw-table', role: 'grid', 'aria-label': `Mesa ${LAYOUT_COLS} × ${LAYOUT_ROWS} m` }, ...rows);
   grid.style.setProperty('--dw-cell', `${CELL}px`);
-  const node = el('div', { class: 'dw-viewport' }, grid);
+  // Réguas de Criar: presas ao topo e à esquerda do viewport, seguem o pan/zoom da mesa (as mesmas variáveis).
+  const rulerTop = el(
+    'div',
+    { class: 'dw-ruler dw-ruler--top', 'aria-hidden': 'true' },
+    ...Array.from({ length: LAYOUT_COLS }, (_, c) => el('span', { class: 'dw-ruler__k' }, String.fromCharCode(65 + c))),
+  );
+  const rulerLeft = el(
+    'div',
+    { class: 'dw-ruler dw-ruler--left', 'aria-hidden': 'true' },
+    ...Array.from({ length: LAYOUT_ROWS }, (_, r) => el('span', { class: 'dw-ruler__k' }, String(r + 1))),
+  );
+  rulerTop.hidden = true;
+  rulerLeft.hidden = true;
+  const node = el('div', { class: 'dw-viewport' }, grid, rulerTop, rulerLeft);
+  node.style.setProperty('--dw-cell', `${CELL}px`);
   cls(node, 'is-coarse', Boolean(opts.coarse));
 
   const indexOf = (t: EventTarget | null): number => {
@@ -153,9 +203,12 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
       return;
     }
     view = v;
-    grid.style.setProperty('--dw-s', String(v.s));
-    grid.style.setProperty('--dw-x', `${v.x}px`);
-    grid.style.setProperty('--dw-y', `${v.y}px`);
+    // Na grelha (transform) e no viewport (réguas herdam).
+    for (const t of [grid, node]) {
+      t.style.setProperty('--dw-s', String(v.s));
+      t.style.setProperty('--dw-x', `${v.x}px`);
+      t.style.setProperty('--dw-y', `${v.y}px`);
+    }
     // Ajustada: no enquadramento ou com a mesa toda à vista (nada para deslizar).
     cls(node, 'is-fit', isFit(v, fitRef) || v.s <= sMin(m) + 1e-3);
     opts.view?.(v);
@@ -219,16 +272,22 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
   const local = (e: PointerEvent | MouseEvent, m = measure()): Pt => ({ x: e.clientX - m.left, y: e.clientY - m.top });
 
   // ---- Traço: pinta (ou apaga) cada célula uma só vez. Entre duas amostras do ponteiro que caem em células
-  // afastadas (arrasto rápido) pintam-se também as células da reta entre elas. Com Ligar o traço liga cada
-  // célula (`store.link`) em vez de pintar; `done.size` conta as células percorridas.
-  // `ended`: um arrasto de Ligar que toca num tile já ligado fecha o circuito e deixa de aplicar células até largar.
-  let stroke: { pointerId: number; on: boolean; link: boolean; done: Set<number>; last: number; ended: boolean } | null = null;
+  // afastadas (arrasto rápido) pintam-se também as células da reta entre elas. Com Cablagem o traço liga cada
+  // célula à porta selecionada (`store.cable`) em vez de pintar; `done.size` conta as células percorridas.
+  // `ended`: um arrasto de Cablagem que passa num tile já ligado termina (não corta) e deixa de aplicar células até largar.
+  // `warned`: avisos (`full`/`jump`) já dados neste traço.
+  let stroke: { pointerId: number; on: boolean; link: boolean; done: Set<number>; last: number; ended: boolean; warned: Set<CableResult> } | null = null;
   const setDrawing = (on: boolean): void => {
     document.body.classList.toggle('is-drawing', on);
   };
-  const link = (i: number): void => {
-    const res = store.link(i);
-    opts.onLink?.(res, store.lastReason);
+  /** `store.cable(i)` + aviso; `warned` (o do traço, ou um novo num toque de teclado) deixa passar cada aviso uma vez. */
+  const link = (i: number, warned: Set<CableResult> = new Set()): void => {
+    const res = store.cable(i);
+    if (res === 'full' || res === 'jump') {
+      if (warned.has(res)) return;
+      warned.add(res);
+    }
+    opts.onCable?.(res, store.lastReason);
   };
   const apply = (i: number): void => {
     if (!stroke || i < 0) return;
@@ -245,7 +304,7 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
       else if (!first && store.get().layout.manual?.some((c) => c.includes(j))) {
         store.linkEnd();
         stroke.ended = true;
-      } else link(j);
+      } else link(j, stroke.warned);
     }
   };
   /**
@@ -260,7 +319,7 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     }
     return indexOf(down ? e.target : document.elementFromPoint(e.clientX, e.clientY));
   };
-  /** Ligar com o dedo: só passa para uma célula vizinha depois de entrar `HYST` nela (evita saltar na fronteira). */
+  /** Cablagem com o dedo: só passa para uma célula vizinha depois de entrar `HYST` nela (evita saltar na fronteira). */
   const passesHysteresis = (e: PointerEvent, j: number): boolean => {
     if (!stroke || !stroke.link || stroke.last < 0 || j < 0 || j === stroke.last) return true;
     const m = measure();
@@ -339,7 +398,7 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     e.preventDefault();
     pointers.set(e.pointerId, local(e));
     mode = 'stroke';
-    stroke = { pointerId: e.pointerId, on: tool === 'paint', link: tool === 'link', done: new Set(), last: -1, ended: false };
+    stroke = { pointerId: e.pointerId, on: tool === 'paint', link: tool === 'link', done: new Set(), last: -1, ended: false, warned: new Set() };
     setDrawing(true);
     store.beginStroke();
     capture(e.pointerId);
@@ -470,49 +529,99 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     ro.observe(node);
   }
 
-  /** Atualiza só as células cujo estado (classe/número) mudou. */
+  /** Atualiza só as células cujo estado (classe/etiqueta) mudou. */
   function render(state: DrawState, r: ProjectResult, stock: number): void {
     const info = cellInfo(state, r);
-    // Com ligações manuais há tiles pintados sem circuito ("por ligar"); o início de cada circuito ganha um anel.
+    // Com ligações manuais há tiles pintados sem circuito ("por ligar").
     const manual = Boolean(state.layout.manual);
-    const painted = manual ? new Set(state.layout.cells) : null;
+    const cellsOn = new Set(state.layout.cells);
+    painted = cellsOn;
+    curView = state.view;
+    const P = Math.max(1, r.controller.ctrl.ports);
+    const unitsMain = r.unitLoad.length;
+    const ports = state.view === 'sinal' ? portMaps(r) : null;
     for (let i = 0; i < N; i++) {
       const x = info[i];
       let klass = 'dw-cell';
       let n = '';
+      let small = false;
+      let bk = '';
+      let unit = '';
       let extra = '';
       if (x) {
         klass += ' is-on';
         if (state.view === 'plano') {
           if (x.order > stock) klass += ' is-over';
         } else if (state.view === 'sinal') {
-          klass += ` c-${x.circuit % PAL_N}`;
-          // Como no artboard: o número do circuito em todos os tiles dele.
-          n = String(x.circuit + 1);
-          extra = `circuito ${n}`;
+          // Cor e etiqueta da porta: no tile só `P1.3` (cabe na célula); com várias unidades o `C2` vai num selo à parte
+          // no 1.º tile da cadeia e o rótulo completo (`C2·P1.3`) fica no aria-label. Sem porta cai para o circuito.
+          const p = ports?.main.get(x.circuit);
+          klass += ` c-${(p ? p.unit * P + p.port : x.circuit) % PAL_N}`;
+          n = p ? `P${p.port + 1}.${x.k + 1}` : String(x.circuit + 1);
+          small = true;
+          if (p && x.start && unitsMain > 1) unit = `C${p.unit + 1}`;
+          // A backup é sempre da mesma unidade: `← P9` basta.
+          const b = p && x.last ? ports?.backup.get(p) : undefined;
+          if (b) bk = `← P${b.port + 1}`;
+          // Cadeia de 1 tile com selo e backup: não cabem os dois em baixo; fica o da backup (o aria-label leva ambos).
+          if (bk) unit = '';
+          extra = `circuito ${x.circuit + 1}${p ? ` · ${tileLabel(p, x.k + 1, unitsMain)}` : ''}${bk ? ` · ${bk}` : ''}`;
         } else {
           klass += ` ph-${x.phase}`;
           n = `L${x.phase + 1}`;
           extra = n;
         }
-        if (manual && x.start && state.view !== 'plano') {
+        // Anel onde entra o cabo da porta: sempre no Sinal; na Power só com ligações manuais (como na 2.1).
+        if (x.start && (state.view === 'sinal' || (manual && state.view === 'power'))) {
           klass += ' is-start';
           extra += ' · início';
         }
-      } else if (painted?.has(i)) {
+      } else if (manual && cellsOn.has(i)) {
         klass += state.view === 'plano' ? ' is-on' : ' is-on is-unlinked';
         extra = 'por ligar';
       }
-      const key = `${klass}|${n}|${extra}`;
+      viewText[i] = n;
+      viewSmall[i] = small;
+      bkText[i] = bk;
+      unitText[i] = unit;
+      const key = `${klass}|${extra}`;
       if (cache[i] === key) continue;
       const b = cells[i];
-      const span = nums[i];
-      if (!b || !span) continue;
+      if (!b) continue;
       cache[i] = key;
       b.className = klass;
-      span.textContent = n;
-      b.setAttribute('aria-label', label(i, Boolean(x) || Boolean(painted?.has(i)), extra));
+      b.setAttribute('aria-label', label(i, Boolean(x) || (manual && cellsOn.has(i)), extra));
     }
+    labels();
+  }
+
+  /** Em Criar (fora da Power) os tiles pintados mostram a coordenada; nas outras ferramentas a etiqueta da vista. */
+  const creating = (): boolean => curTool === 'paint' && curView !== 'power';
+  function labels(): void {
+    const create = creating();
+    for (let i = 0; i < N; i++) {
+      const coord = create && painted.has(i);
+      const n = coord ? coordLabel(i) : (viewText[i] ?? '');
+      const small = coord || (viewSmall[i] ?? false);
+      const bk = coord ? '' : (bkText[i] ?? '');
+      const unit = coord ? '' : (unitText[i] ?? '');
+      const key = `${n}|${small ? 1 : 0}|${bk}|${unit}`;
+      if (labelCache[i] === key) continue;
+      const span = nums[i];
+      const bkSpan = bks[i];
+      const uSpan = us[i];
+      if (!span || !bkSpan || !uSpan) continue;
+      labelCache[i] = key;
+      span.textContent = n;
+      // Rótulos de 4+ carateres (`P1.2`, `P1.12`, `P16.16`) estreitam-se na horizontal para caberem na célula (CSS).
+      const narrow = n.length >= 6 ? ' is-l6' : n.length === 5 ? ' is-l5' : n.length === 4 ? ' is-l4' : '';
+      span.className = small ? `dw-cell__n dw-cell__n--small${narrow}` : 'dw-cell__n';
+      bkSpan.textContent = bk;
+      uSpan.textContent = unit;
+    }
+    cls(node, 'is-create', create);
+    rulerTop.hidden = !create;
+    rulerLeft.hidden = !create;
   }
 
   /** Ferramenta ativa: com Mover um dedo desliza a mesa (classes, sem estilo inline). Mudar de ferramenta a meio de um traço fecha-o. */
@@ -525,7 +634,15 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
       pointers.clear();
       mode = 'idle';
     }
+    const was = curTool;
     curTool = tool;
+    // Criar mostra coordenadas e réguas: só as etiquetas mudam (a mesa não se recalcula).
+    if (was !== tool) labels();
+  }
+
+  /** Camada por cima das células, dentro da grelha (mesmo transform): as setas da vista Sinal. */
+  function addLayer(layer: Element): void {
+    grid.append(layer);
   }
 
   function destroy(): void {
@@ -537,5 +654,5 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
     setDrawing(false);
   }
 
-  return { node, render, setTool, fit: (animated = true) => fit(animated), zoom, getView: (): View => view, destroy };
+  return { node, render, setTool, addLayer, fit: (animated = true) => fit(animated), zoom, getView: (): View => view, destroy };
 }

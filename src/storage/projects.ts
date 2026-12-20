@@ -37,9 +37,10 @@ export type Project = {
   source?: { kind: 'link' | 'file' | 'calculator' | 'manual' | 'draw'; at: string };
   /**
    * Só projetos do Draw: `3` = picking validado com o Ligar híbrido por ecrã (2.1.2); `2` = só com a escolha de sentido
-   * por coluna (2.1.1). Ausente = 2.1.0. Ao abrir, o Setup revalida o picking (`upgradeRouting`) e grava `3`.
+   * por coluna (2.1.1); `4` = 2.2 (redundância "Portas" na metade superior das portas da mesma unidade, controladora do Draw). Ausente = 2.1.0.
+   * Ao abrir, o Setup revalida o picking (`upgradeRouting`) e grava `4` (também em projetos sem desenho com "Portas").
    */
-  routing?: 2 | 3;
+  routing?: 2 | 3 | 4;
 };
 
 export type ProjectState = 'por-separar' | 'em-curso' | 'pronto';

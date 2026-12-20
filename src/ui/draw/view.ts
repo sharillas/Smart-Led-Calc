@@ -1,7 +1,8 @@
-import { normalizeLayout } from '../../core/layout';
+import { detectScreens, normalizeLayout } from '../../core/layout';
+import { portLabel } from '../../core/ports';
 import { LAYOUT_COLS, LAYOUT_ROWS } from '../../core/types';
 import type { Catalog, Layout } from '../../core/types';
-import { brandById } from '../../data/catalog';
+import { brandById, controllerById } from '../../data/catalog';
 import type { Project } from '../../storage/projects';
 import { el } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
@@ -10,25 +11,30 @@ import { isCoarsePointer } from '../shared/platform';
 import { openSheet } from '../shared/sheet';
 import { toast } from '../shared/toast';
 import { mountDrawPanel } from './panel';
+import { createPortsPanel } from './ports-panel';
 import { createDrawStore, type DrawState, type DrawStore, type DrawView } from './store';
 import { createTable } from './table';
 import { createToolbar } from './toolbar';
+import { createWires } from './wires';
 
 const LEGEND: Record<DrawView, string> = {
   plano: 'branco = tile em stock · vermelho = acima do stock',
-  sinal: 'cor + número = circuito de sinal · coluna a coluna, serpentina',
+  sinal: 'cor = porta · P1.2 = porta.ordem · seta = sentido do cabo',
   power: 'L1 âmbar · L2 azul · L3 verde · CE1+2 = L1, CE3+4 = L2, CE5+6 = L3',
 };
 
-/** Dica única (só em toque), na 1.ª escolha de Pintar/Apagar/Ligar. */
+/** Dica única (só em toque), na 1.ª escolha de Criar/Apagar/Cablagem. */
 const HINT_KEY = 'slc.draw.hint';
 const HINT_TEXT = 'Um dedo pinta · dois dedos deslizam e fazem zoom';
+/** Dica única da Cablagem (qualquer ponteiro), na 1.ª escolha da ferramenta. */
+const HINT2_KEY = 'slc.draw.hint2';
+const HINT2_TEXT = 'Escolhe a porta e arrasta o cabo tile a tile';
 /** Mesma largura que o CSS do Draw usa para "ecrã estreito". */
 const NARROW_QUERY = '(max-width: 899.98px)';
 /** Fator dos botões − e + (a roda do rato usa 1,1). */
 const ZOOM_STEP = 1.5;
 
-const LEGEND_MANUAL = 'cor + número = circuito de sinal · anel = onde entra o cabo · cinzento = por ligar';
+const LEGEND_MANUAL = 'cor = porta · P1.2 = porta.ordem · anel = entrada do cabo · cinzento = por ligar';
 
 /** Mesma mesa (células, N por porta, pack) e mesma marca: abrir o projeto não perde nada. */
 function sameTable(a: DrawState, l: Layout, brandId: string): boolean {
@@ -85,17 +91,38 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
 
   // Ecrã estreito (< 900 px): marca, tiles por porta e vista saem da barra para um `<details>` depois da mesa.
   const narrowMq = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY) : null;
-  const makeToolbar = (compact: boolean) =>
-    createToolbar(store, catalog, { onResetManual: () => askResetManual(), onTool: (t) => hintOnce(t), compact });
+  // Painel da Cablagem: por cima da mesa. Em ecrã estreito só os separadores, Repor e a fila das chips; a controladora
+  // e a redundância vão para o `<details>` da barra (entre a Marca e os Tiles por porta).
+  const ports = createPortsPanel(store, catalog);
+  const makeToolbar = (compact: boolean) => {
+    ports.setCompact(compact);
+    return createToolbar(store, catalog, { onTool: (t) => onTool(t), compact, ...(compact ? { moreExtra: ports.groups } : {}) });
+  };
   let toolbar = makeToolbar(Boolean(narrowMq?.matches));
+  // Setas: a cabeça acompanha a escala (no zoom mínimo não fica abaixo de 7,5 px).
+  const wires = createWires();
   const table = createTable(store, {
     coarse,
-    // Ligar: avisa quando o circuito recomeça por causa do limite por porta ou de um salto.
-    onLink: (res, reason) => {
-      if (res !== 'started' || !reason) return;
-      toast(reason === 'cap' ? `Limite de ${store.get().layout.maxPort} tiles por porta — novo circuito` : 'Tile não adjacente — novo circuito');
+    view: (v) => wires.setScale(v.s),
+    // Cablagem: porta cheia ou tile não adjacente (uma vez por traço; o traço não muda nada nesses tiles).
+    onCable: (res) => {
+      if (res === 'jump') toast('Tile não adjacente — continua a partir do último tile');
+      else if (res === 'full') {
+        const s = store.get();
+        const r = store.result();
+        const P = Math.max(1, controllerById(catalog, r.controllerId).ports);
+        toast(
+          s.port === null
+            ? `Sem portas livres na Ctrl ${s.unit + 1}`
+            : `Porta ${portLabel({ unit: Math.floor(s.port / P), port: s.port % P }, r.unitLoad.length)} cheia (${s.layout.maxPort} tiles)`,
+        );
+      }
     },
   });
+  // Setas da vista Sinal: dentro da grelha (mesmo transform), por cima das células, sem apanhar toques.
+  table.addLayer(wires.node);
+  const makePortsWrap = (compact: boolean): HTMLElement => el('div', { class: compact ? 'dw-ports-wrap is-compact' : 'dw-ports-wrap' }, ports.node);
+  let portsWrap = makePortsWrap(Boolean(narrowMq?.matches));
   const legend = el('div', { class: 'dw-legend' });
   const zoomBtn = (id: string, aria: string, text: string, onClick: () => void) =>
     el('button', { type: 'button', id, class: 'btn dw-zoom__btn', 'aria-label': aria, title: aria, onClick }, text);
@@ -124,9 +151,9 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
 
   const page = el('div', { class: 'dw' });
   const main = el('div', { class: 'dw-main' });
-  /** Ordem: cabeçalho, barra, [mesa, (details), painel]. */
+  /** Ordem: cabeçalho, barra, (painel de portas), [mesa, (details), painel]. */
   function place(): void {
-    page.replaceChildren(head, toolbar.node, main);
+    page.replaceChildren(head, toolbar.node, portsWrap, main);
     main.replaceChildren(board, ...(toolbar.more ? [toolbar.more] : []), panel);
   }
   place();
@@ -143,6 +170,40 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
       // Sem armazenamento: a dica pode repetir-se, nada de grave.
     }
     toast(HINT_TEXT, 4000);
+  }
+
+  /** Escolha de ferramenta na barra: dicas únicas; Cablagem traz a mesa à vista em ecrã estreito. */
+  function onTool(tool: DrawState['tool']): void {
+    if (tool === 'link') revealBoard();
+    if (tool === 'link' && hint2Once()) return;
+    hintOnce(tool);
+  }
+
+  /**
+   * Ecrã estreito e baixo (ex. Safari 390 × 664): com a faixa das portas a mesa e o resumo podem ficar por baixo da
+   * barra de separadores. Ao escolher a Cablagem a página desce só o necessário (no máximo até a faixa ficar no topo),
+   * para o cabo se arrastar sem ter de puxar a página.
+   */
+  function revealBoard(): void {
+    if (!narrowMq?.matches || portsWrap.hidden) return;
+    const nav = document.querySelector('nav.tabs');
+    const limit = nav ? nav.getBoundingClientRect().top : window.innerHeight;
+    const need = hint.getBoundingClientRect().bottom - limit + 8;
+    const room = portsWrap.getBoundingClientRect().top;
+    const by = Math.min(need, room);
+    if (by > 0) window.scrollBy(0, by);
+  }
+
+  /** Cablagem: a 1.ª vez (qualquer ponteiro) explica o gesto; `true` se mostrou a dica. */
+  function hint2Once(): boolean {
+    try {
+      if (localStorage.getItem(HINT2_KEY)) return false;
+      localStorage.setItem(HINT2_KEY, '1');
+    } catch {
+      // Sem armazenamento: a dica pode repetir-se, nada de grave.
+    }
+    toast(HINT2_TEXT, 4000);
+    return true;
   }
 
   function askClear(): void {
@@ -166,27 +227,6 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     });
   }
 
-  function askResetManual(): void {
-    if (!store.get().layout.manual) return;
-    const sheet = openSheet({
-      title: 'Repor as ligações automáticas?',
-      body: el('p', { class: 'sheet__text' }, 'O desenho manual dos circuitos perde-se.'),
-      actions: [
-        { label: 'Cancelar', id: 'dw-reset-cancel', onClick: () => sheet.close() },
-        {
-          label: 'Repor',
-          id: 'dw-reset-go',
-          danger: true,
-          onClick: () => {
-            sheet.close();
-            store.resetManual();
-            toast('Ligações automáticas repostas');
-          },
-        },
-      ],
-    });
-  }
-
   // A mesa só depende do resultado (mesa + marca), da vista e do stock: escrever o nome ou trocar de ferramenta não a refaz.
   let drawn: { r: unknown; view: DrawView; stock: number } | null = null;
 
@@ -197,11 +237,16 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     table.setTool(s.tool);
     if (!drawn || drawn.r !== r || drawn.view !== s.view || drawn.stock !== brand.stock) {
       table.render(s, r, brand.stock);
+      if (s.view === 'sinal') wires.render(r, detectScreens(s.layout), r.unitLoad.length);
+      else wires.clear();
       drawn = { r, view: s.view, stock: brand.stock };
     }
+    portsWrap.hidden = s.tool !== 'link';
+    // Sempre: em ecrã estreito a controladora e a redundância estão no `<details>` da barra, visíveis com qualquer ferramenta.
+    ports.update(s, store.portsView());
     legend.textContent = s.layout.manual && s.view === 'sinal' ? LEGEND_MANUAL : LEGEND[s.view];
     const tt = r.tt;
-    if (tt === 0) hint.textContent = `Mesa vazia — escolhe Pintar e ${coarse ? 'toca' : 'clica'} nos quadrados.`;
+    if (tt === 0) hint.textContent = `Mesa vazia — escolhe Criar e ${coarse ? 'toca' : 'clica'} nos quadrados.`;
     else {
       const base = `${plural(r.screens.length, 'ecrã', 'ecrãs')} · ${plural(r.circuits.length, 'circuito', 'circuitos')} · ${fmtInt(r.controller.unitsNeeded)}× ${r.controller.ctrl.name} · cada ecrã é um conjunto de tiles ligados entre si`;
       // Com ligações manuais: aviso do que falta ligar (continua a poder enviar para o Setup).
@@ -379,6 +424,9 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
         return;
       }
     }
+    // A controladora e a redundância do projeto (Setup ou 2.1.x) entram na Cablagem se o desenho ainda não as tem.
+    if (layout.controllerId === undefined && deps.catalog.controllers.some((k) => k.id === p.controllerId)) layout = { ...layout, controllerId: p.controllerId };
+    if (layout.redundancy === undefined) layout = { ...layout, redundancy: p.redundancy };
     store.set({ layout, brandId: p.brandId, name: p.name, editing: { id: p.id, name: p.name } });
     store.flush();
     render(store.get());
@@ -388,11 +436,14 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
   render(store.get());
   // Já está no DOM (medida real): enquadra o rascunho; depois o ResizeObserver da mesa mantém o enquadramento.
   table.fit(false);
+  // Rascunho restaurado já em Cablagem (recarregar a página): traz a mesa à vista como ao escolher a ferramenta.
+  if (store.get().tool === 'link') revealBoard();
   const unsub = store.subscribe(render);
   // Ao cruzar os 900 px a barra refaz-se (as folhas abertas adiam a troca, como no resto da app).
   const stopMq = narrowMq
     ? watchBreakpoint(narrowMq, () => {
         toolbar = makeToolbar(narrowMq.matches);
+        portsWrap = makePortsWrap(narrowMq.matches);
         place();
         render(store.get());
       })

@@ -50,7 +50,8 @@ async function open(p: Project): Promise<SetupProject> {
 
 /** Projeto composto (2 ecrãs, chão): 14 linhas de picking e sem avisos. */
 async function composite(partial: Partial<Project> = {}): Promise<Project> {
-  return saveProject(newProject({ name: 'IAPMEI Batalha', client: 'IAPMEI', eventDate: '2027-01-14', screens: [{ wM: 5, hM: 3 }, { wM: 3, hM: 2 }], ...partial }));
+  // routing 4: já com a regra de redundância da 2.2 (senão o Setup revalidava o picking ao abrir, ver `upgradeRouting`).
+  return saveProject(newProject({ name: 'IAPMEI Batalha', client: 'IAPMEI', eventDate: '2027-01-14', screens: [{ wM: 5, hM: 3 }, { wM: 3, hM: 2 }], routing: 4, ...partial }));
 }
 
 beforeEach(async () => {
@@ -213,7 +214,7 @@ test('Conferir: desativado até tudo separado; confere; desmarcar depois limpa c
 });
 
 test('conferido: marcar em falta também retira o Pronto', async () => {
-  const p0 = newProject({ name: 'Pronto', screens: [{ wM: 5, hM: 3 }, { wM: 3, hM: 2 }] });
+  const p0 = newProject({ name: 'Pronto', screens: [{ wM: 5, hM: 3 }, { wM: 3, hM: 2 }], routing: 4 });
   const all = Object.fromEntries(itemsOf(p0).map((i) => [i.key, { status: 'done' as const }]));
   const p = await saveProject({ ...p0, picking: { items: all, checkedBy: 'Ana', checkedAt: '2026-12-16T10:00:00.000Z' } });
   const v = await open(p);
@@ -275,7 +276,7 @@ test('separadores: setas, Home e End mudam de separador e de painel', async () =
 });
 
 test('Editar: muda um ecrã; quantidades alteradas perdem o ✓ e o Pronto; o resto mantém', async () => {
-  const p0 = newProject({ name: 'Editar', screens: [{ wM: 5, hM: 3 }, { wM: 3, hM: 2 }] });
+  const p0 = newProject({ name: 'Editar', screens: [{ wM: 5, hM: 3 }, { wM: 3, hM: 2 }], routing: 4 });
   const all = Object.fromEntries(itemsOf(p0).map((i) => [i.key, { status: 'done' as const }]));
   const p = await saveProject({ ...p0, picking: { items: all, checkedBy: 'Rui', checkedAt: '2026-12-16T10:00:00.000Z' } });
   const v = await open(p);
@@ -609,7 +610,7 @@ test('C-2: projeto 2.1.0 (sem routing) com quantidades que mudaram: ✓ limpo na
   await open(p);
   await view!.settled();
   const saved = (await getProject(p.id))!;
-  expect(saved.routing).toBe(3);
+  expect(saved.routing).toBe(4);
   expect(saved.picking.checkedBy).toBeNull();
   for (const [k, e] of Object.entries(saved.picking.items)) {
     if (changed.includes(k)) expect(e).toEqual({ status: 'todo', changed: true });
@@ -625,8 +626,8 @@ test('C-2: projeto 2.1.0 (sem routing) com quantidades que mudaram: ✓ limpo na
   window.location.hash = '';
 });
 
-test('C-2: projeto já marcado (routing 3), sem desenho ou com manual completo não é revalidado', async () => {
-  const marked = await bridgeProject({ routing: 3 });
+test('C-2: projeto já marcado (routing 4), sem desenho ou com manual completo não é revalidado', async () => {
+  const marked = await bridgeProject({ routing: 4 });
   await open(marked);
   await view!.settled();
   const same = (await getProject(marked.id))!;
@@ -634,11 +635,52 @@ test('C-2: projeto já marcado (routing 3), sem desenho ou com manual completo n
   expect(Object.values(same.picking.items).every((e) => e.status === 'done')).toBe(true);
   view!.destroy();
 
-  const manual = await bridgeProject({ layout: { ...BRIDGE, manual: [[0, 24, 48, 72], [1, 2, 26, 50, 74]] } });
+  // redundancy 'none': com 'ports' a regra de backups da 2.2 muda a controladora (1 unidade em vez de 2) e revalidaria o picking.
+  const manual = await bridgeProject({ redundancy: 'none', layout: { ...BRIDGE, manual: [[0, 24, 48, 72], [1, 2, 26, 50, 74]] } });
   await open(manual);
   await view!.settled();
   const m = (await getProject(manual.id))!;
-  expect(m.routing).toBe(3);
+  expect(m.routing).toBe(4);
   expect(m.picking.checkedBy).toBe('Ana');
+  window.location.hash = '';
+});
+
+test('2.2: projeto Calculator (sem desenho) com redundância Portas e 8 cadeias: 2 unidades → 1, revalida e grava routing 4', async () => {
+  // 8 × 3 m = 16 colunas de 6 tiles, 2 colunas por circuito (≤ 16 tiles) → 8 circuitos numa MCTRL 4K (16 portas):
+  // 2.1.2 = 1 main + 1 backup unit; 2.2 = backups nas portas livres da mesma unidade.
+  const base = newProject({ name: 'Calc 8 cadeias', brandId: 'reto', controllerId: 'mctrl4k', redundancy: 'ports', screens: [{ wM: 8, hM: 3 }] });
+  expect(projectResult(base, catalog).circuits).toHaveLength(8);
+  const old = pickingRows(pickingItems(compute({ ...projectInput(base), legacyRouting: 3 }, catalog), catalog));
+  const oldUnits = old.find((i) => i.key === 'ctrl:unidades')!.qty;
+  const done = Object.fromEntries(old.map((i) => [i.key, { status: 'done' as const }]));
+  const p = await saveProject({ ...base, picking: { items: done, checkedBy: 'Ana', checkedAt: '2026-12-01T10:00:00.000Z' } });
+  expect(p.routing).toBeUndefined();
+  expect(oldUnits).toBe(2);
+
+  await open(p);
+  await view!.settled();
+  const saved = (await getProject(p.id))!;
+  expect(saved.routing).toBe(4);
+  expect(saved.picking.items['ctrl:unidades']).toEqual({ status: 'todo', changed: true });
+  expect(saved.picking.checkedBy).toBeNull();
+  expect(row('ctrl:unidades').querySelector('.item__qty')!.textContent).toBe('1 un');
+  window.location.hash = '';
+});
+
+test('2.2: projeto do Draw com controllerId r5 mostra MCTRL R5 na picking list e a regra com portas livres; splitter com unidade backup', async () => {
+  // 3 colunas de 16 tiles (3 circuitos) numa MCTRL R5 (8 portas): 8 − 3 ≥ 3 → backups nas portas livres da mesma unidade.
+  const rect = (n: number) => Array.from({ length: n * 16 }, (_, i) => Math.floor(i / 16) * 24 + (i % 16));
+  const mk = (n: number): Layout => ({ cols: 24, rows: 12, cells: rect(n), maxPort: 16, pack: 'h', controllerId: 'r5', redundancy: 'ports' });
+  const small = await saveProject(newProject({ name: 'R5', brandId: 'reto', layout: mk(3), screens: layoutToScreens(mk(3)), createdBy: 'draw', routing: 4 }));
+  await open(small);
+  expect(row('ctrl:unidades').querySelector('.item__name')!.textContent).toBe('Controladoras NovaStar MCTRL R5');
+  expect(row('ctrl:unidades').querySelector('.item__rule')!.textContent).toBe('8 portas · 3 main + 3 backup na mesma unidade');
+  expect($$('.item[data-key="ctrl:splitter"]')).toHaveLength(0);
+  view!.destroy();
+  // 5 circuitos: 8 − 5 < 5 → unidade backup 1:1 e splitter na lista.
+  const big = await saveProject(newProject({ name: 'R5 grande', brandId: 'reto', layout: mk(5), screens: layoutToScreens(mk(5)), createdBy: 'draw', routing: 4 }));
+  await open(big);
+  expect(row('ctrl:splitter').querySelector('.item__name')!.textContent).toBe('Splitter HDMI/DP');
+  expect(row('ctrl:splitter').querySelector('.item__qty')!.textContent).toBe('1 un');
   window.location.hash = '';
 });

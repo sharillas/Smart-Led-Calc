@@ -44,7 +44,7 @@ for (const s of SIZES) {
   test(`pintar por arrasto, trocar vistas e recarregar (${s.width}×${s.height})`, async ({ page }) => {
     await page.setViewportSize({ width: s.width, height: s.height });
     await freshDraw(page);
-    await expect(page.locator('.dw-hint')).toHaveText('Mesa vazia — escolhe Pintar e clica nos quadrados.');
+    await expect(page.locator('.dw-hint')).toHaveText('Mesa vazia — escolhe Criar e clica nos quadrados.');
     await expect(page.locator('#dw-send')).toBeDisabled();
 
     // Retângulo 8 × 4: uma passagem por linha.
@@ -54,8 +54,11 @@ for (const s of SIZES) {
       '1 ecrã · 2 circuitos · 1× NovaStar MCTRL 4K · cada ecrã é um conjunto de tiles ligados entre si',
     );
     await expect(page.locator('#dw-send')).toBeEnabled();
-    await expect(cell(page, idx(5, 2))).toHaveText('1');
-    await expect(cell(page, idx(5, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 6 · circuito 1');
+    // 2.2: em Criar o tile mostra a coordenada (C6) e as réguas aparecem; o 1.º tile do circuito tem o anel no Sinal.
+    await expect(cell(page, idx(5, 2))).toHaveText('C6');
+    await expect(page.locator('.dw-viewport')).toHaveClass(/is-create/);
+    await expect(page.locator('.dw-ruler--top')).toBeVisible();
+    await expect(cell(page, idx(5, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 6 · circuito 1 · P1.1 · início');
 
     await page.locator('[data-view="power"]').click();
     await expect(cell(page, idx(2, 2))).toHaveText('L1');
@@ -405,54 +408,136 @@ test('projeto do Draw no Setup: Plano/Sinal/Power e PDF com a forma real (Review
   await page.screenshot({ path: 'tmp/screens/setup-draw-sinal-390.png' });
 });
 
-// ---- Ferramenta Ligar
+// ---- Ferramenta Cablagem (2.2; id `link`, era o Ligar)
 for (const s of SIZES) {
-  test(`Ligar: desenhar circuitos à mão, tiles por ligar, recarregar e repor automático (${s.width}×${s.height})`, async ({ page }) => {
+  test(`Cablagem: porta escolhida, cabo arrastado tile a tile, setas, % por porta, recarregar e repor automático (${s.width}×${s.height})`, async ({ page }) => {
     await page.setViewportSize({ width: s.width, height: s.height });
-    await freshDraw(page);
-    // 8 × 3 tiles (linhas 3–5, colunas 3–10).
-    for (let r = 2; r < 5; r++) await drag(page, idx(r, 2), idx(r, 9));
+    // 8 × 3 tiles (linhas 3–5, colunas 3–10); a linha de baixo já cablada à mão na P3 (porta global 2).
+    const cells: number[] = [];
+    for (let r = 2; r < 5; r++) for (let c = 2; c < 10; c++) cells.push(idx(r, c));
+    const bottom = Array.from({ length: 8 }, (_, k) => idx(4, 2 + k));
+    await page.goto('/#calculator');
+    await page.evaluate(
+      ([c, m]) => {
+        localStorage.setItem('slc.draw.more', '1');
+        localStorage.setItem('slc.draw.hint2', '1');
+        localStorage.setItem(
+          'slc.draw',
+          JSON.stringify({ layout: { cols: 24, rows: 12, cells: c, maxPort: 16, pack: 'h', manual: [m], manualPorts: [2], redundancy: 'none' }, brandId: 'reto', tool: 'paint', view: 'plano', name: '' }),
+        );
+      },
+      [cells, bottom] as const,
+    );
+    await page.reload();
+    await page.goto('/#draw');
     await expect(page.locator('.dw-cell.is-on')).toHaveCount(24);
+    await page.evaluate(() => document.fonts.ready);
 
+    // Painel de portas só em Cablagem; escolher Cablagem no Plano passa a Sinal.
+    await expect(page.locator('.dw-ports')).toBeHidden();
     await page.locator('[data-tool="link"]').click();
-    await expect(page.locator('#dw-link-new')).toBeVisible();
-    await expect(page.locator('#dw-link-reset')).toBeDisabled();
-    // Dois circuitos em arrasto (largar fecha o circuito); a linha de cima fica por ligar.
-    await drag(page, idx(4, 2), idx(4, 9));
+    await expect(page.locator('[data-view="sinal"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.dw-ports')).toBeVisible();
+    await expect(page.locator('.dw-bar__row--link')).toHaveCount(0);
+    await expect(page.locator('[data-ctrl="mctrl4k"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('.dw-ports [role="tab"]')).toHaveText(['Ctrl 1 · 1/16 portas']);
+    await expect(page.locator('.dw-chip')).toHaveCount(16);
+    await expect(page.locator('.dw-chip[data-port="2"]')).toHaveText('P3 · 50 %');
+    await expect(cell(page, idx(4, 2))).toHaveText('P3.1');
+    await expect(cell(page, idx(4, 9))).toHaveText('P3.8');
+    await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(16);
+
+    // P5: o cabo da linha do meio, da direita para a esquerda.
+    await page.locator('.dw-chip[data-port="4"]').click();
+    await expect(page.locator('.dw-chip[data-port="4"]')).toHaveAttribute('aria-pressed', 'true');
     await drag(page, idx(3, 9), idx(3, 2));
-    await expect(page.locator('.dw-cell.is-start')).toHaveCount(2);
-    await expect(cell(page, idx(4, 2))).toHaveClass(/is-start/);
-    await expect(cell(page, idx(4, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 5 · circuito 1 · início');
-    await expect(cell(page, idx(3, 9))).toHaveAttribute('aria-label', 'Tile pintado · coluna 10 linha 4 · circuito 2 · início');
+    await expect(page.locator('.dw-chip[data-port="4"]')).toHaveText('P5 · 50 %');
+    await expect(page.locator('.dw-chip[data-port="4"]')).toHaveClass(/is-manual/);
+    await expect(page.locator('.dw-chip[data-port="0"]')).toHaveClass(/is-free/);
+    await expect(page.locator('.dw-ports [role="tab"]')).toHaveText(['Ctrl 1 · 2/16 portas']);
+    await expect(cell(page, idx(3, 9))).toHaveText('P5.1');
+    await expect(cell(page, idx(3, 9))).toHaveClass(/is-start/);
+    await expect(cell(page, idx(3, 2))).toHaveText('P5.8');
+    await expect(page.locator('.dw-wires .dw-wire')).toHaveCount(14);
     await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(8);
-    await expect(cell(page, idx(2, 5))).toHaveAttribute('aria-label', 'Tile pintado · coluna 6 linha 3 · por ligar');
-    await expect(page.locator('.dw-hint')).toContainText('2 circuitos');
-    await expect(page.locator('.dw-hint')).toContainText('ligações manuais');
     await expect(page.locator('.dw-hint .is-warn')).toHaveText(' · 8 tiles por ligar');
+    await expect(page.locator('#dw-ports')).toHaveText('2 / 16');
     await expect(page.locator('#dw-send')).toBeEnabled();
-    await page.screenshot({ path: `tmp/screens/draw-link-${s.width}.png`, fullPage: true });
+    // Cabeça da seta: 0,38 célula × 18 px × escala atual ≥ 6 px.
+    const s0 = Number(await page.locator('.dw-table').evaluate((n) => (n as HTMLElement).style.getPropertyValue('--dw-s')));
+    expect(0.38 * 18 * s0).toBeGreaterThanOrEqual(6);
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: s.width === 390 ? 'tmp/screens/draw-cablagem-390x844.png' : 'tmp/screens/draw-cablagem-1280.png', fullPage: true });
+
+    // Rótulo "em pequeno": cabe na célula e, ampliado, não passa de ~30 % da altura do tile.
+    const fits = async (i: number) =>
+      cell(page, i).evaluate((c) => {
+        const cb = c.getBoundingClientRect();
+        const lb = c.querySelector('.dw-cell__n')!.getBoundingClientRect();
+        return { h: lb.height / cb.height, inside: lb.right <= cb.right + 0.5 && lb.left >= cb.left };
+      });
+    const big = await fits(idx(3, 2));
+    expect(big.inside).toBe(true);
+    if (s0 >= 2) expect(big.h).toBeLessThanOrEqual(0.36);
+    // Zoom mínimo (mesa inteira): a cabeça da seta continua ≥ 7 px e o rótulo cabe na célula.
+    for (let k = 0; k < 4; k++) await page.locator('#dw-zoom-out').click();
+    await page.waitForTimeout(300);
+    const sMin = Number(await page.locator('.dw-table').evaluate((n) => (n as HTMLElement).style.getPropertyValue('--dw-s')));
+    const head = Number(await page.locator('.dw-wires marker').first().getAttribute('markerWidth'));
+    expect(head * 18 * sMin).toBeGreaterThanOrEqual(7);
+    expect((await fits(idx(3, 2))).inside).toBe(true);
+    await page.screenshot({ path: `tmp/screens/draw-cablagem-${s.width}-min.png`, fullPage: true });
+    // Pior caso de largura (o CSS de `is-l4/5/6` com 9 px de letra): todos cabem na célula.
+    for (const [txt, k] of [['P20.16', 'is-l6'], ['P12.1', 'is-l5'], ['P1.12', 'is-l5'], ['P8.8', 'is-l4']] as const) {
+      const ok = await cell(page, idx(3, 3)).evaluate(
+        (c, [t, kk]) => {
+          const n = c.querySelector('.dw-cell__n') as HTMLElement;
+          const keep = [n.textContent, n.className];
+          n.textContent = t;
+          n.className = `dw-cell__n dw-cell__n--small ${kk}`;
+          const inside = n.getBoundingClientRect().right <= c.getBoundingClientRect().right + 0.5;
+          [n.textContent, n.className] = keep as [string, string];
+          return inside;
+        },
+        [txt, k] as const,
+      );
+      expect(ok, txt).toBe(true);
+    }
+    await page.locator('#dw-fit').click();
+
+    // Redundância "Portas": as backups ficam fixas na metade superior (P9, P10…, uma por main, pela ordem das portas)
+    // e o último tile da cadeia mostra a etiqueta.
+    await page.locator('[data-red="ports"]').click();
+    await expect(page.locator('.dw-chip[data-port="8"]')).toHaveText('P9 ← P3');
+    await expect(page.locator('.dw-chip[data-port="8"]')).toBeDisabled();
+    await expect(page.locator('.dw-chip[data-port="9"]')).toHaveText('P10 ← P5');
+    await expect(page.locator('.dw-chip[data-port="0"]')).toHaveClass(/is-free/);
+    await expect(cell(page, idx(4, 9)).locator('.dw-cell__bk')).toHaveText('← P9');
+    await expect(cell(page, idx(3, 2)).locator('.dw-cell__bk')).toHaveText('← P10');
+    await page.locator('[data-red="none"]').click();
+    await expect(page.locator('.dw-cell__bk:visible')).toHaveCount(0);
 
     // O desenho manual sobrevive ao recarregar (rascunho).
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     await page.reload();
     await expect(page.locator('.dw-cell')).toHaveCount(288);
     await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(8);
-    await expect(page.locator('.dw-cell.is-start')).toHaveCount(2);
+    await expect(cell(page, idx(3, 9))).toHaveText('P5.1');
 
-    // Repor automático: folha de confirmação.
-    await page.locator('[data-tool="link"]').click();
+    // Repor automático (no painel de portas): folha de confirmação.
     await page.locator('#dw-link-reset').click();
     await expect(page.locator('.sheet__title')).toHaveText('Repor as ligações automáticas?');
     await page.locator('#dw-reset-go').click();
     await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(0);
-    await expect(page.locator('.dw-cell.is-start')).toHaveCount(0);
+    await expect(page.locator('#dw-link-reset')).toBeDisabled();
     await expect(page.locator('.dw-hint')).not.toContainText('ligações manuais');
   });
 }
 
-// ---- Barra de ferramentas numa linha (≥ 1200 px), com Pintar e com Ligar
+// ---- Barra de ferramentas numa linha (≥ 1200 px), com Criar e com Cablagem
 for (const w of [1200, 1280]) {
-  test(`barra: ferramentas, marca, tiles por porta e vista numa só linha a ${w} (Pintar e Ligar), sem separador solto`, async ({ page }) => {
+  test(`barra: ferramentas, marca, tiles por porta e vista numa só linha a ${w} (Criar e Cablagem), sem separador solto`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: 820 });
     await freshDraw(page);
     const tops = async () => {
@@ -479,3 +564,101 @@ for (const w of [1200, 1280]) {
     }
   });
 }
+
+// ---- 2.2: Cablagem completa (controladora, porta, arrasto, backups, Enviar → Setup) e Criar vs Cablagem ----
+for (const s of SIZES) {
+  test(`Cablagem: pilar 2×8 + bloco 4×2, MCTRL R5, P3 com 4 tiles, backups, Enviar → Setup (${s.width}×${s.height})`, async ({ page }) => {
+    await page.setViewportSize({ width: s.width, height: s.height });
+    await freshDraw(page);
+    // Pilar 2 × 8 (colunas 3 e 4, linhas 3 a 10) e bloco 4 × 2 (colunas 9 a 12, linhas 3 e 4), separados.
+    await drag(page, idx(2, 2), idx(9, 2));
+    await drag(page, idx(2, 3), idx(9, 3));
+    await drag(page, idx(2, 8), idx(2, 11));
+    await drag(page, idx(3, 8), idx(3, 11));
+    await expect(page.locator('.dw-cell.is-on')).toHaveCount(24);
+    await expect(page.locator('.dw-hint')).toContainText('2 ecrãs');
+    await page.locator('#dw-name').fill('Cablagem R5');
+
+    await page.locator('[data-tool="link"]').click();
+    await expect(page.locator('.dw-ports')).toBeVisible();
+    await page.locator('[data-ctrl="r5"]').click();
+    await page.locator('[data-red="ports"]').click();
+    await expect(page.locator('[data-ctrl="r5"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-red="ports"]')).toHaveAttribute('aria-pressed', 'true');
+    // R5: 8 portas, uma chip por porta; as 2 cadeias automáticas ficam nas P1 e P2.
+    await expect(page.locator('.dw-chip')).toHaveCount(8);
+    await expect(page.locator('.dw-ports [role="tab"]').first()).toContainText('portas');
+    const maxPort = Number(await page.locator('#dw-maxport').innerText());
+    const expectPct = Math.round((4 / maxPort) * 100);
+
+    // Escolher a P3 (livre: as backups ficam na metade superior, P5–P8) e arrastar a partir do 1.º tile do bloco, ao longo da sua linha (4 tiles).
+    await page.locator('.dw-chip[data-q="2"]').click();
+    await expect(page.locator('.dw-chip[data-q="2"]')).toHaveAttribute('aria-pressed', 'true');
+    const block = [idx(2, 8), idx(2, 9), idx(2, 10), idx(2, 11), idx(3, 8), idx(3, 9), idx(3, 10), idx(3, 11)];
+    let head = -1;
+    for (const i of block) if (/^P\d+\.1(?!\d)/.test((await cell(page, i).innerText()).trim())) head = i;
+    expect(head).toBeGreaterThanOrEqual(0);
+    const row = Math.floor(head / 24);
+    const to = head % 24 === 8 ? idx(row, 11) : idx(row, 8);
+    await drag(page, head, to);
+
+    const chip3 = page.locator('.dw-chip[data-q="2"]');
+    await expect(chip3).toHaveText(`P3 · ${expectPct} %`);
+    await expect(chip3).toHaveClass(/is-manual/);
+    const dragged = row === 2 ? [idx(2, 8), idx(2, 9), idx(2, 10), idx(2, 11)] : [idx(3, 8), idx(3, 9), idx(3, 10), idx(3, 11)];
+    const ordered = head % 24 === 8 ? dragged : [...dragged].reverse();
+    for (let k = 0; k < 4; k++) await expect(cell(page, ordered[k]!)).toHaveText(new RegExp(`^P3\\.${k + 1}(?!\\d)`));
+    await expect(cell(page, ordered[0]!)).toHaveClass(/is-start/);
+    // Setas entre tiles consecutivos (pilar 16 + P3 4 => bem mais de 3 troços).
+    expect(await page.locator('.dw-wires path').count()).toBeGreaterThanOrEqual(3);
+    // Backups (Portas, R5 com 8 portas, 2 cadeias main: P1 e P3 — a do bloco saiu da P2 para a P3): ficam fixas na metade
+    // superior, uma por main pela ordem das portas, P5←P1 e P6←P3; P7 e P8 são lugar de backup ainda sem main.
+    const backups = page.locator('.dw-chip.is-backup');
+    await expect(page.locator('.dw-chip[data-q="1"]')).toHaveClass(/is-free/);
+    await expect(page.locator('.dw-chip[data-q="4"]')).toHaveText('P5 ← P1');
+    await expect(page.locator('.dw-chip[data-q="5"]')).toHaveText('P6 ← P3');
+    await expect(page.locator('.dw-chip[data-q="6"]')).toHaveText('P7 · backup');
+    await expect(backups).toHaveCount(4);
+    await expect(backups.first()).toBeDisabled();
+    // O último tile da cadeia P3 traz a etiqueta do backup.
+    await expect(cell(page, ordered[3]!)).toHaveText(/^P3\.4\s*← P6/);
+
+    // Enviar → Setup: controladora e unidades.
+    await page.locator('#dw-send').click();
+    await page.locator('#sd-client').fill('Teste');
+    await page.locator('#sd-go').click();
+    await expect(page).toHaveURL(/#setup\/[0-9a-f-]{36}$/);
+    const unidades = page.locator('.item[data-key="ctrl:unidades"]');
+    await expect(unidades.locator('.item__name')).toContainText('MCTRL R5');
+    await expect(unidades.locator('.item__qty')).toHaveText(/^1 un/);
+    await page.locator('#pl-tab-sinal').click();
+    await expect(page.locator('#pl-panel-sinal')).toContainText('P3 · C2 · 4 tiles');
+    // Formulário: controladora só de leitura, escolhida no Draw.
+    await page.locator('#pl-edit').click();
+    await expect(page.locator('#pf-ctrl-ro')).toHaveText('MCTRL R5');
+    await expect(page.locator('#pf-ctrl-note')).toHaveText('Escolhida no Draw');
+    await expect(page.locator('select#pf-ctrl')).toHaveCount(0);
+  });
+}
+
+test('Criar mostra coordenadas e réguas; Cablagem mostra porta.ordem e esconde-as', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await freshDraw(page);
+  await drag(page, idx(3, 4), idx(3, 7));
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(4);
+  await expect(page.locator('.dw-viewport')).toHaveClass(/is-create/);
+  await expect(page.locator('.dw-ruler--top')).toBeVisible();
+  await expect(page.locator('.dw-ruler--left')).toBeVisible();
+  await expect(cell(page, idx(3, 4))).toHaveText('E4');
+  await expect(cell(page, idx(3, 7))).toHaveText('H4');
+  await page.locator('[data-tool="link"]').click();
+  await expect(page.locator('.dw-viewport')).not.toHaveClass(/is-create/);
+  await expect(page.locator('.dw-ruler--top')).toBeHidden();
+  await expect(page.locator('.dw-ruler--left')).toBeHidden();
+  for (const i of [idx(3, 4), idx(3, 5), idx(3, 6), idx(3, 7)]) await expect(cell(page, i)).not.toHaveText(/^[A-X]\d+$/);
+  await expect(cell(page, idx(3, 4))).toHaveText(/^P1\.[14]/);
+  // De volta a Criar: as coordenadas regressam.
+  await page.locator('[data-tool="paint"]').click();
+  await expect(cell(page, idx(3, 4))).toHaveText('E4');
+  await expect(page.locator('.dw-ruler--top')).toBeVisible();
+});

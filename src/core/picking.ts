@@ -1,4 +1,4 @@
-import { fmt, fmtInt } from './format';
+import { fmt, fmtInt, plural } from './format';
 import type { Catalog, PickingGroup, PickingItem, ProjectResult } from './types';
 
 /**
@@ -50,13 +50,25 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
     );
   }
 
-  // Redundância deduzida das unidades: 'unit' → units = 2×main sem unitsBackup; 'ports' → unitsBackup > 0.
-  const ctrlRule =
-    k.unitsMain !== k.units && k.unitsBackup === 0
-      ? `${k.unitsMain} main + ${k.unitsMain} backup (1:1) · ${k.tilesPerUnit.join('/')} tiles por unidade`
-      : k.unitsBackup > 0
-        ? `${k.unitsMain} main + ${k.unitsBackup} backup · ${ctrl.ports} portas cada · ${k.tilesPerUnit.join('/')} tiles`
-        : `${ctrl.ports} portas cada · distribuição ${k.tilesPerUnit.join('/')} tiles`;
+  // Redundância deduzida das unidades e das portas: 'unit' → units = 2×main sem unitsBackup; 'ports' → backups na
+  // metade superior das portas da mesma unidade (entradas com `backupOf`) e/ou unidades backup (`backupUnits`, com splitter).
+  const inUnit = r.ports.filter((p) => p.backupOf !== undefined).length;
+  const mainPorts = r.ports.length - inUnit;
+  const tilesTxt = k.tilesPerUnit.join('/');
+  let ctrlRule: string;
+  if (k.unitsMain !== k.units && k.unitsBackup === 0) {
+    ctrlRule = `${k.unitsMain} main + ${k.unitsMain} backup (1:1) · ${tilesTxt} tiles por unidade`;
+  } else if (r.backupUnits > 0) {
+    ctrlRule = `${k.unitsMain} main + ${plural(r.backupUnits, 'unidade', 'unidades')} backup · ${ctrl.ports} portas cada · ${tilesTxt} tiles`;
+    if (inUnit > 0) ctrlRule += ` · ${inUnit} backup na metade superior (P${Math.floor(ctrl.ports / 2) + 1}–P${ctrl.ports})`;
+  } else if (inUnit > 0) {
+    ctrlRule =
+      k.unitsMain === 1
+        ? `${ctrl.ports} portas · ${mainPorts} main + ${inUnit} backup na mesma unidade`
+        : `${k.unitsMain} unidades · ${ctrl.ports} portas cada · ${mainPorts} main + ${inUnit} backup nas mesmas unidades · ${tilesTxt} tiles`;
+  } else {
+    ctrlRule = `${ctrl.ports} portas cada · distribuição ${tilesTxt} tiles`;
+  }
 
   items.push(
     item('cab:rede20', 'cab', 'Cabos rede 20m', `1 por porta (${k.portsMain} main + ${k.portsBackup} backup) · 20 m ou 40 m; 6 cabos podem ir numa malha de 30/40 m`, k.portsTotal, 'un'),
@@ -76,6 +88,11 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
     },
     item('ctrl:unidades', 'ctrl', `Controladoras ${ctrl.name}`, ctrlRule, Math.max(k.unitsNeeded, k.units), 'un'),
   );
+
+  // Unidade backup 1:1 (redundância por portas sem portas livres): o sinal do media server tem de ser splitado.
+  if (r.backupUnits > 0) {
+    items.push(item('ctrl:splitter', 'ctrl', 'Splitter HDMI/DP', '1 por par main + backup — sinal do media server / presentation switcher', r.backupUnits, 'un'));
+  }
 
   if (k.capacityWarn) {
     items.push(warning('ctrl:capacidade', 'ctrl', 'Capacidade excedida', `${r.tt} tiles > ${k.unitsMain} × ${ctrl.maxTiles} — precisas de ${k.unitsNeeded} unidades`));

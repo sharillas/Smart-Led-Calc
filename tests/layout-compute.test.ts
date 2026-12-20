@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
 import { compute } from '../src/core/compute';
 import { computeLayout } from '../src/core/layout-compute';
+import { assignPhases } from '../src/core/electrical';
 import { circuitPaths } from '../src/core/plan-geometry';
+import { pickingItems } from '../src/core/picking';
 import { tileCircuitMap } from '../src/core/routing';
 import type { Layout, ProjectInput } from '../src/core/types';
 import { defaultController, getCatalog } from '../src/data/catalog';
@@ -154,4 +156,162 @@ test('legacyRouting: 2 = semântica 2.1.1 (ecrã sem manual por ligar); true é 
   expect(computeLayout({ ...plain, legacyRouting: true }, cat).circuits).toEqual(computeLayout({ ...plain, legacyRouting: 1 }, cat).circuits);
   expect(computeLayout(plain, cat).manualScreens).toEqual([]);
   expect(compute({ ...input, screens: [{ wM: 2, hM: 1 }] }, cat).manualScreens).toEqual([]);
+});
+
+// ---- 2.2: portas por circuito, controladora e redundância no layout
+test('manualPorts: o manual fica na porta pedida, o automático na livre; circuitos reordenados e fases seguem', () => {
+  const l: Layout = { ...L([0, 1, 24, 25, 4, 5]), manual: [[0, 1, 25, 24]], manualPorts: [3] };
+  const m = computeLayout({ ...input, layout: l }, cat);
+  expect(m.ports.map((p) => [p.unit, p.port, p.circuit, p.tiles, p.manual])).toEqual([[0, 0, 0, 2, false], [0, 3, 1, 4, true]]);
+  expect(m.circuits).toEqual([2, 4]);
+  expect(m.electrical.phases).toEqual(assignPhases([2, 4], m.stock.brand.powerW, cat.rules.voltage).phases);
+  expect(m.stockOrder).toEqual([[3, 4, 6, 5], [1, 2]]);
+  expect(m.unitLoad).toEqual([{ tiles: 6, ports: 2 }]);
+  expect(m.layout!.manualPorts).toEqual([3]);
+});
+
+test('sem manualPorts: ordem dos circuitos e stockOrder como antes; ports por ordem', () => {
+  expect(r.ports.map((p) => [p.unit, p.port, p.circuit])).toEqual([[0, 0, 0], [0, 1, 1], [0, 2, 2], [0, 3, 3], [0, 4, 4], [0, 5, 5]]);
+  expect(r.ports.map((p) => p.tiles)).toEqual(r.circuits);
+  expect(r.unitLoad).toEqual([{ tiles: 76, ports: 6 }]);
+  expect(r.backupUnits).toBe(0);
+});
+
+test('controllerId do layout escolhe a controladora; ausente segue o projeto', () => {
+  const sel = computeLayout({ ...input, layout: { ...L(rect(0, 3, 0, 16)), controllerId: 'r5' } }, cat);
+  expect(sel.controller.ctrl.id).toBe('r5');
+  expect(sel.controllerId).toBe('r5');
+  expect(r.controllerId).toBe(input.controllerId);
+});
+
+test('redundancy do layout tem precedência sobre a do projeto', () => {
+  const l = { ...L(rect(0, 3, 0, 16)), redundancy: 'ports' as const };
+  const m = computeLayout({ ...input, layout: l }, cat);
+  expect(m.ports.length).toBe(6);
+});
+
+test("redundância 'ports': backups na mesma unidade, sem unidade backup", () => {
+  const l = L(rect(0, 3, 0, 16));
+  const m = computeLayout({ ...input, redundancy: 'ports', layout: l }, cat);
+  expect(m.circuits).toEqual([16, 16, 16]);
+  expect(m.ports.map((p) => [p.unit, p.port, p.backupOf])).toEqual([[0, 0, undefined], [0, 1, undefined], [0, 2, undefined], [0, 8, 0], [0, 9, 1], [0, 10, 2]]);
+  expect(m.backupUnits).toBe(0);
+  expect(m.controller).toMatchObject({ portsMain: 3, portsBackup: 3, portsTotal: 6, unitsMain: 1, unitsBackup: 0, units: 1 });
+  expect(m.unitLoad).toEqual([{ tiles: 48, ports: 3 }]);
+});
+
+test("legacyRouting: 3 reproduz a regra 2.1.2 (backup sempre em unidade própria)", () => {
+  const l = L(rect(0, 3, 0, 16));
+  const m = computeLayout({ ...input, redundancy: 'ports', layout: l, legacyRouting: 3 }, cat);
+  expect(m.controller).toMatchObject({ portsBackup: 3, unitsMain: 1, unitsBackup: 1, units: 2 });
+  expect(m.backupUnits).toBe(1);
+});
+
+test('17 circuitos de 8: mínimo de unidades, equilibradas [9,8] (como na v1.6.0 e em legacyRouting 3)', () => {
+  const l = L(rect(0, 8, 0, 17), 8);
+  const m = computeLayout({ ...input, layout: l }, cat);
+  expect(m.circuits.length).toBe(17);
+  expect(m.controller).toMatchObject({ unitsMain: 2, chainsPerUnit: [9, 8], tilesPerUnit: [72, 64] });
+  expect(m.unitLoad).toEqual([{ tiles: 72, ports: 9 }, { tiles: 64, ports: 8 }]);
+  expect([m.ports[16]!.unit, m.ports[16]!.port]).toEqual([1, 7]);
+  const old = computeLayout({ ...input, layout: l, legacyRouting: 3 }, cat);
+  expect(old.controller).toMatchObject({ unitsMain: 2, chainsPerUnit: [9, 8], tilesPerUnit: [72, 64] });
+});
+
+test('porta manual 12 com redundância "ports" (metade superior = backups) conta como automática: P1, backup P9', () => {
+  const l: Layout = { ...L([0, 1, 24, 25]), manual: [[0, 1, 25, 24]], manualPorts: [12], redundancy: 'ports' };
+  const m = computeLayout({ ...input, layout: l }, cat);
+  expect(m.ports.map((p) => [p.unit, p.port, p.manual, p.backupOf])).toEqual([[0, 0, true, undefined], [0, 8, true, 0]]);
+  expect(m.backupUnits).toBe(0);
+  const k: Layout = { ...l, manualPorts: [5] };
+  expect(computeLayout({ ...input, layout: k }, cat).ports.map((p) => [p.unit, p.port, p.backupOf])).toEqual([[0, 5, undefined], [0, 8, 0]]);
+});
+
+test('9 e 12 cadeias com redundância "ports" numa MCTRL 4K: 1 unidade main + 1 backup unit; ctrl:unidades = 2', () => {
+  for (const [cols, rows] of [[9, 4], [12, 8]] as const) {
+    const m = computeLayout({ ...input, redundancy: 'ports', layout: L(rect(0, rows, 0, cols), rows) }, cat);
+    expect(m.circuits.length).toBe(cols); // uma coluna por cadeia
+    expect(m.controller).toMatchObject({ unitsMain: 1, unitsBackup: 1, units: 2, portsMain: cols, portsBackup: cols });
+    expect(m.backupUnits).toBe(1);
+    expect(m.ports.filter((p) => p.backupOf !== undefined)).toEqual([]);
+    expect(pickingItems(m, cat).find((i) => i.key === 'ctrl:unidades')!.qty).toBe(2);
+  }
+});
+
+test('manualPorts com null: o circuito ocupa a porta livre mais baixa como um automático', () => {
+  const l: Layout = { ...L([0, 1, 24, 25, 4, 5]), manual: [[0, 1, 25, 24]], manualPorts: [null] };
+  const m = computeLayout({ ...input, layout: l }, cat);
+  expect(m.ports.map((p) => [p.port, p.circuit, p.manual])).toEqual([[0, 0, true], [1, 1, false]]); // manual pela origem do circuito, mesmo sem porta pedida
+  expect(m.layout!.manualPorts).toEqual([null]);
+});
+
+test('Calculator (compute sem layout): uma porta por circuito, pela ordem', () => {
+  const p = compute({ ...input, screens: [{ wM: 5, hM: 3 }] }, cat);
+  expect(p.ports.length).toBe(p.circuits.length);
+  expect(p.ports.map((x) => [x.unit, x.port, x.circuit])).toEqual(p.circuits.map((_, i) => [0, i, i]));
+  expect(p.controllerId).toBe(input.controllerId);
+  expect(p.unitLoad).toEqual([{ tiles: p.tt, ports: p.circuits.length }]);
+});
+
+test("Calculator com redundância 'ports': r.controller.unitsBackup === r.backupUnits (regra do dono)", () => {
+  const few = compute({ ...input, redundancy: 'ports', screens: [{ wM: 5, hM: 3 }] }, cat);
+  expect(few.backupUnits).toBe(0);
+  expect(few.controller.unitsBackup).toBe(0);
+  expect(few.controller.units).toBe(few.controller.unitsMain);
+  expect(few.ports.some((p) => p.backupOf !== undefined)).toBe(true);
+  // 14 cadeias em 16 portas (golden composite-ports): 2 livres < 14 -> unidade backup
+  const many = compute({ ...input, redundancy: 'ports', screens: [{ wM: 12, hM: 4 }] }, cat);
+  expect(many.circuits.length).toBeGreaterThan(8);
+  expect(many.backupUnits).toBe(many.circuits.length > 8 ? 1 : 0);
+  expect(many.controller.unitsBackup).toBe(many.backupUnits);
+  for (const r of [few, many]) expect(r.controller.unitsBackup).toBe(r.backupUnits);
+});
+
+test('layout vazio: sem portas nem cargas', () => {
+  const e = computeLayout({ ...inputL, layout: L([]) }, cat);
+  expect(e.ports).toEqual([]);
+  expect(e.unitLoad).toEqual([]);
+  expect(e.backupUnits).toBe(0);
+});
+
+// ---- circuitIndex / PortInfo.screen+path: ligação ecrã <-> índice global depois de reordenar pelas portas
+const REORDERED: Layout = { ...L([0, 1, 24, 25, 4, 5]), manual: [[0, 1, 25, 24]], manualPorts: [3] };
+
+test('circuitIndex: o índice global de cada circuito do ecrã segue a ordem das portas', () => {
+  const m = computeLayout({ ...input, layout: REORDERED }, cat);
+  expect(m.circuits).toEqual([2, 4]);
+  expect(m.screens[0]!.circuitIndex).toEqual([1]); // o quadrado (manual, P4) é o 2.º circuito global
+  expect(m.screens[1]!.circuitIndex).toEqual([0]); // o par (automático, P1) é o 1.º
+  expect(m.ports.map((p) => [p.circuit, p.screen, p.path?.length])).toEqual([[0, 1, 2], [1, 0, 4]]);
+});
+
+test('PortInfo.screen/path: a backup repete o ecrã e o percurso da main', () => {
+  const m = computeLayout({ ...input, layout: { ...REORDERED, redundancy: 'ports' } }, cat);
+  const bk = m.ports.filter((p) => p.backupOf !== undefined);
+  expect(bk.length).toBe(2);
+  for (const b of bk) {
+    const main = m.ports[b.backupOf!]!;
+    expect([b.screen, b.path]).toEqual([main.screen, main.path]);
+  }
+});
+
+test('circuitIndex: na Calculator é a sequência natural', () => {
+  const p = compute({ ...input, screens: [{ wM: 2, hM: 1 }, { wM: 1, hM: 1 }] }, cat);
+  expect(p.screens.map((s) => s.circuitIndex)).toEqual([[0], [1]]);
+  expect(p.ports.map((x) => x.screen)).toEqual([0, 1]);
+});
+
+test('cellInfo (Draw): circuito, fase e numeração por tile seguem o índice global reordenado', async () => {
+  const { cellInfo } = await import('../src/ui/draw/table');
+  // 3 ecrãs: quadrado manual (4 tiles, porta 4), par (2) e trio (3) automáticos nas portas 1 e 2 -> ordem global [par, trio, quadrado]
+  const l: Layout = { ...L([0, 1, 24, 25, 4, 5, 8, 9, 10]), manual: [[0, 1, 25, 24]], manualPorts: [3] };
+  const m = computeLayout({ ...input, layout: l }, cat);
+  expect(m.circuits).toEqual([2, 3, 4]);
+  const ph = m.electrical.phases;
+  expect(new Set(ph).size).toBeGreaterThan(1);
+  const info = cellInfo({ layout: m.layout! } as never, m);
+  expect(info[0]).toMatchObject({ circuit: 2, phase: ph[2], start: true }); // quadrado manual = 3.º circuito global
+  expect(info[25]).toMatchObject({ circuit: 2, phase: ph[2] });
+  expect(info[4]).toMatchObject({ circuit: 0, phase: ph[0], start: true });
+  expect(info[8]).toMatchObject({ circuit: 1, phase: ph[1], start: true });
 });

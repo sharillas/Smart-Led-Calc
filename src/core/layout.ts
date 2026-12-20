@@ -1,5 +1,5 @@
 import type { TilePos } from './routing';
-import { LAYOUT_COLS, LAYOUT_ROWS, MAX_PORT_MAX, MAX_PORT_MIN } from './types';
+import { LAYOUT_COLS, LAYOUT_ROWS, MAX_PORT_INDEX, MAX_PORT_MAX, MAX_PORT_MIN } from './types';
 import type { Layout, Pack, ScreenInput } from './types';
 
 export type LayoutScreen = {
@@ -149,27 +149,58 @@ function cutOrder(order: TilePos[], maxPort: number): TilePos[][] {
  * e onde passa `maxPort`, descarta os vazios. `undefined` quando não sobra nenhum.
  */
 export function pruneManual(l: Layout): number[][] | undefined {
-  if (!l.manual) return undefined;
+  const pieces = prunePieces(l);
+  return pieces.length ? pieces.map((p) => p.circuit) : undefined;
+}
+
+/** Troços saneados de `l.manual`; `src` = índice do circuito de origem, `first` = primeiro troço desse circuito. */
+function prunePieces(l: Layout): { circuit: number[]; src: number; first: boolean }[] {
+  if (!l.manual) return [];
   const cols = l.cols;
   const has = new Set(l.cells);
   const n = Math.max(1, Math.floor(l.maxPort));
   const adj = (a: number, b: number): boolean =>
     Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) + Math.abs((a % cols) - (b % cols)) === 1;
-  const out: number[][] = [];
-  for (const circuit of l.manual) {
+  const out: { circuit: number[]; src: number; first: boolean }[] = [];
+  l.manual.forEach((circuit, src) => {
     let cur: number[] = [];
+    let first = true;
+    const flush = (): void => {
+      out.push({ circuit: cur, src, first });
+      first = false;
+      cur = [];
+    };
     for (const i of circuit) {
       if (!has.has(i)) continue;
       const prev = cur[cur.length - 1];
-      if (cur.length === n || (prev !== undefined && !adj(prev, i))) {
-        out.push(cur);
-        cur = [];
-      }
+      if (cur.length === n || (prev !== undefined && !adj(prev, i))) flush();
       cur.push(i);
     }
-    if (cur.length) out.push(cur);
-  }
-  return out.length ? out : undefined;
+    if (cur.length) flush();
+  });
+  return out;
+}
+
+/**
+ * `pruneManual` com `manualPorts` alinhado (a única regra, usada por `normalizeLayout`, pelo store e por `computeLayout`):
+ * o circuito removido leva a porta consigo; um circuito dividido fica com a sua porta no primeiro troço e os restantes
+ * troços ficam com `null` (sem porta pedida: ocupam a porta livre mais baixa, como um automático). Sem
+ * `l.manualPorts` não cria portas. Porta ausente, inválida ou repetida conta como `null`.
+ */
+export function pruneManualPorts(l: Layout): { manual?: number[][]; manualPorts?: (number | null)[] } {
+  const pieces = prunePieces(l);
+  if (!pieces.length) return {};
+  const manual = pieces.map((p) => p.circuit);
+  const src = l.manualPorts;
+  if (!src) return { manual };
+  const used = new Set<number>();
+  const manualPorts = pieces.map((p): number | null => {
+    const g = p.first ? src[p.src] : undefined;
+    if (g === undefined || g === null || !Number.isInteger(g) || g < 0 || used.has(g)) return null;
+    used.add(g);
+    return g;
+  });
+  return { manual, manualPorts };
 }
 
 export function layoutToScreens(l: Layout): ScreenInput[] {
@@ -208,8 +239,31 @@ export function normalizeLayout(l: unknown): Layout {
       }
       manual.push([...(c as number[])]);
     }
-    const pruned = pruneManual({ ...out, manual });
-    if (pruned) out.manual = pruned;
+    let rawPorts: (number | null)[] | undefined;
+    if (o.manualPorts !== undefined) {
+      if (!Array.isArray(o.manualPorts) || o.manualPorts.length !== manual.length) return bad();
+      for (const g of o.manualPorts as unknown[]) {
+        if (g === null) continue;
+        // Porta repetida não é erro: `pruneManualPorts` deixa a 1.ª e passa as seguintes a `null`.
+        if (typeof g !== 'number' || !Number.isInteger(g) || g < 0 || g >= MAX_PORT_INDEX) return bad();
+      }
+      rawPorts = [...(o.manualPorts as (number | null)[])];
+    }
+    const pr = pruneManualPorts({ ...out, manual, ...(rawPorts ? { manualPorts: rawPorts } : {}) });
+    if (pr.manual) {
+      out.manual = pr.manual;
+      if (pr.manualPorts) out.manualPorts = pr.manualPorts;
+    }
+  } else if (o.manualPorts !== undefined && !(Array.isArray(o.manualPorts) && o.manualPorts.length === 0)) {
+    return bad(); // manualPorts sem manual
+  }
+  if (o.controllerId !== undefined) {
+    if (typeof o.controllerId !== 'string' || !o.controllerId.trim()) return bad();
+    out.controllerId = o.controllerId;
+  }
+  if (o.redundancy !== undefined) {
+    if (o.redundancy !== 'none' && o.redundancy !== 'ports' && o.redundancy !== 'unit') return bad();
+    out.redundancy = o.redundancy;
   }
   return out;
 }

@@ -40,3 +40,25 @@ test('aviso de capacidade quando tt > unitsMain × maxTiles', () => {
   expect(controllerUnits([16, 16, 16, 16, 16, 16, 16, 16, 1], 129, mctrl4k, 'none').capacityWarn).toBe(true);
   expect(controllerUnits([16, 16, 16, 16, 16, 16, 16, 16], 128, mctrl4k, 'none').capacityWarn).toBe(false);
 });
+
+// ---- 2.2: distribuição por unidade vinda da atribuição de portas
+test("byUnit substitui a distribuição equilibrada; 'ports' com backupUnits usa-o em vez de unitsMain", () => {
+  const r = controllerUnits(circuits, 136, mctrl4k, 'ports', [16, 1], 0);
+  expect(r.unitsMain).toBe(2);
+  expect(r.chainsPerUnit).toEqual([16, 1]);
+  expect(r.tilesPerUnit).toEqual([128, 8]);
+  expect(r.portsBackup).toBe(17);
+  expect(r.unitsBackup).toBe(0);
+  expect(r.units).toBe(2);
+  expect(controllerUnits(circuits, 136, mctrl4k, 'ports', [16, 1], 1).unitsBackup).toBe(1);
+});
+
+test("byUnit sem backupUnits em 'ports' mantém unitsBackup = unitsMain (regra antiga)", () => {
+  expect(controllerUnits(circuits, 136, mctrl4k, 'ports', [16, 1]).unitsBackup).toBe(2);
+});
+
+test("byUnit com 'none' e 'unit'", () => {
+  expect(controllerUnits(circuits, 136, mctrl4k, 'none', [16, 1], 0).units).toBe(2);
+  const u = controllerUnits(circuits, 136, mctrl4k, 'unit', [16, 1], 0);
+  expect(u).toMatchObject({ unitsMain: 2, unitsBackup: 0, units: 4, portsBackup: 0 });
+});

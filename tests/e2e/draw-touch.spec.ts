@@ -19,6 +19,7 @@ async function freshTouchDraw(page: Page): Promise<void> {
   await page.evaluate(() => {
     localStorage.removeItem('slc.draw');
     localStorage.setItem('slc.draw.hint', '1');
+    localStorage.setItem('slc.draw.hint2', '1');
     localStorage.setItem('slc.draw.more', '1');
   });
   await page.reload();
@@ -109,7 +110,7 @@ test('telemóvel 390: abre em Mover e ajustado; Pintar pinta com o dedo; dois de
   expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])).toEqual([390, 390]);
   expect(await page.locator('main').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
   await expect(page.locator('details.dw-more')).not.toHaveAttribute('open', '');
-  await expect(page.locator('details.dw-more > summary')).toHaveText('Marca, tiles por porta e vista');
+  await expect(page.locator('details.dw-more > summary')).toHaveText('Marca, controladora, porta e vista');
   await expect(page.locator('.dw-bar--compact [data-brand]')).toHaveCount(0);
   await page.screenshot({ path: 'tmp/screens/draw-touch-390-vazia.png' });
 
@@ -259,29 +260,62 @@ test.describe('largo, com rato', () => {
   });
 });
 
-test('telemóvel 390: Ligar híbrido — só o ecrã desenhado à mão fica manual, o outro mantém a serpentina', async ({ page }) => {
+test('telemóvel 390: Cablagem com o dedo — a barra fica na P1; o pilar acrescentado ao ecrã é cablado à mão na P3', async ({ page }) => {
   await freshTouchDraw(page);
   await pickTool(page, 'paint');
   const cdp = await page.context().newCDPSession(page);
-  // E1: barra na linha 3 (colunas 3 a 6); E2: pilar na coluna 11 (linhas 3 a 6).
-  await finger(cdp, [await center(page, 2 * 24 + 2), await center(page, 2 * 24 + 3), await center(page, 2 * 24 + 4), await center(page, 2 * 24 + 5)]);
-  await finger(cdp, [await center(page, 2 * 24 + 10), await center(page, 3 * 24 + 10), await center(page, 4 * 24 + 10), await center(page, 5 * 24 + 10)]);
-  await expect(page.locator('.dw-cell.is-on')).toHaveCount(8);
-  await expect(page.locator('.dw-hint')).not.toContainText('ligações manuais');
-  await expect(cell(page, 2 * 24 + 2)).toHaveText('1');
+  // Barra na linha 3 (colunas 3 a 6).
+  const bar = [2 * 24 + 2, 2 * 24 + 3, 2 * 24 + 4, 2 * 24 + 5];
+  await finger(cdp, await Promise.all(bar.map((i) => center(page, i))));
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(4);
+  // Criar: coordenada pequena em cada tile e réguas.
+  await expect(cell(page, bar[0]!)).toHaveText('C3');
+  await expect(page.locator('.dw-ruler--left')).toBeVisible();
 
-  // Ligar: só o pilar (E2), de cima para baixo, passa a manual.
+  // Cablagem: o painel de portas abre (details) e os tiles mostram porta.ordem; sem réguas.
   await pickTool(page, 'link');
-  await expect(page.locator('#dw-link-new')).toBeVisible();
-  await finger(cdp, [await center(page, 2 * 24 + 10), await center(page, 3 * 24 + 10), await center(page, 4 * 24 + 10), await center(page, 5 * 24 + 10)]);
-  await expect(cell(page, 2 * 24 + 10)).toHaveClass(/is-start/);
-  await expect(page.locator('.dw-hint')).toContainText('ligações manuais em E2');
-  await expect(page.locator('.dw-hint')).not.toContainText('E1,');
+  await expect(page.locator('.dw-ports-wrap.is-compact')).toBeVisible();
+  await expect(page.locator('.dw-ruler--left')).toBeHidden();
+  await expect(page.locator('.dw-wires .dw-wire')).toHaveCount(3);
+  const path = (await cell(page, bar[0]!).textContent()) === 'P1.1' ? bar : [...bar].reverse();
+  // Sem porta escolhida, arrastar a partir do início da barra fixa-a à mão na P1 (a mesma imagem).
+  await page.locator('.dw-viewport').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  await finger(cdp, await Promise.all(path.map((i) => center(page, i))));
+  await expect(page.locator('.dw-hint')).toContainText('ligações manuais em E1');
+  await expect(page.locator('.dw-chip[data-port="0"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.dw-chip[data-port="0"]')).toHaveClass(/is-manual/);
+  await expect(cell(page, path[3]!)).toHaveText(/^P1\.4/); // mesa nova em Portas: o ultimo tile leva tambem a etiqueta do backup (<- P9)
+
+  // Criar: pilar por baixo do fim da barra (mesmo ecrã) — os 3 tiles novos ficam por ligar.
+  await pickTool(page, 'paint');
+  const pillar = [3 * 24 + 5, 4 * 24 + 5, 5 * 24 + 5];
+  await page.locator('.dw-viewport').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  await finger(cdp, await Promise.all(pillar.map((i) => center(page, i))));
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(7);
+  await pickTool(page, 'link');
+  await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(3);
+
+  // P3 e o cabo do pilar, de cima para baixo.
+  await tapUntil(page, '.dw-chip[data-port="2"]', async () => (await page.locator('.dw-chip[data-port="2"]').getAttribute('aria-pressed')) === 'true');
+  await page.locator('.dw-viewport').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  await finger(cdp, await Promise.all(pillar.map((i) => center(page, i))));
   await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(0);
-  // O L (E1) continua automático e com números de circuito.
-  await expect(cell(page, 2 * 24 + 2)).toHaveText('1');
-  await expect(cell(page, 2 * 24 + 2)).not.toHaveClass(/is-unlinked/);
-  await expect(cell(page, 2 * 24 + 5)).toHaveText('1');
+  await expect(cell(page, pillar[0]!)).toHaveText('P3.1');
+  await expect(cell(page, pillar[0]!)).toHaveClass(/is-start/);
+  await expect(cell(page, pillar[2]!)).toHaveText(/^P3\.3/);
+  await expect(page.locator('.dw-chip[data-port="2"]')).toHaveText('P3 · 19 %');
+  // Com Portas as backups ficam fixas na metade superior (P9 ← P1, P10 ← P3); a P2 continua livre.
+  await expect(page.locator('.dw-chip[data-port="1"]')).toHaveClass(/is-free/);
+  await expect(page.locator('.dw-chip[data-port="8"]')).toHaveText('P9 ← P1');
+  await expect(page.locator('.dw-chip[data-port="8"]')).toHaveClass(/is-backup/);
+  await expect(page.locator('.dw-chip[data-port="9"]')).toHaveText('P10 ← P3');
+  await expect(page.locator('.dw-ports [role="tab"]')).toHaveText(['Ctrl 1 · 4/16 portas']);
+  await expect(page.locator('.dw-wires .dw-wire')).toHaveCount(5);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'tmp/screens/draw-cablagem-touch-390.png', fullPage: true });
 });
 
 test.describe('Safari com a barra de URL (390×664)', () => {
@@ -304,4 +338,71 @@ test.describe('Safari com a barra de URL (390×664)', () => {
     expect(Math.abs(more.x - board.x)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: 'tmp/screens/draw-touch-390x664.png' });
   });
+
+  test('Cablagem: a faixa das portas (≤ 112 px) não empurra a mesa nem o resumo para baixo da barra de separadores', async ({ page }) => {
+    await page.goto('/#calculator');
+    await page.evaluate(() => {
+      localStorage.setItem('slc.draw.hint', '1');
+      localStorage.setItem('slc.draw.hint2', '1');
+      localStorage.removeItem('slc.draw.more');
+      const cells: number[] = [];
+      for (let r = 2; r < 5; r++) for (let c = 2; c < 10; c++) cells.push(r * 24 + c);
+      const bottom = Array.from({ length: 8 }, (_, k) => 4 * 24 + 2 + k);
+      localStorage.setItem(
+        'slc.draw',
+        JSON.stringify({ layout: { cols: 24, rows: 12, cells, maxPort: 16, pack: 'h', manual: [bottom], manualPorts: [2] }, brandId: 'reto', tool: 'link', view: 'sinal', name: '' }),
+      );
+    });
+    await page.reload();
+    await page.goto('/#draw');
+    await expect(page.locator('.dw-cell.is-on')).toHaveCount(24);
+    await page.evaluate(() => document.fonts.ready);
+    await pickTool(page, 'link');
+    const strip = page.locator('.dw-ports-wrap.is-compact');
+    await expect(strip).toBeVisible();
+    await expect(strip.locator('[data-ctrl]')).toHaveCount(0);
+    // Escolher a Cablagem desce a página só o necessário: a faixa fica visível e a mesa e o resumo acima da navegação.
+    await page.waitForTimeout(300);
+    await tapUntil(page, '.dw-chip[data-port="4"]', async () => (await page.locator('.dw-chip[data-port="4"]').getAttribute('aria-pressed')) === 'true');
+    const sb = await strip.boundingBox();
+    const vp = await page.locator('.dw-viewport').boundingBox();
+    const hint = await page.locator('.dw-hint').boundingBox();
+    const top = await navTop(page);
+    if (!sb || !vp || !hint) throw new Error('sem caixa');
+    expect(sb.y).toBeGreaterThanOrEqual(0);
+    expect(sb.height).toBeLessThanOrEqual(112);
+    expect(vp.y + vp.height).toBeLessThanOrEqual(top);
+    expect(hint.y + hint.height).toBeLessThanOrEqual(top);
+    await expect(page.locator('.dw-wires .dw-wire')).toHaveCount(7);
+    await page.screenshot({ path: 'tmp/screens/draw-cablagem-390.png' });
+  });
+});
+
+test('telemóvel 390: faixa das portas por cima da mesa; Controladora e Redundância dentro do details; R5 dá 8 chips', async ({ page }) => {
+  await freshTouchDraw(page);
+  await pickTool(page, 'paint');
+  const cdp = await page.context().newCDPSession(page);
+  await finger(cdp, await Promise.all([2 * 24 + 2, 2 * 24 + 3, 2 * 24 + 4].map((i) => center(page, i))));
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(3);
+  await pickTool(page, 'link');
+  const strip = page.locator('.dw-ports-wrap.is-compact');
+  await expect(strip).toBeVisible();
+  const sb = await strip.boundingBox();
+  const vp = await page.locator('.dw-viewport').boundingBox();
+  if (!sb || !vp) throw new Error('sem caixa');
+  // Faixa (separadores + chips + Repor) acima da mesa; sem os segmentados dentro dela.
+  expect(sb.y + sb.height).toBeLessThanOrEqual(vp.y + 1);
+  await expect(strip.locator('[data-ctrl], [data-red]')).toHaveCount(0);
+  await expect(strip.locator('.dw-ports [role="tab"]')).toHaveCount(1);
+  await expect(strip.locator('#dw-link-reset')).toBeVisible();
+  // Controladora e Redundância vivem no details inferior.
+  const more = page.locator('details.dw-more');
+  await expect(more.locator('[data-ctrl]')).toHaveCount(3);
+  await expect(more.locator('[data-red]')).toHaveCount(3);
+  await page.locator('[data-ctrl="r5"]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-ctrl="r5"]')).toBeVisible();
+  await tapUntil(page, '[data-ctrl="r5"]', async () => (await page.locator('[data-ctrl="r5"]').getAttribute('aria-pressed')) === 'true');
+  await expect(page.locator('.dw-chip')).toHaveCount(8);
+  await expect(strip.locator('.dw-chip')).toHaveCount(8);
 });

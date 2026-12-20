@@ -26,6 +26,7 @@ export function mountDrawPanel(root: HTMLElement, store: DrawStore, catalog: Cat
   const phase = el('div', { id: 'dw-phase', class: 'dw-stat__v' });
   const ctrlLbl = el('div', { id: 'dw-ctrl-lbl', class: 'dw-stat__l' });
   const ctrl = el('div', { id: 'dw-ctrl', class: 'dw-stat__v' });
+  const portsUsed = el('div', { id: 'dw-ports', class: 'dw-stat__v' });
   const plugMain = el('div', { id: 'dw-plug-main', class: 'box__main' });
   const plugSub = el('div', { id: 'dw-plug-sub', class: 'box__sub' });
   const stockTxt = el('span', { id: 'dw-stock', class: 'box__stock' });
@@ -44,7 +45,7 @@ export function mountDrawPanel(root: HTMLElement, store: DrawStore, catalog: Cat
     'section',
     { class: 'card dw-card', 'aria-label': 'Totais' },
     el('div', { class: 'dw-tot' }, el('div', { class: 'dw-tot__tt' }, tt, el('span', { class: 'dw-tot__u' }, 'tiles')), screensN),
-    el('div', { class: 'dw-stats' }, stat('Peso', kg), stat('Potência', kw), stat('Por fase', phase), stat(ctrlLbl, ctrl)),
+    el('div', { class: 'dw-stats' }, stat('Peso', kg), stat('Potência', kw), stat('Por fase', phase), stat(ctrlLbl, ctrl), stat('Portas', portsUsed)),
     plug,
   );
 
@@ -71,6 +72,8 @@ export function mountDrawPanel(root: HTMLElement, store: DrawStore, catalog: Cat
     phase.textContent = `${fmt(r.electrical.maxPhaseA, 1)} A`;
     ctrlLbl.textContent = r.controller.ctrl.short ?? r.controller.ctrl.name;
     ctrl.textContent = `${fmtInt(n === 0 ? 0 : r.controller.unitsNeeded)}×`;
+    // Portas ocupadas (main + backups na metade superior das portas) / portas das unidades main.
+    portsUsed.textContent = `${fmtInt(r.ports.length)} / ${fmtInt(Math.max(1, r.unitLoad.length) * Math.max(1, r.controller.ctrl.ports))}`;
 
     // A mesma caixa da Calculator (rótulo e sub-linha da ficha vêm do core); sem tiles fica neutra.
     plugMain.textContent = n === 0 ? '—' : r.plug.label;

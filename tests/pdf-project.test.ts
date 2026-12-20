@@ -11,6 +11,7 @@ import { drawPlanMultiPdf, heightDims, heightGroups, PLAN_AREA, planMultiLayout,
 import { buildProjectPdf, projectPdfFileName } from '../src/pdf/project';
 import { isMasked, labelAnchor, screenTiles } from '../src/core/plan-geometry';
 import { projectResult } from '../src/storage/project-input';
+import type { ProjectInput } from '../src/core/types';
 import { DIAG_AREA, diagLayout, diagTiles, drawSignalPowerPdf, markerSizes, powerRows, type Row, signalRows, TABLE_CONT, TABLE_MAIN, TABLE_TOP, tableLayout } from '../src/pdf/signal-power';
 import { newProject, type Project } from '../src/storage/projects';
 import { qrDataUrl } from '../src/ui/shared/qr';
@@ -309,9 +310,9 @@ test('tabela de sinal: backups em número diferente dos main listam "BACKUP k �
   const diff = { ...r, controller: { ...r.controller, units: m + m + 1 } };
   const b = bands(diff).filter((t) => t.startsWith('BACKUP'));
   expect(b).toHaveLength(m + 1);
-  expect(b[0]).toBe('BACKUP 1 → MAIN 1');
-  expect(b[m]).toBe(`BACKUP ${m + 1} → MAIN 1`);
-  expect(b.some((t) => t.includes('espelho'))).toBe(false);
+  expect(b[0]).toBe('BACKUP 1 (espelho da MAIN 1)');
+  expect(b[m]).toBe(`BACKUP ${m + 1} (espelho da MAIN 1)`);
+  expect(b.some((t) => t.includes('fim do circuito') || t.includes('→'))).toBe(false);
 });
 
 test('tableLayout: uma banda nunca fica com menos de 2 linhas no fundo de uma coluna', () => {
@@ -494,4 +495,82 @@ test('PDF Sinal/Power de um ecrã retangular do Draw desenha pelo circuitPath (m
   // O primeiro tile desenhado do circuito 1 é o do canto inferior direito (o início manual).
   expect(first.y).toBeGreaterThan(L.screens[0]!.y);
   expect(first.x).toBeGreaterThan(L.screens[0]!.x);
+});
+
+// ---- 2.2: tabela de sinal por porta (`r.ports`): portas pedidas, backups nas portas livres da mesma unidade
+/** `n` circuitos de 16 tiles (uma fila de 16 cada) numa MCTRL 4K; `extra` acrescenta `manual`/`manualPorts`. */
+function chainsLayoutResult(n: number, redundancy: ProjectInput['redundancy'], extra: Partial<NonNullable<ProjectInput['layout']>> = {}, controllerId = 'mctrl4k') {
+  const cells = Array.from({ length: n * 16 }, (_, i) => Math.floor(i / 16) * 24 + (i % 16));
+  return compute({ brandId: 'reto', controllerId, redundancy, mount: 'chao', gapM: 0.5, screens: [], layout: { cols: 24, rows: 12, cells, maxPort: 16, pack: 'h', ...extra } }, catalog);
+}
+const dataRows = (rows: Row[]): string[][] => rows.filter((x): x is Extract<Row, { kind: 'row' }> => x.kind === 'row').map((x) => x.cells);
+const bandsOf = (rows: Row[]): string[] => rows.filter((x): x is Extract<Row, { kind: 'band' }> => x.kind === 'band').map((x) => x.text);
+
+test('tabela de sinal: porta pedida (manualPorts [3]) aparece como P4 na unidade 1', () => {
+  const r = chainsLayoutResult(1, 'none', { manual: [Array.from({ length: 16 }, (_, i) => i)], manualPorts: [3] });
+  const rows = signalRows(r);
+  expect(bandsOf(rows)).toEqual(['MAIN 1 · NovaStar MCTRL 4K']);
+  expect(dataRows(rows)).toEqual([['P4', 'E1', 'C1', '16']]);
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  drawSignalPowerPdf(pdf, r);
+  expect(text(pdf)).toContain('(P4)');
+});
+
+test('tabela de sinal: 3 cadeias com Portas → P9 ← P1… na mesma unidade e sem faixa BACKUP', () => {
+  const rows = signalRows(chainsLayoutResult(3, 'ports'));
+  expect(dataRows(rows)).toEqual([
+    ['P1', 'E1', 'C1', '16'], ['P2', 'E1', 'C2', '16'], ['P3', 'E1', 'C3', '16'],
+    ['P9 ← P1', 'E1', 'C1', '16'], ['P10 ← P2', 'E1', 'C2', '16'], ['P11 ← P3', 'E1', 'C3', '16'],
+  ]);
+  expect(bandsOf(rows)).toEqual(['MAIN 1 · NovaStar MCTRL 4K']);
+});
+
+test('tabela de sinal: 8 cadeias com Portas → P1–P8 e P9 ← P1 … P16 ← P8 (uma unidade, sem BACKUP)', () => {
+  const rows = signalRows(chainsLayoutResult(8, 'ports'));
+  const cells = dataRows(rows).map((c) => c[0]);
+  expect(cells).toHaveLength(16);
+  expect(cells.slice(0, 8)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
+  expect(cells[8]).toBe('P9 ← P1');
+  expect(cells[15]).toBe('P16 ← P8');
+  expect(bandsOf(rows).some((b) => b.startsWith('BACKUP'))).toBe(false);
+  // Para ver a pagina Sinal: PDF_OUT_PORTS=tmp/pdf/ports-212.pdf npx vitest run tests/pdf-project.test.ts
+  if (process.env.PDF_OUT_PORTS) {
+    const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    drawSignalPowerPdf(pdf, chainsLayoutResult(8, 'ports'));
+    writeFileSync(process.env.PDF_OUT_PORTS, new Uint8Array(pdf.output('arraybuffer')));
+  }
+});
+
+test('tabela de sinal: 9 cadeias com Portas → 1 main + 1 unidade backup (faixa BACKUP, espelho do Main 1)', () => {
+  const r = chainsLayoutResult(9, 'ports');
+  expect(r.backupUnits).toBe(1);
+  const rows = signalRows(r);
+  expect(bandsOf(rows)).toEqual(['MAIN 1 · NovaStar MCTRL 4K', 'BACKUP 1 · espelho do Main 1 (fim do circuito)']);
+  const cells = dataRows(rows).map((c) => c[0]);
+  expect(cells).toHaveLength(18);
+  expect(cells.some((c) => c!.includes('←'))).toBe(false);
+});
+
+test('tabela de sinal: com 5 unidades de 8 cadeias as backups resumem-se numa nota por unidade (não cabem em linhas)', () => {
+  // 40 circuitos de 1 tile, 8 por unidade (portas pedidas) numa MCTRL 4K: 5 × (faixa + 8 + 8) não cabe nas 2 colunas.
+  const cells = Array.from({ length: 40 }, (_, i) => i);
+  const r = compute(
+    { brandId: 'reto', controllerId: 'mctrl4k', redundancy: 'ports', mount: 'chao', gapM: 0.5, screens: [], layout: { cols: 24, rows: 12, cells, maxPort: 16, pack: 'h', manual: cells.map((c) => [c]), manualPorts: cells.map((_, i) => Math.floor(i / 8) * 16 + (i % 8)) } },
+    catalog,
+  );
+  expect(r.unitLoad).toHaveLength(5);
+  expect(r.backupUnits).toBe(0);
+  const rows = signalRows(r);
+  const notes = rows.filter((x) => x.kind === 'note').map((x) => (x as { text: string }).text);
+  expect(notes).toEqual(Array(5).fill('Backups: P9–P16 ligam ao fim de P1–P8'));
+  // Sem glifos que a Helvetica não tem: nenhuma seta nas notas.
+  expect(notes.some((n) => /[←→]/.test(n))).toBe(false);
+  expect(dataRows(rows)).toHaveLength(40);
+  // O PDF gera-se (a tabela continua pelas folhas seguintes).
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  expect(() => drawSignalPowerPdf(pdf, r)).not.toThrow();
+  const t = text(pdf);
+  expect(t).toContain('Backups: P9–P16 ligam ao fim de P1–P8');
+  expect(t).not.toContain('←');
+  if (process.env.PDF_OUT_NOTES) writeFileSync(process.env.PDF_OUT_NOTES, new Uint8Array(pdf.output('arraybuffer')));
 });
