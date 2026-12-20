@@ -131,6 +131,20 @@ export function createPortsPanel(store: DrawStore, catalog: Catalog) {
     return b;
   }
 
+  /**
+   * Redundância "Portas" com a metade inferior da unidade cheia: escolher uma porta da superior (agora para main) avisa
+   * que a cadeia seguinte obriga a controladora backup + splitter. Só avisa ao selecionar (não ao desselecionar).
+   */
+  function warnUpper(g: number): void {
+    if (store.get().port !== g || store.get().layout.redundancy !== 'ports') return;
+    const r = store.result();
+    const P = Math.max(1, controllerById(catalog, r.controllerId).ports);
+    const half = Math.floor(P / 2);
+    if (g % P < half) return;
+    const m = r.ports.filter((p) => p.backupOf === undefined && p.unit === Math.floor(g / P)).length;
+    if (m === half) toast(`A partir da ${half + 1}.ª cadeia a controladora passa a precisar de uma unidade backup + splitter`);
+  }
+
   function chipBtn(q: number): HTMLButtonElement {
     let b = chipBtns[q];
     if (!b) {
@@ -140,6 +154,7 @@ export function createPortsPanel(store: DrawStore, catalog: Catalog) {
         const g = Number(b?.dataset.port);
         if (!Number.isInteger(g)) return;
         store.selectPort(store.get().port === g ? null : g);
+        warnUpper(g);
       });
       chipBtns[q] = b;
     }
@@ -182,13 +197,16 @@ export function createPortsPanel(store: DrawStore, catalog: Catalog) {
       for (let k = 0; k < PAL_N; k++) b.classList.remove(`c-${k}`);
       b.classList.add(`c-${g % PAL_N}`);
       b.dataset.port = String(g);
-      // Redundância "Portas": a metade superior da unidade é das backups (`P9 ← P1`; ainda sem main: `P9 · backup`).
-      if ((p && p.backupOf !== undefined) || isBackupSlot(pv.ports, g, P, s.layout.redundancy)) {
+      // Redundância "Portas": com menos de metade das portas em main, a metade superior da unidade é das backups
+      // (`P9 ← P1`; ainda sem main: `P9 · backup`, desativadas). Com a inferior cheia as backups mostram-se igual mas
+      // as chips ficam escolhíveis para main (a cadeia seguinte passa a pedir unidade backup + splitter).
+      const slot = isBackupSlot(pv.ports, g, P, s.layout.redundancy);
+      if (slot || (p && p.backupOf !== undefined)) {
         const main = p && p.backupOf !== undefined ? pv.ports[p.backupOf] : undefined;
         t.textContent = main ? `P${q + 1} ← P${main.port + 1}` : `P${q + 1} · backup`;
         b.classList.add('is-backup');
-        b.disabled = true;
-        b.setAttribute('aria-pressed', 'false');
+        b.disabled = slot;
+        b.setAttribute('aria-pressed', String(!slot && s.port === g));
         b.style.setProperty('--pct', String(main && p ? p.pct / 100 : 0));
         continue;
       }

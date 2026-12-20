@@ -50,8 +50,8 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
     );
   }
 
-  // Redundância deduzida das unidades e das portas: 'unit' → units = 2×main sem unitsBackup; 'ports' → backups nas
-  // portas livres da mesma unidade (entradas com `backupOf`) e/ou unidades backup (`backupUnits`, com splitter).
+  // Redundância deduzida das unidades e das portas: 'unit' → units = 2×main sem unitsBackup; 'ports' → backups na
+  // metade superior das portas da mesma unidade (entradas com `backupOf`) e/ou unidades backup (`backupUnits`, com splitter).
   const inUnit = r.ports.filter((p) => p.backupOf !== undefined).length;
   const mainPorts = r.ports.length - inUnit;
   const tilesTxt = k.tilesPerUnit.join('/');
@@ -60,7 +60,7 @@ export function pickingItems(r: ProjectResult, c: Catalog): PickingItem[] {
     ctrlRule = `${k.unitsMain} main + ${k.unitsMain} backup (1:1) · ${tilesTxt} tiles por unidade`;
   } else if (r.backupUnits > 0) {
     ctrlRule = `${k.unitsMain} main + ${plural(r.backupUnits, 'unidade', 'unidades')} backup · ${ctrl.ports} portas cada · ${tilesTxt} tiles`;
-    if (inUnit > 0) ctrlRule += ` · ${inUnit} backup nas portas livres`;
+    if (inUnit > 0) ctrlRule += ` · ${inUnit} backup na metade superior (P${Math.floor(ctrl.ports / 2) + 1}–P${ctrl.ports})`;
   } else if (inUnit > 0) {
     ctrlRule =
       k.unitsMain === 1

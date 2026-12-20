@@ -43,7 +43,7 @@ export function controllerUnits(
   }
 
   // v1.6.0: em 'ports' há 1 unidade backup por main; em 'unit' não há unitsBackup mas o total duplica.
-  // 2.2 (`byUnit` + `backupUnits`): em 'ports' só há unidade backup onde as backups não cabem nas portas livres da unidade.
+  // 2.2 (`byUnit` + `backupUnits`): em 'ports' só há unidade backup onde as backups não cabem na metade superior das portas da unidade.
   const unitsBackup = redunPorts ? (byUnit && backupUnits !== undefined ? backupUnits : unitsMain) : 0;
   const capacityWarn = tt > unitsMain * ctrl.maxTiles;
   const units = redunUnit ? unitsMain * 2 : unitsMain + unitsBackup;

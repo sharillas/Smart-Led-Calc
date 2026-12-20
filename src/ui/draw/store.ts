@@ -296,7 +296,8 @@ export function createDrawStore(
     },
     /**
      * Porta global selecionada na Cablagem (`unit * ctrl.ports + port`), ou `null`. Inválido é ignorado; uma porta backup
-     * (redundância "Portas") também: nada muda e `lastReason` fica `'backup'`.
+     * (redundância "Portas", com menos de metade das portas da unidade em main: ver `isBackupSlot`) também: nada
+     * muda e `lastReason` fica `'backup'`.
      */
     selectPort(g: number | null): void {
       lastReason = null;

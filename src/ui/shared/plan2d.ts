@@ -200,7 +200,7 @@ function drawDiag(r: ProjectResult, fitW: number, mode: 'signal' | 'power'): Dra
       ? `${k.unitsMain}× ${k.ctrl.name}`
       : k.units > k.unitsMain
         ? `${k.unitsMain}× ${k.ctrl.name} main + ${k.units - k.unitsMain} backup`
-        : `${k.unitsMain}× ${k.ctrl.name} · backups nas portas livres`;
+        : `${k.unitsMain}× ${k.ctrl.name} · backups na metade superior (P${Math.floor(k.ctrl.ports / 2) + 1}–P${k.ctrl.ports})`;
     const marksTxt = redundant ? '● início (main) · ▲ fim (backup)' : '● início · ▲ fim do circuito';
     const note = `${plural(nC, 'circuito', 'circuitos')} de sinal · ${marksTxt} · ${units}`;
     return { root, keys, note, label: `Sinal: ${plural(nC, 'circuito', 'circuitos')}, cada cor e número é um circuito`, width: W };

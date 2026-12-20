@@ -72,7 +72,7 @@ export function mountDrawPanel(root: HTMLElement, store: DrawStore, catalog: Cat
     phase.textContent = `${fmt(r.electrical.maxPhaseA, 1)} A`;
     ctrlLbl.textContent = r.controller.ctrl.short ?? r.controller.ctrl.name;
     ctrl.textContent = `${fmtInt(n === 0 ? 0 : r.controller.unitsNeeded)}×`;
-    // Portas ocupadas (main + backups nas portas livres) / portas das unidades main.
+    // Portas ocupadas (main + backups na metade superior das portas) / portas das unidades main.
     portsUsed.textContent = `${fmtInt(r.ports.length)} / ${fmtInt(Math.max(1, r.unitLoad.length) * Math.max(1, r.controller.ctrl.ports))}`;
 
     // A mesma caixa da Calculator (rótulo e sub-linha da ficha vêm do core); sem tiles fica neutra.

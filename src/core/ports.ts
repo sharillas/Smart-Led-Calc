@@ -32,7 +32,7 @@ export type PortAssignment = {
   /** Índices (de entrada) dos circuitos pela ordem global `(unit, port)` das portas main. */
   order: number[];
   unitsMain: number;
-  /** Unidades backup 1:1 (e splitter HDMI/DP) precisas onde as backups não cabem nas portas livres da unidade. */
+  /** Unidades backup 1:1 (e splitter HDMI/DP) precisas onde as backups não cabem na metade superior das portas da unidade. */
   backupUnits: number;
 };
 
@@ -178,8 +178,9 @@ export function assignPorts(
 
 /**
  * A porta global `g` (`unit * P + port`) é lugar de backup? Só com redundância `'ports'`, na metade superior
- * (`port ≥ floor(P / 2)`) de uma unidade cujas main são `≤ half` e estão todas na metade inferior (inclui a unidade
- * ainda vazia). Ocupada ou não por uma backup, não se escolhe para uma cadeia main.
+ * (`port ≥ floor(P / 2)`) de uma unidade com menos de `half` main, todas na metade inferior (inclui a unidade ainda
+ * vazia). Com a metade inferior cheia (`m === half`) a superior passa a escolher-se para main: a cadeia seguinte
+ * faz a unidade precisar de controladora backup + splitter (`backupUnits`).
  */
 export function isBackupSlot(
   ports: Pick<AssignedPort, 'unit' | 'port' | 'backupOf'>[],
@@ -191,7 +192,7 @@ export function isBackupSlot(
   const half = Math.floor(P / 2);
   if (g % P < half) return false;
   const mains = ports.filter((p) => p.backupOf === undefined && p.unit === Math.floor(g / P));
-  return mains.length <= half && mains.every((p) => p.port < half);
+  return mains.length < half && mains.every((p) => p.port < half);
 }
 
 /** Tiles e portas main usadas por unidade main (as backups não contam). */

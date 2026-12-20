@@ -22,7 +22,7 @@ export function screenStructure(tw: number, hM: number, rules: Rules) {
 export type AssembleExtra = {
   /** Atribuição de portas já calculada (circuitos em ordem de entrada = ecrã a ecrã). */
   assign?: PortAssignment;
-  /** Por defeito `true` (regra 2.2: distribuição por unidade e backups nas portas livres vêm da atribuição); `false` = regra 2.1.2 / v1.6.0 (`legacyRouting`). */
+  /** Por defeito `true` (regra 2.2: distribuição por unidade e backups na metade superior das portas vêm da atribuição); `false` = regra 2.1.2 / v1.6.0 (`legacyRouting`). */
   newRule?: boolean;
 };
 

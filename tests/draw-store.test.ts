@@ -825,6 +825,29 @@ test('selectPort ignora portas backup (redundância "Portas") com lastReason bac
   expect(s.get().port).toBe(8);
 });
 
+test('selectPort (4K, Portas): P9 recusada com 7 main, aceite com 8; a 9.ª cadeia em P9 passa a pedir backup unit', () => {
+  const loose = (n: number) => Array.from({ length: n }, (_, k) => 2 * k);
+  const s7 = createDrawStore({ layout: lineLayout(loose(7)) }, null);
+  s7.setRedundancy('ports');
+  expect(s7.result().ports.filter((p) => p.backupOf !== undefined).length).toBe(7);
+  s7.selectPort(8);
+  expect(s7.get().port).toBeNull();
+  expect(s7.lastReason).toBe('backup');
+  const s8 = createDrawStore({ layout: lineLayout(loose(8)) }, null);
+  s8.setRedundancy('ports');
+  expect(s8.result().ports.filter((p) => p.backupOf !== undefined).map((p) => p.port)).toEqual([8, 9, 10, 11, 12, 13, 14, 15]);
+  s8.selectPort(8);
+  expect(s8.get().port).toBe(8);
+  expect(s8.lastReason).toBeNull();
+  // 9.ª cadeia na P9: 9 main, sem backups em-unidade, 1 unidade backup + splitter
+  const s = createDrawStore({ layout: { ...withPorts(loose(9), loose(9).map((i) => [i]), [0, 1, 2, 3, 4, 5, 6, 7, 8]), redundancy: 'ports' } }, null);
+  s.selectPort(8);
+  expect(s.get().port).toBe(8);
+  expect(s.result().ports.filter((p) => p.backupOf === undefined).some((p) => p.port === 8)).toBe(true);
+  expect(s.result().backupUnits).toBe(1);
+  expect(s.result().ports.some((p) => p.backupOf !== undefined)).toBe(false);
+});
+
 test('selectPort: unidade com mais de metade das portas em main (backup unit) deixa escolher a metade superior', () => {
   const cells = Array.from({ length: 9 }, (_, k) => 2 * k); // 9 tiles soltos = 9 cadeias
   const s = createDrawStore({ layout: lineLayout(cells, 16) }, null);

@@ -125,6 +125,48 @@ test('redundância Portas: chips backup "P3 ← P1" (is-backup, desativadas) a s
   }
 });
 
+/** `n` tiles soltos (um ecrã cada) = `n` cadeias automáticas. */
+const loose = (n: number) => Array.from({ length: n }, (_, k) => 2 * k);
+
+test('redundância Portas: com 7 main (< metade) a metade superior são backups desativadas; com 8 (= metade) fica escolhível para main', () => {
+  const m7 = mount(layout(loose(7), { redundancy: 'ports' }));
+  const c7 = m7.chips();
+  expect(c7[7]!.classList.contains('is-free')).toBe(true); // P8 ainda é da metade inferior
+  expect(c7[8]!.textContent).toBe('P9 ← P1');
+  expect(c7[15]!.textContent).toBe('P16 · backup');
+  for (const k of [8, 14, 15]) {
+    expect(c7[k]!.classList.contains('is-backup')).toBe(true);
+    expect(c7[k]!.disabled).toBe(true);
+  }
+  document.body.replaceChildren();
+  const m8 = mount(layout(loose(8), { redundancy: 'ports' }));
+  const c8 = m8.chips();
+  expect(c8[7]!.classList.contains('is-backup')).toBe(false);
+  expect(c8[8]!.textContent).toBe('P9 ← P1'); // a backup atribuída continua a ver-se...
+  for (const k of [8, 15]) {
+    expect(c8[k]!.classList.contains('is-backup')).toBe(true);
+    expect(c8[k]!.disabled).toBe(false); // ...mas já se pode escolher a porta
+  }
+  c8[8]!.click();
+  expect(m8.store.get().port).toBe(8);
+  expect(c8[8]!.getAttribute('aria-pressed')).toBe('true');
+  expect(document.querySelector('.toast__msg')!.textContent).toBe('A partir da 9.ª cadeia a controladora passa a precisar de uma unidade backup + splitter');
+});
+
+test('redundância Portas: o aviso da unidade backup só aparece com a metade inferior cheia', () => {
+  const m = mount(layout(loose(8), { redundancy: 'ports' }));
+  m.chips()[7]!.click(); // P8 é main normal: sem aviso
+  expect(m.store.get().port).toBe(7);
+  expect(document.querySelector('.toast__msg')).toBeNull();
+  m.chips()[8]!.click();
+  expect(document.querySelector('.toast__msg')!.textContent).toContain('9.ª cadeia');
+  document.body.replaceChildren();
+  const ok = mount(layout(loose(7), { redundancy: 'ports' }));
+  ok.chips()[8]!.click(); // com 7 main a P9 é backup (desativada): nada selecionado, sem aviso
+  expect(ok.store.get().port).toBeNull();
+  expect(document.querySelector('.toast__msg')).toBeNull();
+});
+
 test('Repor automático: desativado sem manual; folha de confirmação; Repor apaga o manual e avisa', () => {
   const auto = mount(layout(TWO));
   expect(auto.q<HTMLButtonElement>('#dw-link-reset').textContent).toBe('Repor automático');
