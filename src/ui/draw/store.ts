@@ -373,8 +373,8 @@ export function createDrawStore(
     },
     /**
      * Cablagem: toque (ou passo de um arrasto) no tile `i` com a porta selecionada `state.port`.
-     * `ignored` tile fora da mesa ou vazio. Primeiro toque num ecrã automático: todos os circuitos automáticos desse ecrã
-     * passam a manual, cada um na sua porta atual (uma só entrada no histórico, com o toque), e o tile conta como já ligado.
+     * `ignored` tile fora da mesa ou vazio. O 1.º toque com circuitos automáticos na mesa passa TODOS (todos os ecrãs) a manual,
+     * cada um na sua porta atual (uma só entrada no histórico, com o toque); se o tile era de um ecrã automático conta como já ligado.
      * `cut` tile já ligado trunca o circuito antes dele (no primeiro tile do circuito fica `[i]`; um circuito que ficasse vazio
      * desaparece com a porta; com `port` nulo a porta do circuito cortado passa a selecionada).
      * Tile por ligar, na porta `g` (a selecionada, ou a primeira livre da unidade visível, que passa a selecionada):
@@ -404,16 +404,18 @@ export function createDrawStore(
         const box = screens[p.screen];
         return box ? (p.path ?? []).map((t) => (box.minRow + t.row) * l.cols + box.minCol + t.col) : [];
       };
-      // Primeiro toque num ecrã automático: fotografa todos os circuitos desse ecrã como manuais, cada um na sua porta
-      // (a imagem não muda e nada fica por ligar); depois o tile tocado já está ligado e a regra é a do corte. Recomeçar
-      // no primeiro tile de um circuito deixa `[i]` (corta tudo o que vem depois); noutro tile o corte tira-o e à cauda.
+      // O 1.º toque que encontra circuitos automáticos fotografa TODOS os da mesa (todos os ecrãs) como manuais, cada um
+      // na sua porta global atual: a imagem nunca muda no 1.º toque (o core podia reequilibrar as unidades). Se o tile
+      // tocado era de um ecrã automático já está ligado e a regra é a do corte: no 1.º tile do circuito fica `[i]`
+      // (recomeço), noutro tile o corte tira-o e à cauda.
       const si = screens.findIndex((s) => s.cells.includes(i));
-      const autos = mains.filter((p) => p.screen === si && !p.manual);
-      if (autos.length) {
-        for (const p of autos) {
-          manual.push(cellsOf(p));
-          ports.push(p.unit * P + p.port);
-        }
+      const autos = mains.filter((p) => !p.manual);
+      const touched = autos.some((p) => p.screen === si);
+      for (const p of autos) {
+        manual.push(cellsOf(p));
+        ports.push(p.unit * P + p.port);
+      }
+      if (touched) {
         const ci = manual.findIndex((c) => c.includes(i));
         if (ci >= 0) {
           const c = manual[ci] as number[];
