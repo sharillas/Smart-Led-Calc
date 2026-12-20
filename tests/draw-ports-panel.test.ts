@@ -1,0 +1,142 @@
+import { afterEach, expect, test } from 'vitest';
+import type { Layout } from '../src/core/types';
+import { getCatalog } from '../src/data/catalog';
+import { createPortsPanel } from '../src/ui/draw/ports-panel';
+import { createDrawStore } from '../src/ui/draw/store';
+
+const catalog = getCatalog();
+const layout = (cells: number[], extra: Partial<Layout> = {}): Layout => ({ cols: 24, rows: 12, cells, maxPort: 16, pack: 'h', ...extra });
+/** Dois ecrãs: 3 tiles (P1) e 4 tiles (P2), automáticos. */
+const TWO = [50, 51, 52, 122, 123, 124, 125];
+/** 17 tiles soltos (um ecrã cada), manuais nas portas globais 0…16: Ctrl 1 cheia e 1 porta na Ctrl 2. */
+const LOOSE = [...Array.from({ length: 12 }, (_, k) => 2 * k), 48, 50, 52, 54, 56];
+
+function mount(l: Layout) {
+  const store = createDrawStore({ layout: l, tool: 'link' }, null, catalog);
+  const panel = createPortsPanel(store, catalog);
+  document.body.append(panel.node);
+  const update = () => panel.update(store.get(), store.portsView());
+  update();
+  store.subscribe(update);
+  const q = <T extends Element = HTMLElement>(s: string) => panel.node.querySelector<T & Element>(s) as T;
+  const chips = () => [...panel.node.querySelectorAll<HTMLButtonElement>('.dw-chip')];
+  const tabs = () => [...panel.node.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  return { store, panel, q, chips, tabs };
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+test('Controladora: segmentado com o short de cada controladora; escolher muda o layout', () => {
+  const { store, panel } = mount(layout(TWO));
+  const btns = [...panel.node.querySelectorAll<HTMLButtonElement>('[data-ctrl]')];
+  expect(btns.map((b) => b.textContent)).toEqual(catalog.controllers.map((c) => c.short ?? c.name));
+  expect(panel.node.textContent).toContain('Controladora');
+  expect(btns.find((b) => b.dataset.ctrl === 'mctrl4k')!.getAttribute('aria-pressed')).toBe('true');
+  btns.find((b) => b.dataset.ctrl === 'mx40pro')!.click();
+  expect(store.get().layout.controllerId).toBe('mx40pro');
+  expect(btns.find((b) => b.dataset.ctrl === 'mx40pro')!.getAttribute('aria-pressed')).toBe('true');
+});
+
+test('Redundância: Sem / Portas / Unidade → setRedundancy', () => {
+  const { store, panel } = mount(layout(TWO));
+  const btns = [...panel.node.querySelectorAll<HTMLButtonElement>('[data-red]')];
+  expect(btns.map((b) => b.textContent)).toEqual(['Sem', 'Portas', 'Unidade']);
+  expect(btns[0]!.getAttribute('aria-pressed')).toBe('true');
+  btns[1]!.click();
+  expect(store.get().layout.redundancy).toBe('ports');
+  expect(btns[1]!.getAttribute('aria-pressed')).toBe('true');
+  btns[2]!.click();
+  expect(store.get().layout.redundancy).toBe('unit');
+});
+
+test('chips: uma por porta da unidade com % por porta; is-auto / is-free; cor c-k; sem % nos separadores', () => {
+  const { chips, tabs } = mount(layout(TWO));
+  const c = chips();
+  expect(c.length).toBe(16);
+  expect(c.every((b) => b.tagName === 'BUTTON')).toBe(true);
+  // 3 tiles em 16 por porta = 18,75 % → 19 %; 4 → 25 %.
+  expect(c[0]!.textContent).toBe('P1 · 19 %');
+  expect(c[1]!.textContent).toBe('P2 · 25 %');
+  expect(c[2]!.textContent).toBe('P3 · 0 %');
+  expect(c[0]!.classList.contains('is-auto')).toBe(true);
+  expect(c[0]!.classList.contains('is-manual')).toBe(false);
+  expect(c[2]!.classList.contains('is-free')).toBe(true);
+  expect(c[0]!.classList.contains('c-0')).toBe(true);
+  expect(c[9]!.classList.contains('c-1')).toBe(true);
+  expect(tabs().map((t) => t.textContent)).toEqual(['Ctrl 1 · 2/16 portas']);
+  expect(tabs().some((t) => t.textContent!.includes('%'))).toBe(false);
+});
+
+test('chip: clicar seleciona a porta (aria-pressed) e volta a clicar tira a seleção', () => {
+  const { store, chips } = mount(layout(TWO));
+  chips()[2]!.click();
+  expect(store.get().port).toBe(2);
+  expect(chips()[2]!.getAttribute('aria-pressed')).toBe('true');
+  expect(chips().filter((b) => b.getAttribute('aria-pressed') === 'true').length).toBe(1);
+  chips()[2]!.click();
+  expect(store.get().port).toBeNull();
+  expect(chips()[2]!.getAttribute('aria-pressed')).toBe('false');
+});
+
+test('porta manual is-manual; porta cheia (100 %) is-full', () => {
+  const { chips } = mount(layout([50, 51, 52, 53], { maxPort: 4, manual: [[50, 51, 52, 53]], manualPorts: [1] }));
+  expect(chips()[1]!.textContent).toBe('P2 · 100 %');
+  expect(chips()[1]!.classList.contains('is-manual')).toBe(true);
+  expect(chips()[1]!.classList.contains('is-full')).toBe(true);
+  expect(chips()[0]!.classList.contains('is-free')).toBe(true);
+});
+
+test('separadores por unidade (role tablist): Ctrl 1 · 16/16 portas e Ctrl 2 · 1/16 portas; escolher muda as chips', () => {
+  const manual = LOOSE.map((i) => [i]);
+  const { store, tabs, chips, panel } = mount(layout(LOOSE, { manual, manualPorts: LOOSE.map((_, k) => k) }));
+  expect(panel.node.querySelector('[role="tablist"]')).not.toBeNull();
+  expect(tabs().map((t) => t.textContent)).toEqual(['Ctrl 1 · 16/16 portas', 'Ctrl 2 · 1/16 portas']);
+  expect(tabs()[0]!.getAttribute('aria-selected')).toBe('true');
+  expect(chips()[15]!.textContent).toBe('P16 · 6 %');
+  tabs()[1]!.click();
+  expect(store.get().unit).toBe(1);
+  expect(tabs()[1]!.getAttribute('aria-selected')).toBe('true');
+  expect(chips()[0]!.textContent).toBe('P1 · 6 %');
+  expect(chips()[0]!.classList.contains('is-manual')).toBe(true);
+  expect(chips()[1]!.classList.contains('is-free')).toBe(true);
+  // Porta global da 2.ª unidade: 16 + 1.
+  chips()[1]!.click();
+  expect(store.get().port).toBe(17);
+});
+
+test('redundância Portas: chips backup "P3 ← P1" (is-backup, desativadas) a seguir às main', () => {
+  const { chips } = mount(layout(TWO, { redundancy: 'ports' }));
+  const c = chips();
+  expect(c[2]!.textContent).toBe('P3 ← P1');
+  expect(c[3]!.textContent).toBe('P4 ← P2');
+  for (const b of [c[2]!, c[3]!]) {
+    expect(b.classList.contains('is-backup')).toBe(true);
+    expect(b.disabled).toBe(true);
+  }
+  expect(c[0]!.classList.contains('is-backup')).toBe(false);
+  expect(c[4]!.classList.contains('is-free')).toBe(true);
+});
+
+test('Repor automático: desativado sem manual; folha de confirmação; Repor apaga o manual e avisa', () => {
+  const auto = mount(layout(TWO));
+  expect(auto.q<HTMLButtonElement>('#dw-link-reset').textContent).toBe('Repor automático');
+  expect(auto.q<HTMLButtonElement>('#dw-link-reset').disabled).toBe(true);
+  document.body.replaceChildren();
+  const { store, q } = mount(layout([50, 51], { manual: [[50, 51]], manualPorts: [2] }));
+  const reset = q<HTMLButtonElement>('#dw-link-reset');
+  expect(reset.disabled).toBe(false);
+  reset.click();
+  expect(document.querySelector('.sheet__title')!.textContent).toBe('Repor as ligações automáticas?');
+  expect(document.querySelector('.sheet__text')!.textContent).toBe('O desenho manual dos circuitos perde-se.');
+  expect([...document.querySelectorAll('.sheet button')].map((b) => b.textContent)).toEqual(expect.arrayContaining(['Cancelar', 'Repor']));
+  (document.querySelector('#dw-reset-cancel') as HTMLButtonElement).click();
+  expect(store.get().layout.manual).toEqual([[50, 51]]);
+  reset.click();
+  (document.querySelector('#dw-reset-go') as HTMLButtonElement).click();
+  expect('manual' in store.get().layout).toBe(false);
+  expect('manualPorts' in store.get().layout).toBe(false);
+  expect(reset.disabled).toBe(true);
+  expect(document.querySelector('.toast__msg')!.textContent).toBe('Ligações automáticas repostas');
+});

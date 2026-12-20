@@ -259,7 +259,7 @@ test('Mover com rato desliza mesmo ajustado (sem toque não há página a puxar)
   expect(table.getView().x).toBeLessThan(v1.x);
 });
 
-test('Ligar com histerese: 10 % na célula vizinha não liga, 40 % liga', () => {
+test('Cablagem com histerese: 10 % na célula vizinha não liga, 40 % liga', () => {
   setup({ tool: 'link' });
   store.paint(50, true);
   store.paint(51, true);
@@ -362,7 +362,7 @@ test('cabeçalho: #dw-zoom-in/out/fit e #dw-undo (desativado → ativado após t
   expect(q<HTMLButtonElement>('#dw-undo').disabled).toBe(true);
 });
 
-test('coarse: viewport is-coarse, ferramenta inicial Mover; a 1.ª escolha de Pintar mostra a dica uma vez', () => {
+test('coarse: viewport is-coarse, ferramenta inicial Mover; a 1.ª escolha de Criar mostra a dica uma vez', () => {
   vi.useFakeTimers();
   const st = createDrawStore({}, memStorage(), catalog, { coarse: true });
   mount({ catalog, store: st, coarse: true });
@@ -383,10 +383,10 @@ test('coarse: viewport is-coarse, ferramenta inicial Mover; a 1.ª escolha de Pi
 
 test('dica da mesa vazia: "toca" em toque, "clica" com rato', () => {
   mount({ catalog, store: createDrawStore({}, null, catalog), coarse: true });
-  expect(root.querySelector('.dw-hint')!.textContent).toBe('Mesa vazia — escolhe Pintar e toca nos quadrados.');
+  expect(root.querySelector('.dw-hint')!.textContent).toBe('Mesa vazia — escolhe Criar e toca nos quadrados.');
   root.remove();
   mount({ catalog, store: createDrawStore({}, null, catalog), coarse: false });
-  expect(root.querySelector('.dw-hint')!.textContent).toBe('Mesa vazia — escolhe Pintar e clica nos quadrados.');
+  expect(root.querySelector('.dw-hint')!.textContent).toBe('Mesa vazia — escolhe Criar e clica nos quadrados.');
 });
 
 test('sem coarse: sem is-coarse e sem dica', () => {
@@ -395,4 +395,45 @@ test('sem coarse: sem is-coarse e sem dica', () => {
   expect(root.querySelector('.dw-viewport')!.classList.contains('is-coarse')).toBe(false);
   root.querySelector<HTMLButtonElement>('[data-tool="erase"]')!.click();
   expect(localStorage.getItem('slc.draw.hint')).toBeNull();
+});
+
+// ---- 2.2: Cablagem (cable) com o dedo
+
+test('Cablagem: pointerdown + move com a porta 3 selecionada liga os tiles à porta 3 (manualPorts)', () => {
+  setup({ tool: 'link' });
+  for (const i of [50, 51, 52, 53]) store.paint(i, true);
+  store.selectPort(3);
+  ptr('pointerdown', 1, pos(52));
+  ptr('pointermove', 1, pos(53));
+  ptr('pointerup', 1, pos(53));
+  expect(store.get().layout.manualPorts).toContain(3);
+  const k = store.get().layout.manualPorts!.indexOf(3);
+  expect(store.get().layout.manual![k]).toContain(53);
+  // Um traço = um passo de anular.
+  store.undo();
+  expect(store.get().layout.manual).toBeUndefined();
+});
+
+test('Cablagem: porta cheia a meio do traço avisa uma só vez por traço (onCable full)', () => {
+  const seen: string[] = [];
+  store = createDrawStore(
+    { layout: { cols: 24, rows: 12, cells: [50, 51, 52, 53, 54, 55, 56], maxPort: 4, pack: 'h', manual: [[50, 51]], manualPorts: [0] }, tool: 'link' },
+    null,
+    catalog,
+  );
+  table = createTable(store, { onCable: (res) => seen.push(res) });
+  document.body.append(table.node);
+  mockRect(table.node);
+  table.fit();
+  table.setTool('link');
+  store.selectPort(0);
+  ptr('pointerdown', 1, pos(52));
+  for (const i of [53, 54, 55, 56]) ptr('pointermove', 1, pos(i));
+  ptr('pointerup', 1, pos(56));
+  expect(store.get().layout.manual).toEqual([[50, 51, 52, 53]]);
+  expect(seen.filter((s) => s === 'full')).toEqual(['full']);
+  // Traço seguinte: volta a avisar.
+  ptr('pointerdown', 2, pos(54));
+  ptr('pointerup', 2, pos(54));
+  expect(seen.filter((s) => s === 'full').length).toBe(2);
 });

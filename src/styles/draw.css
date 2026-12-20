@@ -139,27 +139,14 @@
     gap: 6px;
   }
 
+  /* 6 px: com "Cablagem" (2.2) a barra ainda cabe numa linha a 1200 px. */
   .dw-bar .seg__btn {
-    padding-left: 8px;
-    padding-right: 8px;
+    padding-left: 6px;
+    padding-right: 6px;
   }
 }
 
-/* Segunda linha da barra (ferramenta Ligar): Novo circuito, Repor automático e a ajuda. */
-.dw-bar__row {
-  flex: 1 1 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.dw-bar__row[hidden] {
-  display: none;
-}
-
+/* Botão pequeno da barra (Repor automático, no painel da Cablagem). */
 .dw-bar__btn.btn {
   height: 32px;
   padding: 0 12px;
@@ -171,10 +158,6 @@
 .dw-bar__btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-}
-
-.dw-bar__help--link {
-  flex: 1 1 260px;
 }
 
 .dw-seg.seg {
@@ -394,6 +377,8 @@ body.is-drawing {
 }
 
 .dw-cell {
+  /* Âncora das etiquetas pequenas (canto superior esquerdo) e da etiqueta da backup. */
+  position: relative;
   aspect-ratio: 1 / 1;
   min-width: 0;
   margin: 0;
@@ -474,6 +459,125 @@ body.is-drawing {
 
 .dw-cell__n {
   pointer-events: none;
+}
+
+/* Etiqueta pequena no canto superior esquerdo: `P1.3` (Sinal) ou `C4` (Criar). 9 px a 1× (célula de 18 px) e
+   escala com o zoom (está dentro da grelha). Fica por cima das setas (z-index) com um halo na cor do tile. */
+.dw-cell__n--small {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  z-index: 2;
+  /* Rajdhani (estreita): `P1.12` cabe na largura da célula sem tapar a etiqueta do tile vizinho. */
+  font-family: var(--font-display), sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    0 0 2px var(--c, var(--tile)),
+    0 0 1px var(--c, var(--tile));
+}
+
+/* Redundância "Portas": a backup liga ao último tile da cadeia (`← P9`), no canto inferior direito. */
+.dw-cell__bk {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  z-index: 2;
+  padding: 0 1px;
+  border-radius: 2px;
+  background: rgba(12, 15, 20, 0.85);
+  color: var(--text);
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dw-cell__bk:empty {
+  display: none;
+}
+
+/* Setas da vista Sinal: SVG dentro da grelha (mesmo transform), 1 unidade = 1 célula; nunca apanha toques. */
+.dw-wires {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Cor da porta escurecida: lê-se sobre o próprio tile (que tem a cor clara da porta). */
+.dw-wire {
+  fill: none;
+  stroke: rgba(12, 15, 20, 0.85);
+  stroke: color-mix(in srgb, var(--c) 30%, #0c0f14);
+  stroke-width: 0.09;
+  stroke-linecap: round;
+}
+
+.dw-wires__head path {
+  fill: rgba(12, 15, 20, 0.85);
+  fill: color-mix(in srgb, var(--c) 30%, #0c0f14);
+  stroke: none;
+}
+
+/* Réguas de Criar (A–X em cima, 1–12 à esquerda): presas às margens do viewport, seguem o pan/zoom. */
+.dw-ruler {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  pointer-events: none;
+  background: rgba(27, 32, 40, 0.82);
+  color: var(--text2);
+  font-family: var(--font-body), sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.dw-ruler[hidden] {
+  display: none;
+}
+
+.dw-ruler__k {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dw-ruler--top {
+  height: 12px;
+  transform: translateX(var(--dw-x, 0px));
+}
+
+.dw-ruler--top .dw-ruler__k {
+  width: calc(var(--dw-cell, 18px) * var(--dw-s, 1));
+}
+
+.dw-ruler--left {
+  flex-direction: column;
+  width: 12px;
+  transform: translateY(var(--dw-y, 0px));
+}
+
+.dw-ruler--left .dw-ruler__k {
+  height: calc(var(--dw-cell, 18px) * var(--dw-s, 1));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dw-viewport.is-anim .dw-ruler {
+    transition: transform var(--m200) ease-out;
+  }
 }
 
 @media (max-width: 899.98px) {
@@ -922,5 +1026,193 @@ body.is-drawing {
 @media (prefers-reduced-motion: no-preference) {
   .dw-more__sum::before {
     transition: transform var(--m150) var(--ease);
+  }
+}
+
+/* ---- Cablagem: painel de portas por cima da mesa (controladora, redundância, unidades, portas) */
+.dw-ports-wrap[hidden],
+.dw-ports-more[hidden] {
+  display: none;
+}
+
+.dw-ports {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bar);
+}
+
+.dw-ports__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.dw-ports__row #dw-link-reset {
+  margin-left: auto;
+}
+
+.dw-ports__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dw-ports__tab {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text2);
+  font-family: var(--font-body), sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.dw-ports__tab[aria-selected='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--panel2);
+}
+
+.dw-ports__chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 6px;
+}
+
+/* Chip de porta: barra lateral e barra de ocupação (`--pct`) na cor da porta. */
+.dw-chip {
+  position: relative;
+  overflow: hidden;
+  height: 32px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--border2);
+  border-left: 4px solid var(--c, var(--border2));
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font-family: var(--font-body), sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--m150) var(--ease),
+    transform var(--m150) var(--ease);
+}
+
+.dw-chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.dw-chip__bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: var(--pct, 0%);
+  background: var(--c, var(--accent));
+  transition: width var(--m200) var(--ease);
+}
+
+.dw-chip.is-free {
+  border-left-color: var(--border2);
+  color: var(--text2);
+}
+
+/* Automática (serpentina): traço da cor da porta tracejado; manual: cheio. */
+.dw-chip.is-auto {
+  border-left-style: dashed;
+}
+
+.dw-chip.is-full {
+  color: var(--warn-text);
+}
+
+.dw-chip[aria-pressed='true'] {
+  border-color: var(--c, var(--accent));
+  background: var(--panel2);
+  box-shadow: 0 0 0 1px var(--c, var(--accent));
+}
+
+.dw-chip.is-backup {
+  border-left-style: dotted;
+  color: var(--text3);
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .dw-chip,
+  .dw-ports__tab {
+    height: 44px;
+  }
+}
+
+/* Ecrã estreito: o painel num <details> (aberto ao escolher Cablagem), entre a barra e a mesa. */
+.dw-ports-more {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bar);
+}
+
+.dw-ports-more[open] > .dw-more__sum {
+  border-bottom: 1px solid var(--border);
+}
+
+.dw-ports-more[open] > .dw-more__sum::before {
+  transform: rotate(45deg);
+}
+
+.dw-ports-more .dw-ports {
+  border: 0;
+  background: transparent;
+}
+
+@media (max-width: 899.98px) {
+  /* A mesa não pode descer muito: os segmentados encolhem na linha e as chips ficam numa só fila que desliza. */
+  .dw-ports .dw-bar__grp {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .dw-ports .dw-bar__grp .dw-bar__lbl {
+    flex: none;
+    width: 88px;
+  }
+
+  .dw-ports .dw-bar__grp .seg {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .dw-ports .dw-bar__grp .seg__btn {
+    min-width: 0;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+
+  .dw-ports__chips {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    padding-bottom: 2px;
+  }
+
+  .dw-chip {
+    flex: none;
+    min-width: 88px;
+    scroll-snap-align: start;
   }
 }

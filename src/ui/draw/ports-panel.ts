@@ -1,0 +1,173 @@
+import type { Catalog, Redundancy } from '../../core/types';
+import { controllerById } from '../../data/catalog';
+import { cls, el } from '../shared/dom';
+import { openSheet } from '../shared/sheet';
+import { toast } from '../shared/toast';
+import type { DrawState, DrawStore } from './store';
+
+/** Cores de porta (`.c-0…c-7` em draw.css). */
+const PAL_N = 8;
+const REDS: { id: Redundancy; label: string }[] = [
+  { id: 'none', label: 'Sem' },
+  { id: 'ports', label: 'Portas' },
+  { id: 'unit', label: 'Unidade' },
+];
+const CHIP_STATES = ['is-free', 'is-auto', 'is-manual', 'is-full', 'is-backup'];
+
+type PortsView = ReturnType<DrawStore['portsView']>;
+
+/** Segmentado com `aria-pressed` (mesmo aspeto da barra). */
+function seg<T extends string>(key: string, labelId: string, options: { id: T; label: string }[], onPick: (v: T) => void) {
+  const btns = options.map((o) =>
+    el('button', { type: 'button', class: 'seg__btn', [`data-${key}`]: o.id, 'aria-pressed': 'false', onClick: () => onPick(o.id) }, o.label),
+  );
+  const node = el('div', { class: 'seg seg--fit dw-seg', role: 'group', 'aria-labelledby': labelId }, ...btns);
+  return {
+    node,
+    update(v: T): void {
+      options.forEach((o, i) => {
+        const b = btns[i];
+        if (!b) return;
+        b.setAttribute('aria-pressed', String(o.id === v));
+        cls(b, 'seg__btn--on', o.id === v);
+      });
+    },
+  };
+}
+
+/**
+ * Painel da Cablagem (sobre a mesa): controladora, redundância, separadores por unidade (`Ctrl n · usadas/total portas`,
+ * sem %), uma chip por porta da unidade visível (`P1 · 75 %` = tiles na porta ÷ tiles por porta; `P9 ← P1` nas backups)
+ * e `Repor automático` (com confirmação). A porta escolhida é a que o arrasto liga (`store.selectPort`).
+ */
+export function createPortsPanel(store: DrawStore, catalog: Catalog) {
+  const ctrls = seg(
+    'ctrl',
+    'dw-pp-ctrl-lbl',
+    catalog.controllers.map((c) => ({ id: c.id, label: c.short ?? c.name })),
+    (id) => store.setController(id),
+  );
+  const reds = seg('red', 'dw-pp-red-lbl', REDS, (r) => store.setRedundancy(r));
+  const reset = el('button', { type: 'button', id: 'dw-link-reset', class: 'btn dw-bar__btn', onClick: () => askReset() }, 'Repor automático');
+  const tabs = el('div', { class: 'dw-ports__tabs', role: 'tablist', 'aria-label': 'Controladoras' });
+  const chips = el('div', { class: 'dw-ports__chips', role: 'group', 'aria-label': 'Portas' });
+  const node = el(
+    'section',
+    { class: 'dw-ports', 'aria-label': 'Cablagem' },
+    el(
+      'div',
+      { class: 'dw-ports__row' },
+      el('div', { class: 'dw-bar__grp' }, el('span', { class: 'dw-bar__lbl', id: 'dw-pp-ctrl-lbl' }, 'Controladora'), ctrls.node),
+      el('div', { class: 'dw-bar__grp' }, el('span', { class: 'dw-bar__lbl', id: 'dw-pp-red-lbl' }, 'Redundância'), reds.node),
+    ),
+    el('div', { class: 'dw-ports__row' }, tabs, reset),
+    chips,
+  );
+
+  /** Botões reaproveitados entre atualizações (o foco do teclado não se perde ao mudar a %). */
+  const tabBtns: HTMLButtonElement[] = [];
+  const chipBtns: HTMLButtonElement[] = [];
+
+  function askReset(): void {
+    if (!store.get().layout.manual) return;
+    const sheet = openSheet({
+      title: 'Repor as ligações automáticas?',
+      body: el('p', { class: 'sheet__text' }, 'O desenho manual dos circuitos perde-se.'),
+      actions: [
+        { label: 'Cancelar', id: 'dw-reset-cancel', onClick: () => sheet.close() },
+        {
+          label: 'Repor',
+          id: 'dw-reset-go',
+          danger: true,
+          onClick: () => {
+            sheet.close();
+            store.resetManual();
+            toast('Ligações automáticas repostas');
+          },
+        },
+      ],
+    });
+  }
+
+  function tabBtn(u: number): HTMLButtonElement {
+    let b = tabBtns[u];
+    if (!b) {
+      b = el('button', { type: 'button', role: 'tab', class: 'dw-ports__tab', 'data-unit': String(u), onClick: () => store.setUnit(u) });
+      tabBtns[u] = b;
+    }
+    return b;
+  }
+
+  function chipBtn(q: number): HTMLButtonElement {
+    let b = chipBtns[q];
+    if (!b) {
+      const bar = el('span', { class: 'dw-chip__bar', 'aria-hidden': 'true' });
+      b = el('button', { type: 'button', class: 'dw-chip', 'data-q': String(q) }, el('span', { class: 'dw-chip__t' }), bar);
+      b.addEventListener('click', () => {
+        const g = Number(b?.dataset.port);
+        if (!Number.isInteger(g)) return;
+        store.selectPort(store.get().port === g ? null : g);
+      });
+      chipBtns[q] = b;
+    }
+    return b;
+  }
+
+  function update(s: DrawState, pv: PortsView): void {
+    const r = store.result();
+    const ctrl = controllerById(catalog, r.controllerId);
+    const P = Math.max(1, ctrl.ports);
+    ctrls.update(r.controllerId);
+    reds.update(s.layout.redundancy ?? 'none');
+    reset.disabled = !s.layout.manual;
+
+    // Separadores: as unidades com portas, a visível e, com a última cheia, a seguinte (para continuar a cablar).
+    const used = (u: number): number => pv.ports.filter((p) => p.unit === u).length;
+    let n = Math.max(1, pv.units.length, s.unit + 1);
+    if (pv.units.length > 0 && used(pv.units.length - 1) >= P) n = Math.max(n, pv.units.length + 1);
+    const unit = Math.min(s.unit, n - 1);
+    const tbs: HTMLButtonElement[] = [];
+    for (let u = 0; u < n; u++) {
+      const b = tabBtn(u);
+      b.textContent = `Ctrl ${u + 1} · ${used(u)}/${P} portas`;
+      b.setAttribute('aria-selected', String(u === unit));
+      b.tabIndex = u === unit ? 0 : -1;
+      cls(b, 'is-on', u === unit);
+      tbs.push(b);
+    }
+    if (tabs.children.length !== tbs.length || tbs.some((b, k) => tabs.children[k] !== b)) tabs.replaceChildren(...tbs);
+
+    // Chips da unidade visível, por ordem de porta (as backups ficam no seu lugar: a seguir às main).
+    const byPort = new Map(pv.ports.filter((p) => p.unit === unit).map((p) => [p.port, p]));
+    for (let q = 0; q < P; q++) {
+      const b = chipBtn(q);
+      const g = unit * P + q;
+      const p = byPort.get(q);
+      const t = b.firstElementChild as HTMLElement;
+      for (const c of CHIP_STATES) b.classList.remove(c);
+      for (let k = 0; k < PAL_N; k++) b.classList.remove(`c-${k}`);
+      b.classList.add(`c-${g % PAL_N}`);
+      b.dataset.port = String(g);
+      if (p && p.backupOf !== undefined) {
+        const main = pv.ports[p.backupOf];
+        t.textContent = `P${q + 1} ← P${(main?.port ?? 0) + 1}`;
+        b.classList.add('is-backup');
+        b.disabled = true;
+        b.setAttribute('aria-pressed', 'false');
+        b.style.setProperty('--pct', `${p.pct}%`);
+        continue;
+      }
+      const pct = p ? p.pct : 0;
+      t.textContent = `P${q + 1} · ${Math.round(pct)} %`;
+      b.classList.add(!p ? 'is-free' : p.manual ? 'is-manual' : 'is-auto');
+      if (pct >= 100) b.classList.add('is-full');
+      b.disabled = false;
+      b.setAttribute('aria-pressed', String(s.port === g));
+      b.style.setProperty('--pct', `${pct}%`);
+    }
+    const all = Array.from({ length: P }, (_, q) => chipBtn(q));
+    if (chips.children.length !== all.length || all.some((b, k) => chips.children[k] !== b)) chips.replaceChildren(...all);
+  }
+
+  return { node, update };
+}
