@@ -250,11 +250,15 @@ test('normalizeLayout rejeita controllerId, redundancy e manualPorts inválidos'
   bad({ controllerId: 3 });
   bad({ redundancy: 'tudo' });
   bad({ manualPorts: [2] }); // comprimento
-  bad({ manualPorts: [2, 2] }); // duplicadas
   bad({ manualPorts: [2, -1] });
   bad({ manualPorts: [2, 1.5] });
   bad({ manualPorts: 'x' });
   expect(() => normalizeLayout({ ...L(SQ), manualPorts: [1] })).toThrow('Layout inválido'); // sem manual
+});
+
+test('normalizeLayout: porta repetida em manualPorts não é erro, a 2.ª ocorrência passa a null', () => {
+  expect(normalizeLayout(withManual({ manualPorts: [3, 3] })).manualPorts).toEqual([3, null]);
+  expect(normalizeLayout(withManual({ manualPorts: [null, 4] })).manualPorts).toEqual([null, 4]);
 });
 
 test('normalizeLayout descarta manualPorts vazio quando não há manual', () => {
@@ -280,7 +284,7 @@ test('normalizeLayout aceita null em manualPorts (sem porta pedida); duplicadas 
   const ok = normalizeLayout(withManual({ manualPorts: [null, 4] }));
   expect(ok.manualPorts).toEqual([null, 4]);
   expect(normalizeLayout(withManual({ manualPorts: [null, null] })).manualPorts).toEqual([null, null]);
-  expect(() => normalizeLayout(withManual({ manualPorts: [4, 4] }))).toThrow('Layout inválido');
+  expect(normalizeLayout(withManual({ manualPorts: [4, 4] })).manualPorts).toEqual([4, null]); // repetida: 2.ª a null
 });
 
 test('pruneManualPorts: sem manualPorts não os inventa; sem circuitos devolve vazio', () => {

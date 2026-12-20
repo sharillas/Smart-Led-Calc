@@ -108,6 +108,9 @@ export function createDrawStore(
 ) {
   const hasBrand = brandIn(catalog);
   const draft = readDraft(storage, hasBrand);
+  // Rascunho 2.1.x (sem `redundancy`) numa mesa livre: a predefinição passou a "Portas"; num projeto em edição fica ausente
+  // (cai para a redundância do projeto).
+  if (draft.layout && draft.layout.redundancy === undefined && !draft.editing) draft.layout = { ...draft.layout, redundancy: 'ports' };
   const firstBrand = catalog.brands[0]?.id ?? '';
   let state: DrawState = {
     layout: emptyLayout(),
@@ -172,8 +175,43 @@ export function createDrawStore(
     pushPast(before);
   }
 
+  /**
+   * Alinha `manualPorts` com o que o core realmente colocou: um pedido que o core desclassificou (p. ex. porta ≥ metade com
+   * "Portas" e poucas cadeias) passa a `null`, para nunca haver portas repetidas nem pedidos fantasma.
+   */
+  function reconcile(l: Layout, brandId: string): Layout {
+    let cur = l;
+    for (let n = 0; n < 4; n++) {
+      const req = cur.manualPorts;
+      const manual = cur.manual;
+      if (!req || !manual || !req.some((g) => g !== null)) break;
+      const r = resultOf(cur, brandId);
+      const P = Math.max(1, controllerById(catalog, r.controllerId).ports);
+      const screens = detectScreens(cur);
+      const placed = new Map<number, number>();
+      for (const p of r.ports) {
+        const box = screens[p.screen];
+        const t = p.path?.[0];
+        if (p.backupOf !== undefined || !p.manual || !box || !t) continue;
+        placed.set((box.minRow + t.row) * cur.cols + box.minCol + t.col, p.unit * P + p.port);
+      }
+      let changed = false;
+      const next = req.map((g, k) => {
+        if (g === null) return null;
+        const head = manual[k]?.[0];
+        if (head !== undefined && placed.get(head) === g) return g;
+        changed = true;
+        return null;
+      });
+      if (!changed) break;
+      cur = { ...cur, manualPorts: next };
+    }
+    return cur;
+  }
+
   /** `set` de uma mudanca de mesa anulavel: so entra no historico se a mesa mudou de facto. */
-  function setRecorded(p: Partial<DrawState>): void {
+  function setRecorded(p0: Partial<DrawState>): void {
+    const p = p0.layout ? { ...p0, layout: reconcile(p0.layout, p0.brandId ?? state.brandId) } : p0;
     const before = state.layout;
     if (p.layout !== undefined && !sameLayout(before, p.layout)) record(before);
     set(p);
@@ -256,7 +294,12 @@ export function createDrawStore(
     },
     /** Limpar mesa: apaga os tiles e o projeto em edição (a mesa seguinte é um projeto novo). */
     clear(): void {
-      if (state.layout.cells.length || state.editing) setRecorded({ layout: pruned({ ...state.layout, cells: [] }), editing: null });
+      const l = state.layout;
+      if (l.cells.length || state.editing || l.redundancy !== 'ports' || l.controllerId !== undefined) {
+        // Mesa nova: sem tiles, desenho manual, controladora própria; redundância volta à predefinição.
+        const fresh: Layout = { ...emptyLayout(), maxPort: l.maxPort, pack: l.pack };
+        setRecorded({ layout: fresh, editing: null });
+      }
     },
     /** Projeto do Setup que esta mesa edita; fica no rascunho (`#draw` volta a "a editar"). */
     setEditing(editing: DrawEditing | null): void {
@@ -400,6 +443,7 @@ export function createDrawStore(
       const movable =
         sel !== null &&
         !mains.some((p) => p.unit * P + p.port === sel) &&
+        !ports.includes(sel) &&
         !isBackupSlot(r.ports, sel, P, l.redundancy);
 
       const screens = detectScreens(l);
@@ -453,6 +497,7 @@ export function createDrawStore(
       let adopt = false;
       if (g === null) {
         const used = new Set(mains.map((p) => p.unit * P + p.port));
+        for (const q of ports) if (q !== null) used.add(q);
         for (let q = 0; q < P && g === null; q++) if (!used.has(state.unit * P + q)) g = state.unit * P + q;
         if (g === null || g >= MAX_PORT_INDEX) {
           lastReason = 'cap';

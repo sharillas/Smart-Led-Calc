@@ -456,3 +456,18 @@ test('mesa nova sem tocar na redundancia: arranca em Portas e o projeto enviado 
   expect(p.redundancy).toBe('ports');
   expect(p.layout?.redundancy).toBe('ports');
 });
+
+test('rascunho 2.1.2 (sem redundancy) restaurado: Enviar cria o projeto com Portas', async () => {
+  storage.setItem(
+    DRAW_KEY,
+    JSON.stringify({ layout: { cols: 24, rows: 12, cells: ARTBOARD, maxPort: 16, pack: 'h' }, brandId: 'reto', tool: 'link', view: 'sinal', name: 'Velho', editing: null }),
+  );
+  const st = createDrawStore({}, storage, catalog);
+  expect(st.get().layout.redundancy).toBe('ports');
+  const s = openSendToSetup(st.get(), null);
+  type($('#sd-name'), 'Velho');
+  $<HTMLButtonElement>('#sd-go').click();
+  const p = (await s)!;
+  expect(p.redundancy).toBe('ports');
+  expect(p.layout?.redundancy).toBe('ports');
+});

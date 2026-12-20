@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import type { Catalog } from '../src/core/types';
+import { normalizeLayout } from '../src/core/layout';
+import type { Catalog, Layout } from '../src/core/types';
 import { getCatalog } from '../src/data/catalog';
 import { createDrawStore, DRAW_KEY } from '../src/ui/draw/store';
 
@@ -132,7 +133,7 @@ test('rascunho inválido é ignorado', () => {
     JSON.stringify({ layout: { cols: 24, rows: 12, cells: [2, 1], maxPort: 6, pack: 'v' }, brandId: 'nada', tool: 'x', view: 'y', name: 4 }),
   );
   const t = createDrawStore({}, storage).get();
-  expect(t.layout).toEqual({ cols: 24, rows: 12, cells: [1, 2], maxPort: 6, pack: 'v' });
+  expect(t.layout).toEqual({ cols: 24, rows: 12, cells: [1, 2], maxPort: 6, pack: 'v', redundancy: 'ports' });
   expect(t.brandId).toBe('reto');
   expect(t.tool).toBe('paint');
   expect(t.view).toBe('sinal');
@@ -940,4 +941,91 @@ test('cable: um toque que só seleciona a porta (a mesa não muda) não deixa en
   expect(s.get().port).toBe(1);
   expect(s.canUndo()).toBe(false);
   expect(s.undo()).toBe(false);
+});
+
+// ---- Fix wave 2.2: rascunhos 2.1.x e manualPorts sem repetidos ----
+
+/** Forma de um rascunho gravado pela 2.1.2: sem `redundancy`, `controllerId` nem `manualPorts`. */
+const draft212 = (extra: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    layout: { cols: 24, rows: 12, cells: [0, 1, 2], maxPort: 16, pack: 'h' },
+    brandId: 'reto',
+    tool: 'link',
+    view: 'sinal',
+    name: 'Velho',
+    editing: null,
+    ...extra,
+  });
+
+test('rascunho 2.1.2 sem redundancy numa mesa livre restaura com Portas', () => {
+  const mem = memStorage();
+  mem.setItem(DRAW_KEY, draft212());
+  const s = createDrawStore({}, mem);
+  expect(s.get().layout.redundancy).toBe('ports');
+  expect(s.get().layout.cells).toEqual([0, 1, 2]);
+  expect(s.get().tool).toBe('link');
+});
+
+test('rascunho 2.1.2 de um projeto em edição: redundancy fica ausente (cai para a do projeto)', () => {
+  const mem = memStorage();
+  mem.setItem(DRAW_KEY, draft212({ editing: { id: 'p1', name: 'Proj' } }));
+  const s = createDrawStore({}, mem);
+  expect(s.get().layout.redundancy).toBeUndefined();
+});
+
+test('clear() volta à redundância e controladora por defeito e deita fora o desenho manual', () => {
+  const s = createDrawStore({ layout: { ...withPorts([0, 1, 2], [[0, 1, 2]], [2]), redundancy: 'unit', controllerId: 'r5' } }, null);
+  s.clear();
+  const l = s.get().layout;
+  expect(l.cells).toEqual([]);
+  expect(l.redundancy).toBe('ports');
+  expect(l.controllerId).toBeUndefined();
+  expect(l.manual).toBeUndefined();
+  expect(l.manualPorts).toBeUndefined();
+});
+
+test('clear() numa mesa vazia mas com redundância alterada repõe o defeito', () => {
+  const s = createDrawStore({}, null);
+  s.setRedundancy('none');
+  s.clear();
+  expect(s.get().layout.redundancy).toBe('ports');
+});
+
+/** Layout depois de uma ida e volta por JSON (como o rascunho): `normalizeLayout` aceita-o tal e qual, sem portas repetidas. */
+function expectRoundTrips(l: Layout): void {
+  const given = (l.manualPorts ?? []).filter((g): g is number => g !== null);
+  expect(new Set(given).size).toBe(given.length);
+  const back = normalizeLayout(JSON.parse(JSON.stringify(l)));
+  expect(back).toEqual(JSON.parse(JSON.stringify(l)));
+}
+
+test('cabo na P10 com "Sem" e depois "Portas": o pedido desclassificado volta a null (sem repetidos)', () => {
+  const s = createDrawStore({ layout: { ...lineLayout([0, 1, 2]), redundancy: 'none' } }, null);
+  s.selectPort(9);
+  expect(s.cable(0)).toBe('cut'); // 1.º tile de um ecrã automático: fotografa e muda a cadeia para a P10
+  expect(s.get().layout.manualPorts).toEqual([9]);
+  s.setRedundancy('ports');
+  expect(s.get().layout.manualPorts).toEqual([null]);
+  expectRoundTrips(s.get().layout);
+  // Outra cadeia pedida na mesma P10 e a seguir a cabeça da 1.ª mudada para lá: nunca fica 9 duas vezes.
+  s.selectPort(9);
+  s.cable(2);
+  s.cable(0);
+  expectRoundTrips(s.get().layout);
+});
+
+test('9 cadeias com a 9.ª na P9, apagar uma e mover cabeças para P9/P10: sem repetidos e o layout fica válido', () => {
+  const heads = [0, 2, 4, 6, 8, 10, 12, 14, 16];
+  const s = createDrawStore({ layout: { ...withPorts(heads, heads.map((h) => [h]), [0, 1, 2, 3, 4, 5, 6, 7, 8]), redundancy: 'ports' } }, null);
+  expectRoundTrips(s.get().layout);
+  s.paint(0, false); // 8 cadeias: o pedido P9 (>= metade) deixa de ser honrado
+  expect(s.get().layout.manualPorts?.every((g) => g === null || g < 8)).toBe(true);
+  expectRoundTrips(s.get().layout);
+  for (const sel of [8, 9, 8, 10]) {
+    for (const h of heads.slice(1)) {
+      s.set({ port: sel });
+      s.cable(h);
+      expectRoundTrips(s.get().layout);
+    }
+  }
 });

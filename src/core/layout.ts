@@ -242,11 +242,10 @@ export function normalizeLayout(l: unknown): Layout {
     let rawPorts: (number | null)[] | undefined;
     if (o.manualPorts !== undefined) {
       if (!Array.isArray(o.manualPorts) || o.manualPorts.length !== manual.length) return bad();
-      const ports = new Set<number>();
       for (const g of o.manualPorts as unknown[]) {
         if (g === null) continue;
-        if (typeof g !== 'number' || !Number.isInteger(g) || g < 0 || g >= MAX_PORT_INDEX || ports.has(g)) return bad();
-        ports.add(g);
+        // Porta repetida não é erro: `pruneManualPorts` deixa a 1.ª e passa as seguintes a `null`.
+        if (typeof g !== 'number' || !Number.isInteger(g) || g < 0 || g >= MAX_PORT_INDEX) return bad();
       }
       rawPorts = [...(o.manualPorts as (number | null)[])];
     }

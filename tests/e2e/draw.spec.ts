@@ -423,7 +423,7 @@ for (const s of SIZES) {
         localStorage.setItem('slc.draw.hint2', '1');
         localStorage.setItem(
           'slc.draw',
-          JSON.stringify({ layout: { cols: 24, rows: 12, cells: c, maxPort: 16, pack: 'h', manual: [m], manualPorts: [2] }, brandId: 'reto', tool: 'paint', view: 'plano', name: '' }),
+          JSON.stringify({ layout: { cols: 24, rows: 12, cells: c, maxPort: 16, pack: 'h', manual: [m], manualPorts: [2], redundancy: 'none' }, brandId: 'reto', tool: 'paint', view: 'plano', name: '' }),
         );
       },
       [cells, bottom] as const,
