@@ -461,23 +461,62 @@ body.is-drawing {
   pointer-events: none;
 }
 
-/* Etiqueta pequena no canto superior esquerdo: `P1.3` (Sinal) ou `C4` (Criar). 9 px a 1× (célula de 18 px) e
-   escala com o zoom (está dentro da grelha). Fica por cima das setas (z-index) com um halo na cor do tile. */
+/* Etiqueta pequena no canto superior esquerdo: `P1.3` (Sinal) ou `C4` (Criar). Está dentro da grelha (escala com o
+   zoom); o tamanho em px da grelha é max(30 % da célula, 9 px / s até 9 px): 9 px no ecrã de 1× a 1,67× e 30 % da célula
+   daí para cima (não enche o tile quando se amplia); abaixo de 1× encolhe com a mesa. Por cima das setas (z-index), com
+   halo na cor do tile. Rajdhani (estreita) com algarismos tabulares; 4, 5 e 6+ carateres estreitam na horizontal
+   (`is-l4/5/6`) para `P1.2` … `P20.16` caberem na célula a 1× (o pior caso: 9 px numa célula de 18 px). */
 .dw-cell__n--small {
   position: absolute;
   top: 2px;
   left: 3px;
   z-index: 2;
-  /* Rajdhani (estreita): `P1.12` cabe na largura da célula sem tapar a etiqueta do tile vizinho. */
   font-family: var(--font-display), sans-serif;
-  font-size: 9px;
+  font-size: max(calc(var(--dw-cell, 18px) * 0.3), min(9px, calc(9px / var(--dw-s, 1))));
   font-weight: 700;
-  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
   line-height: 1;
   white-space: nowrap;
+  transform-origin: 0 0;
   text-shadow:
     0 0 2px var(--c, var(--tile)),
     0 0 1px var(--c, var(--tile));
+}
+
+/* Medido a 9 px (Rajdhani 700, -0,05em): `P5.8`/`P1.12` 15 px, `P12.1` ~17 px, `P20.16` 21 px; cabem 14,5 px (18 − 3 − folga). */
+.dw-cell__n--small.is-l4 {
+  transform: scaleX(0.94);
+}
+
+.dw-cell__n--small.is-l5 {
+  transform: scaleX(0.8);
+}
+
+.dw-cell__n--small.is-l6 {
+  transform: scaleX(0.66);
+}
+
+/* Várias unidades: `C2` no 1.º tile da cadeia (canto inferior esquerdo); o rótulo completo fica no aria-label. */
+.dw-cell__u {
+  position: absolute;
+  left: 1px;
+  bottom: 1px;
+  z-index: 2;
+  padding: 0 1px;
+  border-radius: 2px;
+  background: rgba(12, 15, 20, 0.85);
+  color: var(--text);
+  font-family: var(--font-display), sans-serif;
+  font-size: max(calc(var(--dw-cell, 18px) * 0.26), min(8px, calc(8px / var(--dw-s, 1))));
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dw-cell__u:empty {
+  display: none;
 }
 
 /* Redundância "Portas": a backup liga ao último tile da cadeia (`← P9`), no canto inferior direito. */
@@ -490,8 +529,9 @@ body.is-drawing {
   border-radius: 2px;
   background: rgba(12, 15, 20, 0.85);
   color: var(--text);
-  font-size: 8px;
-  font-weight: 800;
+  font-family: var(--font-display), sans-serif;
+  font-size: max(calc(var(--dw-cell, 18px) * 0.26), min(8px, calc(8px / var(--dw-s, 1))));
+  font-weight: 700;
   line-height: 1.1;
   white-space: nowrap;
   pointer-events: none;

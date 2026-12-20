@@ -1,6 +1,6 @@
 import { detectScreens } from '../../core/layout';
 import { circuitGlobal, circuitOffsets, circuitPaths } from '../../core/plan-geometry';
-import { coordLabel, portLabel, tileLabel, type PortInfo } from '../../core/ports';
+import { coordLabel, tileLabel, type PortInfo } from '../../core/ports';
 import { LAYOUT_COLS, LAYOUT_ROWS } from '../../core/types';
 import type { ProjectResult } from '../../core/types';
 import { cls, el } from '../shared/dom';
@@ -122,14 +122,16 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
   const cells: HTMLButtonElement[] = [];
   const nums: HTMLSpanElement[] = [];
   const bks: HTMLSpanElement[] = [];
+  const us: HTMLSpanElement[] = [];
   // Chave "classes|aria" por célula; todas começam vazias.
   const cache: string[] = new Array<string>(N).fill('dw-cell|');
-  // Chave da etiqueta (texto, pequena, backup) por célula.
-  const labelCache: string[] = new Array<string>(N).fill('||');
-  /** Etiqueta da vista (Sinal/Power) e backup de cada célula, da última `render`; e as células pintadas. */
+  // Chave da etiqueta (texto, pequena, backup, unidade) por célula.
+  const labelCache: string[] = new Array<string>(N).fill('|||');
+  /** Etiqueta da vista (Sinal/Power), backup e unidade de cada célula, da última `render`; e as células pintadas. */
   const viewText: string[] = new Array<string>(N).fill('');
   const viewSmall: boolean[] = new Array<boolean>(N).fill(false);
   const bkText: string[] = new Array<string>(N).fill('');
+  const unitText: string[] = new Array<string>(N).fill('');
   let painted = new Set<number>();
   let curView: DrawState['view'] = store.get().view;
   const rows: HTMLElement[] = [];
@@ -141,10 +143,12 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
       const i = r * LAYOUT_COLS + c;
       const n = el('span', { class: 'dw-cell__n', 'aria-hidden': 'true' });
       const bk = el('span', { class: 'dw-cell__bk', 'aria-hidden': 'true' });
-      const b = el('button', { type: 'button', role: 'gridcell', class: 'dw-cell', 'data-i': String(i), tabindex: i === 0 ? '0' : '-1', 'aria-label': label(i, false) }, n, bk);
+      const u = el('span', { class: 'dw-cell__u', 'aria-hidden': 'true' });
+      const b = el('button', { type: 'button', role: 'gridcell', class: 'dw-cell', 'data-i': String(i), tabindex: i === 0 ? '0' : '-1', 'aria-label': label(i, false) }, n, bk, u);
       cells.push(b);
       nums.push(n);
       bks.push(bk);
+      us.push(u);
       row.append(b);
     }
     rows.push(row);
@@ -542,20 +546,24 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
       let n = '';
       let small = false;
       let bk = '';
+      let unit = '';
       let extra = '';
       if (x) {
         klass += ' is-on';
         if (state.view === 'plano') {
           if (x.order > stock) klass += ' is-over';
         } else if (state.view === 'sinal') {
-          // Cor e etiqueta da porta (`P1.3`, `C2·P1.3`); sem porta (não acontece com layout) cai para o circuito.
+          // Cor e etiqueta da porta: no tile só `P1.3` (cabe na célula); com várias unidades o `C2` vai num selo à parte
+          // no 1.º tile da cadeia e o rótulo completo (`C2·P1.3`) fica no aria-label. Sem porta cai para o circuito.
           const p = ports?.main.get(x.circuit);
           klass += ` c-${(p ? p.unit * P + p.port : x.circuit) % PAL_N}`;
-          n = p ? tileLabel(p, x.k + 1, unitsMain) : String(x.circuit + 1);
+          n = p ? `P${p.port + 1}.${x.k + 1}` : String(x.circuit + 1);
           small = true;
-          extra = `circuito ${x.circuit + 1}`;
+          if (p && x.start && unitsMain > 1) unit = `C${p.unit + 1}`;
+          // A backup é sempre da mesma unidade: `← P9` basta.
           const b = p && x.last ? ports?.backup.get(p) : undefined;
-          if (b) bk = `← ${portLabel(b, unitsMain)}`;
+          if (b) bk = `← P${b.port + 1}`;
+          extra = `circuito ${x.circuit + 1}${p ? ` · ${tileLabel(p, x.k + 1, unitsMain)}` : ''}${bk ? ` · ${bk}` : ''}`;
         } else {
           klass += ` ph-${x.phase}`;
           n = `L${x.phase + 1}`;
@@ -573,6 +581,7 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
       viewText[i] = n;
       viewSmall[i] = small;
       bkText[i] = bk;
+      unitText[i] = unit;
       const key = `${klass}|${extra}`;
       if (cache[i] === key) continue;
       const b = cells[i];
@@ -593,15 +602,20 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
       const n = coord ? coordLabel(i) : (viewText[i] ?? '');
       const small = coord || (viewSmall[i] ?? false);
       const bk = coord ? '' : (bkText[i] ?? '');
-      const key = `${n}|${small ? 1 : 0}|${bk}`;
+      const unit = coord ? '' : (unitText[i] ?? '');
+      const key = `${n}|${small ? 1 : 0}|${bk}|${unit}`;
       if (labelCache[i] === key) continue;
       const span = nums[i];
       const bkSpan = bks[i];
-      if (!span || !bkSpan) continue;
+      const uSpan = us[i];
+      if (!span || !bkSpan || !uSpan) continue;
       labelCache[i] = key;
       span.textContent = n;
-      span.className = small ? 'dw-cell__n dw-cell__n--small' : 'dw-cell__n';
+      // Rótulos de 4+ carateres (`P1.2`, `P1.12`, `P16.16`) estreitam-se na horizontal para caberem na célula (CSS).
+      const narrow = n.length >= 6 ? ' is-l6' : n.length === 5 ? ' is-l5' : n.length === 4 ? ' is-l4' : '';
+      span.className = small ? `dw-cell__n dw-cell__n--small${narrow}` : 'dw-cell__n';
       bkSpan.textContent = bk;
+      uSpan.textContent = unit;
     }
     cls(node, 'is-create', create);
     rulerTop.hidden = !create;

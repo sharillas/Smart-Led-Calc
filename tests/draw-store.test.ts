@@ -810,3 +810,66 @@ test('selectPort ignora portas backup (redundância "Portas") com lastReason bac
   s.selectPort(1);
   expect(s.get().port).toBe(1);
 });
+
+// ---- Task 3, fix 1: tocar no início de uma cadeia com outra porta livre selecionada muda a cadeia para essa porta
+
+/** Ecrã de 8 tiles em linha com 4 por porta: cadeias automáticas na P1 e na P2. Devolve as células de cada cadeia. */
+function twoChains() {
+  const s = createDrawStore({ layout: lineLayout(row(8), 4) }, null);
+  const chain = (port: number) => s.result().ports.find((p) => p.port === port)!.path!.map((t) => t.row * 24 + t.col);
+  return { s, p1: chain(0), p2: chain(1) };
+}
+
+test('cable: P5 selecionada + toque no início da cadeia da P2 → a cadeia recomeça na P5 (P2 livre); o arrasto acrescenta à P5', () => {
+  const { s, p1, p2 } = twoChains();
+  s.selectPort(4);
+  expect(s.cable(p2[0]!)).toBe('cut');
+  const l = s.get().layout;
+  const k = l.manualPorts!.indexOf(4);
+  expect(k).toBeGreaterThanOrEqual(0);
+  expect(l.manual![k]).toEqual([p2[0]]);
+  expect(l.manualPorts).not.toContain(1);
+  expect(l.manual![l.manualPorts!.indexOf(0)]).toEqual(p1);
+  expect(s.cable(p2[1]!)).toBe('added');
+  expect(s.get().layout.manual![k]).toEqual([p2[0], p2[1]]);
+  const ports = s.result().ports.map((p) => [p.port, p.tiles]);
+  expect(ports).toEqual([
+    [0, 4],
+    [4, 2],
+  ]);
+  // Uma só entrada de histórico por toque: anular duas vezes volta ao automático.
+  s.undo();
+  s.undo();
+  expect(s.get().layout.manual).toBeUndefined();
+});
+
+test('cable: porta selecionada ocupada → o início da cadeia fica na porta dela (como antes)', () => {
+  const { s, p2 } = twoChains();
+  s.selectPort(0);
+  expect(s.cable(p2[0]!)).toBe('cut');
+  const l = s.get().layout;
+  expect(l.manualPorts).toEqual([0, 1]);
+  expect(l.manual![1]).toEqual([p2[0]]);
+});
+
+test('cable: cadeia já manual — início tocado com porta livre selecionada muda de porta; sem porta livre desaparece', () => {
+  const s = createDrawStore({ layout: withPorts(row(4), [[0, 1, 2, 3]], [1]) }, null);
+  s.selectPort(6);
+  expect(s.cable(0)).toBe('cut');
+  expect(s.get().layout.manual).toEqual([[0]]);
+  expect(s.get().layout.manualPorts).toEqual([6]);
+  expect(s.cable(1)).toBe('added');
+  // A porta selecionada é agora a da própria cadeia (ocupada): tocar no início corta como antes.
+  expect(s.cable(0)).toBe('cut');
+  expect(s.get().layout.manual).toBeUndefined();
+});
+
+test('cable: porta backup selecionada não recebe a cadeia', () => {
+  const s = createDrawStore({ layout: { ...withPorts(row(4), [[0, 1, 2, 3]], [0]), redundancy: 'ports' } }, null);
+  // P2 é a backup da P1: selectPort recusa-a, logo a porta continua nula e a cadeia desaparece no corte.
+  s.selectPort(1);
+  expect(s.get().port).toBeNull();
+  s.set({ port: 1 });
+  expect(s.cable(0)).toBe('cut');
+  expect(s.get().layout.manual).toBeUndefined();
+});

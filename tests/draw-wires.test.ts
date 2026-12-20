@@ -81,3 +81,20 @@ test('clear() tira as setas; render seguinte refaz (sem duplicar)', () => {
   w.render(r, detectScreens(layout(TWO)), 1);
   expect(w.node.querySelectorAll('.dw-wire').length).toBe(5);
 });
+
+test('setScale: a cabeça tem ≥ 7 px no ecrã no zoom mínimo (s 0,8) e a 1×; ampliada fica em 0,38 célula', () => {
+  const w = createWires();
+  const width = () => Number(w.node.querySelector('marker')!.getAttribute('markerWidth'));
+  w.setScale(0.8);
+  expect(width() * 18 * 0.8).toBeGreaterThanOrEqual(7);
+  expect([...w.node.querySelectorAll('marker')].every((m) => m.getAttribute('markerHeight') === String(width()))).toBe(true);
+  w.setScale(1);
+  expect(width() * 18).toBeGreaterThanOrEqual(7);
+  w.setScale(3);
+  expect(width()).toBe(WIRE_HEAD);
+  // Teto: nunca mais de 0,6 célula; escalas inválidas não mexem.
+  w.setScale(0.1);
+  expect(width()).toBe(0.6);
+  w.setScale(0);
+  expect(width()).toBe(0.6);
+});

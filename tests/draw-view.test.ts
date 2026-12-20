@@ -99,7 +99,7 @@ test('arrastar pinta 3 células, uma vez cada; Sinal: c-0; em Criar a coordenada
   drag(root, [50, 51, 51, 52]);
   expect(on(root)).toEqual([50, 51, 52]);
   expect(fn).toHaveBeenCalledTimes(3);
-  expect(cell(root, 51).getAttribute('aria-label')).toBe('Tile pintado · coluna 4 linha 3 · circuito 1');
+  expect(cell(root, 51).getAttribute('aria-label')).toBe('Tile pintado · coluna 4 linha 3 · circuito 1 · P1.2');
   // Sinal (defeito): ecrã 3 × 1, coluna par de baixo para cima → início na primeira coluna.
   expect(cell(root, 50).classList.contains('c-0')).toBe(true);
   // 2.2: em Criar cada tile pintado mostra a coordenada (coluna letra, linha número).
@@ -341,7 +341,7 @@ test('aria-label inclui o circuito na vista Sinal e a fase (L1…) na Power; o P
   for (const i of [50, 51, 52, 122, 123, 124]) {
     // O 1.º tile de cada circuito tem o anel (is-start) e o sufixo " · início".
     const start = cell(root, i).classList.contains('is-start') ? ' · início' : '';
-    expect(cell(root, i).getAttribute('aria-label')).toBe(`${base(i)} · circuito ${circ(i)}${start}`);
+    expect(cell(root, i).getAttribute('aria-label')).toBe(`${base(i)} · circuito ${circ(i)} · ${cell(root, i).textContent}${start}`);
   }
   // Células vazias: sem sufixo.
   expect(cell(root, 60).getAttribute('aria-label')).toBe('Vazio · coluna 13 linha 3');
@@ -358,7 +358,7 @@ test('aria-label inclui o circuito na vista Sinal e a fase (L1…) na Power; o P
 
   // Voltar ao Sinal repõe o circuito; apagar um tile tira-lhe o sufixo.
   root.querySelector<HTMLButtonElement>('[data-view="sinal"]')!.click();
-  expect(cell(root, 51).getAttribute('aria-label')).toBe(`${base(51)} · circuito ${circ(51)}`);
+  expect(cell(root, 51).getAttribute('aria-label')).toBe(`${base(51)} · circuito ${circ(51)} · ${cell(root, 51).textContent}`);
   store.paint(50, false);
   expect(cell(root, 50).getAttribute('aria-label')).toBe('Vazio · coluna 3 linha 3');
 });
@@ -394,7 +394,7 @@ test('Cablagem: toque cria circuito na 1.ª porta livre (fica selecionada); tile
   expect(store.get().port).toBe(1);
   expect(cell(root, 52).classList.contains('is-start')).toBe(true);
   expect(cell(root, 52).classList.contains('c-1')).toBe(true);
-  expect(cell(root, 52).getAttribute('aria-label')).toBe('Tile pintado · coluna 5 linha 3 · circuito 2 · início');
+  expect(cell(root, 52).getAttribute('aria-label')).toBe('Tile pintado · coluna 5 linha 3 · circuito 2 · P2.1 · início');
   for (const i of [51, 74]) {
     expect(cell(root, i).classList.contains('is-unlinked')).toBe(true);
     expect(cell(root, i).classList.contains('is-start')).toBe(false);
@@ -674,17 +674,39 @@ test('Sinal em Cablagem: P1.1… pequeno no canto (dw-cell__n--small), is-start 
     });
   }
   expect(new Set(TWO.map((i) => lbl(i).textContent))).toEqual(new Set(['P1.1', 'P1.2', 'P1.3', 'P2.1', 'P2.2', 'P2.3', 'P2.4']));
+  // Uma só unidade: sem selo C1.
+  expect([...root.querySelectorAll('.dw-cell__u')].filter((u) => u.textContent).length).toBe(0);
   // Power mantém L1… (centrado, sem a classe pequena).
   store.setView('power');
   expect(lbl(50).textContent).toBe('L1');
   expect(lbl(50).classList.contains('dw-cell__n--small')).toBe(false);
 });
 
-test('Sinal com 2 unidades: C2·P1.1 no tile da 2.ª controladora', () => {
+test('Sinal com 2 unidades: o tile mostra P1.1 e o 1.º tile da cadeia um selo C1 / C2; o aria-label leva C2·P1.1', () => {
   const store = cablagem(LOOSE, { manual: LOOSE.map((i) => [i]), manualPorts: LOOSE.map((_, k) => k) });
   mountDraw(root, { catalog, store });
-  expect(lbl(0).textContent).toBe('C1·P1.1');
-  expect(lbl(56).textContent).toBe('C2·P1.1');
+  expect(lbl(0).textContent).toBe('P1.1');
+  expect(cell(root, 0).querySelector('.dw-cell__u')!.textContent).toBe('C1');
+  expect(lbl(56).textContent).toBe('P1.1');
+  expect(cell(root, 56).querySelector('.dw-cell__u')!.textContent).toBe('C2');
+  expect(cell(root, 56).getAttribute('aria-label')).toBe('Tile pintado · coluna 9 linha 3 · circuito 17 · C2·P1.1 · início');
+});
+
+test('rótulos estreitam conforme o comprimento: P1.1 (is-l4), P1.12 (is-l5), P16.16 (is-l6); coordenada A1 não', () => {
+  // 16 tiles numa linha (um circuito de 16) + cadeia de 16 na P16.
+  const top = Array.from({ length: 16 }, (_, k) => k);
+  const bottom = Array.from({ length: 16 }, (_, k) => 48 + k);
+  const store = cablagem([...top, ...bottom], { manual: [top, bottom], manualPorts: [0, 15] });
+  mountDraw(root, { catalog, store });
+  expect(lbl(0).textContent).toBe('P1.1');
+  expect(lbl(0).className).toBe('dw-cell__n dw-cell__n--small is-l4');
+  expect(lbl(11).textContent).toBe('P1.12');
+  expect(lbl(11).classList.contains('is-l5')).toBe(true);
+  expect(lbl(63).textContent).toBe('P16.16');
+  expect(lbl(63).classList.contains('is-l6')).toBe(true);
+  store.setTool('paint');
+  expect(lbl(0).textContent).toBe('A1');
+  expect(lbl(0).className).toBe('dw-cell__n dw-cell__n--small');
 });
 
 test('redundância Portas: o último tile da cadeia ganha .dw-cell__bk "← P3"; sem redundância não', () => {
@@ -698,6 +720,7 @@ test('redundância Portas: o último tile da cadeia ganha .dw-cell__bk "← P3";
   const t = main.path![main.path!.length - 1]!;
   const last = (b.minRow + t.row) * 24 + b.minCol + t.col;
   expect(cell(root, last).querySelector('.dw-cell__bk')!.textContent).toBe('← P3');
+  expect(cell(root, last).getAttribute('aria-label')).toMatch(/ · P1\.\d+ · ← P3$/);
   expect([...root.querySelectorAll('.dw-cell__bk')].filter((b) => b.textContent).length).toBe(2);
 });
 

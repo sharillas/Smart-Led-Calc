@@ -11,6 +11,11 @@ export const WIRE_SHORTEN = 0.3;
  * Entre dois tiles vizinhos a seta mede 1 − 2 × 0,3 = 0,4 células, quase toda cabeça: um chevron sobre a fronteira.
  */
 export const WIRE_HEAD = 0.38;
+/** Tamanho mínimo da cabeça no ecrã (px CSS) em zoom pequeno, e o teto em células. */
+export const WIRE_HEAD_MIN_PX = 7.5;
+export const WIRE_HEAD_MAX = 0.6;
+/** Lado da célula a `s = 1` (= `CELL` da mesa). */
+const CELL_PX = 18;
 
 const r2 = (n: number): string => String(Math.round(n * 100) / 100);
 
@@ -83,5 +88,21 @@ export function createWires() {
     layer.replaceChildren();
   }
 
-  return { node, render, clear };
+  /**
+   * Escala atual da mesa (`View.s`): a cabeça nunca fica abaixo de `WIRE_HEAD_MIN_PX` no ecrã (mesa inteira num
+   * telemóvel, `s ≈ 0,8`), nem acima de `WIRE_HEAD_MAX` células.
+   */
+  let head = WIRE_HEAD;
+  function setScale(s: number): void {
+    if (!(s > 0)) return;
+    const h = Math.round(Math.min(WIRE_HEAD_MAX, Math.max(WIRE_HEAD, WIRE_HEAD_MIN_PX / (CELL_PX * s))) * 1000) / 1000;
+    if (h === head) return;
+    head = h;
+    for (const m of markers) {
+      m.setAttribute('markerWidth', String(h));
+      m.setAttribute('markerHeight', String(h));
+    }
+  }
+
+  return { node, render, clear, setScale };
 }

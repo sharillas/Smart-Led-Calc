@@ -376,7 +376,9 @@ export function createDrawStore(
      * `ignored` tile fora da mesa ou vazio. O 1.º toque com circuitos automáticos na mesa passa TODOS (todos os ecrãs) a manual,
      * cada um na sua porta atual (uma só entrada no histórico, com o toque); se o tile era de um ecrã automático conta como já ligado.
      * `cut` tile já ligado trunca o circuito antes dele (no primeiro tile do circuito fica `[i]`; um circuito que ficasse vazio
-     * desaparece com a porta; com `port` nulo a porta do circuito cortado passa a selecionada).
+     * desaparece com a porta; com `port` nulo a porta do circuito cortado passa a selecionada). Toque no 1.º tile de uma
+     * cadeia com outra porta selecionada livre (sem circuito, não backup): a cadeia fica `[i]` já nessa porta (a antiga
+     * fica livre), para o arrasto a refazer lá; com a porta selecionada ocupada fica na porta dela.
      * Tile por ligar, na porta `g` (a selecionada, ou a primeira livre da unidade visível, que passa a selecionada):
      * circuito dessa porta e último tile vizinho de `i` -> `added`; porta cheia (`maxPort`) -> `full` (`lastReason` `cap`);
      * não vizinho -> `jump` (`lastReason` `jump`, nada muda); porta livre -> `started`.
@@ -393,12 +395,28 @@ export function createDrawStore(
         setCircuits(manual, ports);
         return 'cut';
       };
-      const hit = manual.findIndex((c) => c.includes(i));
-      if (hit >= 0) return cutAt(hit);
-
       const r = resultOf(l, state.brandId);
       const P = Math.max(1, controllerById(catalog, r.controllerId).ports);
       const mains = r.ports.filter((p) => p.backupOf === undefined);
+      // Porta selecionada para onde se pode mudar uma cadeia: sem circuito (logo diferente da atual) e não backup.
+      const sel = state.port;
+      const movable =
+        sel !== null &&
+        !mains.some((p) => p.unit * P + p.port === sel) &&
+        !r.ports.some((p) => p.backupOf !== undefined && p.unit * P + p.port === sel);
+
+      const hit = manual.findIndex((c) => c.includes(i));
+      if (hit >= 0) {
+        // Toque no 1.º tile de uma cadeia manual com outra porta livre selecionada: a cadeia recomeça nesse tile, já
+        // na porta selecionada (em vez de desaparecer).
+        if ((manual[hit] as number[])[0] === i && movable && sel !== null) {
+          manual[hit] = [i];
+          ports[hit] = sel;
+          setCircuits(manual, ports);
+          return 'cut';
+        }
+        return cutAt(hit);
+      }
       const screens = detectScreens(l);
       const cellsOf = (p: PortInfo): number[] => {
         const box = screens[p.screen];
@@ -421,6 +439,8 @@ export function createDrawStore(
           const c = manual[ci] as number[];
           const at = c.indexOf(i);
           manual[ci] = at === 0 ? [i] : c.slice(0, at);
+          // Recomeço no 1.º tile com outra porta livre selecionada: a cadeia passa para essa porta (a antiga fica livre).
+          if (at === 0 && movable && sel !== null) ports[ci] = sel;
           setCircuits(manual, ports, state.port === null ? { port: ports[ci] as number } : {});
           return 'cut';
         }

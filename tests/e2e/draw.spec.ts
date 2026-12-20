@@ -58,7 +58,7 @@ for (const s of SIZES) {
     await expect(cell(page, idx(5, 2))).toHaveText('C6');
     await expect(page.locator('.dw-viewport')).toHaveClass(/is-create/);
     await expect(page.locator('.dw-ruler--top')).toBeVisible();
-    await expect(cell(page, idx(5, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 6 · circuito 1 · início');
+    await expect(cell(page, idx(5, 2))).toHaveAttribute('aria-label', 'Tile pintado · coluna 3 linha 6 · circuito 1 · P1.1 · início');
 
     await page.locator('[data-view="power"]').click();
     await expect(cell(page, idx(2, 2))).toHaveText('L1');
@@ -469,6 +469,42 @@ for (const s of SIZES) {
     await page.mouse.move(0, 0);
     await page.waitForTimeout(300);
     await page.screenshot({ path: `tmp/screens/draw-cablagem-${s.width}.png`, fullPage: true });
+
+    // Rótulo "em pequeno": cabe na célula e, ampliado, não passa de ~30 % da altura do tile.
+    const fits = async (i: number) =>
+      cell(page, i).evaluate((c) => {
+        const cb = c.getBoundingClientRect();
+        const lb = c.querySelector('.dw-cell__n')!.getBoundingClientRect();
+        return { h: lb.height / cb.height, inside: lb.right <= cb.right + 0.5 && lb.left >= cb.left };
+      });
+    const big = await fits(idx(3, 2));
+    expect(big.inside).toBe(true);
+    if (s0 >= 2) expect(big.h).toBeLessThanOrEqual(0.36);
+    // Zoom mínimo (mesa inteira): a cabeça da seta continua ≥ 7 px e o rótulo cabe na célula.
+    for (let k = 0; k < 4; k++) await page.locator('#dw-zoom-out').click();
+    await page.waitForTimeout(300);
+    const sMin = Number(await page.locator('.dw-table').evaluate((n) => (n as HTMLElement).style.getPropertyValue('--dw-s')));
+    const head = Number(await page.locator('#dw-arrow-0').getAttribute('markerWidth'));
+    expect(head * 18 * sMin).toBeGreaterThanOrEqual(7);
+    expect((await fits(idx(3, 2))).inside).toBe(true);
+    await page.screenshot({ path: `tmp/screens/draw-cablagem-${s.width}-min.png`, fullPage: true });
+    // Pior caso de largura (o CSS de `is-l4/5/6` com 9 px de letra): todos cabem na célula.
+    for (const [txt, k] of [['P20.16', 'is-l6'], ['P12.1', 'is-l5'], ['P1.12', 'is-l5'], ['P8.8', 'is-l4']] as const) {
+      const ok = await cell(page, idx(3, 3)).evaluate(
+        (c, [t, kk]) => {
+          const n = c.querySelector('.dw-cell__n') as HTMLElement;
+          const keep = [n.textContent, n.className];
+          n.textContent = t;
+          n.className = `dw-cell__n dw-cell__n--small ${kk}`;
+          const inside = n.getBoundingClientRect().right <= c.getBoundingClientRect().right + 0.5;
+          [n.textContent, n.className] = keep as [string, string];
+          return inside;
+        },
+        [txt, k] as const,
+      );
+      expect(ok, txt).toBe(true);
+    }
+    await page.locator('#dw-fit').click();
 
     // Redundância "Portas": as backups ocupam as portas livres mais baixas e o último tile da cadeia mostra a etiqueta.
     await page.locator('.dw-ports [data-red="ports"]').click();

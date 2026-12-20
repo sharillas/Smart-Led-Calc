@@ -93,8 +93,11 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
   const narrowMq = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY) : null;
   const makeToolbar = (compact: boolean) => createToolbar(store, catalog, { onTool: (t) => onTool(t), compact });
   let toolbar = makeToolbar(Boolean(narrowMq?.matches));
+  // Setas: a cabeça acompanha a escala (no zoom mínimo não fica abaixo de 7,5 px).
+  const wires = createWires();
   const table = createTable(store, {
     coarse,
+    view: (v) => wires.setScale(v.s),
     // Cablagem: porta cheia ou tile não adjacente (uma vez por traço; o traço não muda nada nesses tiles).
     onCable: (res) => {
       if (res === 'jump') toast('Tile não adjacente — continua a partir do último tile');
@@ -111,7 +114,6 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     },
   });
   // Setas da vista Sinal: dentro da grelha (mesmo transform), por cima das células, sem apanhar toques.
-  const wires = createWires();
   table.addLayer(wires.node);
   // Painel da Cablagem: por cima da mesa; em ecrã estreito num `<details>` entre a barra e a mesa.
   const ports = createPortsPanel(store, catalog);
