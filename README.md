@@ -60,6 +60,10 @@ Canais:
 - **Picking list** — material por grupo (SCR ecrãs, EST estrutura, CAB cabos, PWR quadro, CTRL controladoras),
   com as regras e quantidades da 1.6.0. Cada item: **✓** separado ou **⚠** em falta (com quantas faltam).
   **Enviar faltas** copia/partilha a lista do que falta.
+- **Controladora e redundância** — num projeto feito no Draw a controladora escolhe-se na *Cablagem* do
+  Draw e aparece só de leitura no formulário ("Escolhida no Draw"); a redundância
+  continua editável. Com redundância *Portas* que precise de uma controladora backup, a picking
+  list acrescenta o item **Splitter HDMI/DP** (um por par main + backup).
 - **Conferir** — só fica ativo com tudo ✓ e zero faltas; regista quem conferiu e o projeto passa a *Pronto*.
   Mexer num item depois disso retira o estado Pronto.
 - **Plano / Sinal / Power** — vistas 2D do projeto: disposição dos ecrãs, ordem dos cabos de sinal por porta
@@ -82,10 +86,10 @@ Canais:
 
 *Ligar: um circuito desenhado à mão no pilar (anel = entrada do cabo); os tiles a cinzento ainda estão por ligar.*
 
-- **A mesa** — 24 × 12 m, 1 quadrado = 1 tile (500 × 500 mm). Pinta-se e apaga-se com clique, arrasto ou
-  toque. Desenhado para portátil, mas usável no telemóvel (ver abaixo).
+- **A mesa** — 24 × 12 m, 1 quadrado = 1 tile (500 × 500 mm). Cria-se (**Criar**) e apaga-se (**Apagar**) com clique, arrasto
+  ou toque. Desenhado para portátil, mas usável no telemóvel (ver abaixo).
 - **No telemóvel** — o Draw abre em **Mover** e com a mesa toda à vista, sem deslize horizontal da página.
-  Um dedo faz o que a ferramenta diz (*Pintar*, *Apagar*, *Ligar* ou, em *Mover*, desliza a mesa); dois dedos
+  Um dedo faz o que a ferramenta diz (*Criar*, *Apagar*, *Cablagem* ou, em *Mover*, desliza a mesa); dois dedos
   deslizam e fazem zoom em qualquer ferramenta, sem pintar nada. **−**, **Ajustar** e **+** (por cima da mesa)
   dão zoom e enquadram o desenho, e **Anular** desfaz o último traço. Marca, tiles por porta e vista ficam
   no painel «Marca, tiles por porta e vista», logo abaixo da mesa. Tocar fora da mesa desliza a página.
@@ -100,15 +104,28 @@ Canais:
   um L para o braço), o circuito termina aí e o tile seguinte começa um circuito novo (nova porta e novo
   PowerCon CE). Da porta da controladora ao primeiro tile vai um cabo de rede de 20 m ou 40 m (6 cabos
   podem ir numa malha de 30/40 m); do tile ao polvo Socapex vai sempre um cabo de 10 m.
-- **Ligar** — desenhar os circuitos à mão, nas vistas *Sinal* e *Power* (que partilham os mesmos
-  circuitos). Toca ou arrasta o dedo de tile em tile pela ordem do cabo: o primeiro tile é onde entra o
-  cabo da porta (anel), só se liga a tiles vizinhos e ao chegar ao limite de tiles por porta começa um
-  circuito novo. Tocar num tile já ligado corta o circuito aí; soltar o dedo depois de um arrasto fecha o
-  circuito; **Novo circuito** começa outro. Os tiles ainda sem circuito ficam a cinzento e o resumo, a
-  picking list e o PDF avisam "N tiles por ligar". A ligação é por ecrã: só os ecrãs em que desenhas
-  circuitos passam a manuais (o resumo diz "ligações manuais em E2, E3"); os outros continuam na
-  serpentina automática, com os seus números de circuito. **Repor automático** volta à serpentina em todos
-  os ecrãs. O desenho manual fica guardado no projeto e viaja no link e no `.ledcalc`.
+- **Criar** — cada tile mostra em pequeno, no canto superior esquerdo, a sua coordenada na mesa (coluna
+  em letra, linha em número: `A1…X12`), com réguas à volta da mesa que acompanham o zoom. Só em Criar:
+  nas outras ferramentas as coordenadas e as réguas não aparecem.
+- **Cablagem** — desenhar a cablagem de sinal como no armazém, nas vistas *Sinal* e *Power* (que
+  partilham os mesmos circuitos). No painel de portas escolhes a **controladora** (a escolha segue para o
+  projeto no Setup) e a **redundância** (*Sem*, *Portas* ou *Unidade*). Com várias unidades há
+  **separadores** `Ctrl 1 · 12/16 portas`; cada porta é uma chip `P3 · 25 %` com a ocupação **dessa
+  porta** (tiles na porta ÷ tiles por porta; não há percentagem por unidade) e a cor do cabo. Escolhe uma
+  porta e arrasta o dedo (ou o rato) a partir do primeiro tile, de tile em tile, só por vizinhos; ao chegar
+  ao limite a porta fica a 100 % e o traço pára com um aviso. Tocar num tile já ligado corta aí: o tile
+  tocado fica como fim da cadeia, o resto cai e podes continuar a arrastar a partir dele. Cada tile mostra
+  `P1.1`, `P1.2`… (porta e ordem, em pequeno no canto superior esquerdo; com várias unidades
+  `C2·P1.3`), o primeiro tem o anel de entrada e as setas dão o sentido do cabo. O primeiro toque num
+  circuito automático fixa nas portas atuais todos os circuitos da mesa (a imagem não muda) e só depois
+  aplica o toque. Os tiles sem porta ficam a cinzento e o resumo, a picking list e o PDF avisam "N tiles
+  por ligar". **Repor automático** (com confirmação) volta à serpentina e às portas por ordem.
+  Com redundância *Portas*, as portas backup são as livres da mesma controladora a seguir às main
+  (MCTRL 4K: P1–P8 main, P9–P16 backup) e cada uma liga ao **último tile** da cadeia da sua main (o tile
+  mostra `← P9`; as chips backup `P9 ← P1` não se escolhem). Se numa unidade sobrarem menos portas
+  livres do que cadeias main, essa unidade ganha uma **controladora backup** e a picking list leva o
+  item **Splitter HDMI/DP** (o sinal do media server ou presentation switcher tem de ser dividido).
+  O desenho fica guardado no projeto e viaja no link e no `.ledcalc`.
 - **Vistas** — *Plano* (os tiles além do stock da marca — a partir do tile stock + 1, pela ordem de
   cablagem — ficam a vermelho), *Sinal* (ordem dos cabos por porta) e *Power* (circuitos por fase).
   O painel mostra os totais e a ficha.
@@ -128,7 +145,10 @@ Canais:
   caixa envolvente**, não pelos tiles pintados.
 - **Compatibilidade** — projetos do Draw usam `schema 2`; a versão 2.0 não os abre (mostra "Versão de
   projeto não suportada"). Os projetos sem desenho (ecrãs medidos no Setup ou na Calculator) continuam
-  `schema 1` e abrem na 2.0.
+  `schema 1` e abrem na 2.0. Na 2.2 os projetos do Draw ganham a controladora e as portas escolhidas;
+  a 2.1.x ignora esses campos (perde-se a porta escolhida, o resto fica). Os projetos com redundância
+  *Portas* são revalidados uma vez: a nova regra de backups pode **reduzir o número de
+  controladoras** (ex.: 8 cadeias numa MCTRL 4K passam de 2 unidades para 1).
 
 ## Stack
 

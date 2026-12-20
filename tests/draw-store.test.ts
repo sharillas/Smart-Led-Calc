@@ -884,3 +884,21 @@ test('cable: porta backup selecionada não recebe a cadeia', () => {
   expect(s.get().layout.manualPorts).toEqual([0]);
   expect(s.get().port).toBe(0);
 });
+
+test('cable: um toque que só seleciona a porta (a mesa não muda) não deixa entrada vazia no histórico', () => {
+  const s = createDrawStore({ layout: withPorts([0, 1, 2, 5, 6], [[0, 1, 2], [5, 6]], [0, 1]) }, null);
+  expect(s.canUndo()).toBe(false);
+  const before = s.get().layout;
+  s.beginStroke();
+  expect(s.cable(2)).toBe('cut'); // fim da cadeia da P1: fica igual, só a porta 1 passa a selecionada
+  s.endStroke();
+  expect(s.get().port).toBe(0);
+  expect(s.get().layout).toEqual(before);
+  expect(s.canUndo()).toBe(false);
+  s.beginStroke();
+  expect(s.cable(6)).toBe('cut'); // idem na P2
+  s.endStroke();
+  expect(s.get().port).toBe(1);
+  expect(s.canUndo()).toBe(false);
+  expect(s.undo()).toBe(false);
+});

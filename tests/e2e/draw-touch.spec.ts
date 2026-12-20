@@ -373,3 +373,32 @@ test.describe('Safari com a barra de URL (390×664)', () => {
     await page.screenshot({ path: 'tmp/screens/draw-cablagem-390.png' });
   });
 });
+
+test('telemóvel 390: faixa das portas por cima da mesa; Controladora e Redundância dentro do details; R5 dá 8 chips', async ({ page }) => {
+  await freshTouchDraw(page);
+  await pickTool(page, 'paint');
+  const cdp = await page.context().newCDPSession(page);
+  await finger(cdp, await Promise.all([2 * 24 + 2, 2 * 24 + 3, 2 * 24 + 4].map((i) => center(page, i))));
+  await expect(page.locator('.dw-cell.is-on')).toHaveCount(3);
+  await pickTool(page, 'link');
+  const strip = page.locator('.dw-ports-wrap.is-compact');
+  await expect(strip).toBeVisible();
+  const sb = await strip.boundingBox();
+  const vp = await page.locator('.dw-viewport').boundingBox();
+  if (!sb || !vp) throw new Error('sem caixa');
+  // Faixa (separadores + chips + Repor) acima da mesa; sem os segmentados dentro dela.
+  expect(sb.y + sb.height).toBeLessThanOrEqual(vp.y + 1);
+  await expect(strip.locator('[data-ctrl], [data-red]')).toHaveCount(0);
+  await expect(strip.locator('.dw-ports [role="tab"]')).toHaveCount(1);
+  await expect(strip.locator('#dw-link-reset')).toBeVisible();
+  // Controladora e Redundância vivem no details inferior.
+  const more = page.locator('details.dw-more');
+  await expect(more.locator('[data-ctrl]')).toHaveCount(3);
+  await expect(more.locator('[data-red]')).toHaveCount(3);
+  await page.locator('[data-ctrl="r5"]').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-ctrl="r5"]')).toBeVisible();
+  await tapUntil(page, '[data-ctrl="r5"]', async () => (await page.locator('[data-ctrl="r5"]').getAttribute('aria-pressed')) === 'true');
+  await expect(page.locator('.dw-chip')).toHaveCount(8);
+  await expect(strip.locator('.dw-chip')).toHaveCount(8);
+});

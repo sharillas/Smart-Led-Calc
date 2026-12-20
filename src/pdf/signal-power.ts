@@ -306,9 +306,9 @@ function backupRanges(pairs: { port: number; of: number }[]): string {
 }
 
 /**
- * Linhas da tabela de sinal, por `r.ports` (as portas escolhidas no Draw): `Pn → E<ecrã> · C<circuito> · <tiles>` por
- * unidade main. Backups da redundância "Portas": nas portas livres da mesma unidade, uma linha `Pm ← Pn` por backup
- * (ou, se não couber nas 2 colunas da página principal, uma nota por unidade `Backups: P9–P16 ← P1–P8`); sem portas
+ * Linhas da tabela de sinal, por `r.ports` (as portas escolhidas no Draw): `Pn  E<ecrã> · C<circuito> · <tiles>` por
+ * unidade main. Backups da redundância "Portas": nas portas livres da mesma unidade, uma linha `Pm  Pn` (sem seta: o glifo falta na fonte do PDF) por backup
+ * (ou, se não couber nas 2 colunas da página principal, uma nota por unidade `Backups: P9-P16  P1-P8`); sem portas
  * livres suficientes há unidades backup, em faixas `BACKUP n …` (espelho 1:1, sem cabos próprios).
  */
 export function signalRows(r: ProjectResult): Row[] {

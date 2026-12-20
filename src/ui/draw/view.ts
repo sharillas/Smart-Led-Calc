@@ -436,6 +436,8 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
   render(store.get());
   // Já está no DOM (medida real): enquadra o rascunho; depois o ResizeObserver da mesa mantém o enquadramento.
   table.fit(false);
+  // Rascunho restaurado já em Cablagem (recarregar a página): traz a mesa à vista como ao escolher a ferramenta.
+  if (store.get().tool === 'link') revealBoard();
   const unsub = store.subscribe(render);
   // Ao cruzar os 900 px a barra refaz-se (as folhas abertas adiam a troca, como no resto da app).
   const stopMq = narrowMq
