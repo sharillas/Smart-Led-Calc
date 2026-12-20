@@ -92,6 +92,7 @@ test('ferramenta Mover: pointerdown/move não pintam; a mesa ganha .is-move (e p
 
 test('arrastar pinta 3 células, uma vez cada; Sinal: c-0; em Criar a coordenada; em Cablagem P1.1 no início do circuito', () => {
   const store = createDrawStore({}, null);
+  store.setRedundancy('none'); // a mesa nova arranca em 'ports' (etiqueta de backup no ultimo tile); aqui interessa so a numeracao
   const fn = vi.fn();
   store.subscribe(fn);
   mountDraw(root, { catalog, store });
@@ -328,6 +329,7 @@ test('arrastar na diagonal pinta um único ecrã ligado (nunca tiles só em cont
 
 test('aria-label inclui o circuito na vista Sinal e a fase (L1…) na Power; o Plano não leva sufixo', () => {
   const store = createDrawStore({}, null);
+  store.setRedundancy('none');
   mountDraw(root, { catalog, store });
   // Dois ecrãs de 3 × 1, um por circuito.
   drag(root, [50, 51, 52]);

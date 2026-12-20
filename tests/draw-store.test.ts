@@ -24,7 +24,7 @@ afterEach(() => vi.useRealTimers());
 test('defeitos: mesa vazia 24 × 12, 16 por porta, primeira marca, Pintar, vista Sinal', () => {
   const s = createDrawStore({}, null);
   const st = s.get();
-  expect(st.layout).toEqual({ cols: 24, rows: 12, cells: [], maxPort: 16, pack: 'h' });
+  expect(st.layout).toEqual({ cols: 24, rows: 12, cells: [], maxPort: 16, pack: 'h', redundancy: 'ports' });
   expect(st.brandId).toBe('reto');
   expect(st.tool).toBe('paint');
   expect(st.view).toBe('sinal');

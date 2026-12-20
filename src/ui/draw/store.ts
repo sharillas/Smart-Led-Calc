@@ -46,7 +46,7 @@ const VIEWS: DrawView[] = ['plano', 'sinal', 'power'];
 const REDUNDANCIES: Redundancy[] = ['none', 'ports', 'unit'];
 
 function emptyLayout(): Layout {
-  return { cols: LAYOUT_COLS, rows: LAYOUT_ROWS, cells: [], maxPort: MAX_PORT_MAX, pack: 'h' };
+  return { cols: LAYOUT_COLS, rows: LAYOUT_ROWS, cells: [], maxPort: MAX_PORT_MAX, pack: 'h', redundancy: 'ports' };
 }
 
 /** Layout com `manual`/`manualPorts` saneados por `pruneManualPorts`; sem circuitos as chaves desaparecem (nunca `manual: []`). */

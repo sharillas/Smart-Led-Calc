@@ -285,7 +285,7 @@ test('telemóvel 390: Cablagem com o dedo — a barra fica na P1; o pilar acresc
   await expect(page.locator('.dw-hint')).toContainText('ligações manuais em E1');
   await expect(page.locator('.dw-chip[data-port="0"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.dw-chip[data-port="0"]')).toHaveClass(/is-manual/);
-  await expect(cell(page, path[3]!)).toHaveText('P1.4');
+  await expect(cell(page, path[3]!)).toHaveText(/^P1\.4/); // mesa nova em Portas: o ultimo tile leva tambem a etiqueta do backup (<- P2)
 
   // Criar: pilar por baixo do fim da barra (mesmo ecrã) — os 3 tiles novos ficam por ligar.
   await pickTool(page, 'paint');
@@ -305,10 +305,10 @@ test('telemóvel 390: Cablagem com o dedo — a barra fica na P1; o pilar acresc
   await expect(page.locator('.dw-cell.is-unlinked')).toHaveCount(0);
   await expect(cell(page, pillar[0]!)).toHaveText('P3.1');
   await expect(cell(page, pillar[0]!)).toHaveClass(/is-start/);
-  await expect(cell(page, pillar[2]!)).toHaveText('P3.3');
+  await expect(cell(page, pillar[2]!)).toHaveText(/^P3\.3/);
   await expect(page.locator('.dw-chip[data-port="2"]')).toHaveText('P3 · 19 %');
-  await expect(page.locator('.dw-chip[data-port="1"]')).toHaveClass(/is-free/);
-  await expect(page.locator('.dw-ports [role="tab"]')).toHaveText(['Ctrl 1 · 2/16 portas']);
+  await expect(page.locator('.dw-chip[data-port="1"]')).toHaveClass(/is-backup/); // com Portas, a P2 (livre) e a porta backup da P1
+  await expect(page.locator('.dw-ports [role="tab"]')).toHaveText(['Ctrl 1 · 4/16 portas']);
   await expect(page.locator('.dw-wires .dw-wire')).toHaveCount(5);
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'tmp/screens/draw-cablagem-touch-390.png', fullPage: true });

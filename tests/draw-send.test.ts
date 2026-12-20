@@ -444,3 +444,15 @@ test('atualizar: checkedBy mantém-se com itens inalterados e limpa-se quando al
   expect(cleared.picking.checkedBy).toBeNull();
   expect(cleared.picking.checkedAt).toBeNull();
 });
+
+test('mesa nova sem tocar na redundancia: arranca em Portas e o projeto enviado fica com Portas', async () => {
+  const st = createDrawStore({}, storage, catalog);
+  expect(st.get().layout.redundancy).toBe('ports');
+  for (const c of ARTBOARD) st.paint(c, true);
+  const s = openSendToSetup(st.get(), null);
+  type($('#sd-name'), 'Nova');
+  $<HTMLButtonElement>('#sd-go').click();
+  const p = (await s)!;
+  expect(p.redundancy).toBe('ports');
+  expect(p.layout?.redundancy).toBe('ports');
+});
