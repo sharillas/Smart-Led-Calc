@@ -194,7 +194,7 @@ test("redundância 'ports': backups na mesma unidade, sem unidade backup", () =>
   const l = L(rect(0, 3, 0, 16));
   const m = computeLayout({ ...input, redundancy: 'ports', layout: l }, cat);
   expect(m.circuits).toEqual([16, 16, 16]);
-  expect(m.ports.map((p) => [p.unit, p.port, p.backupOf])).toEqual([[0, 0, undefined], [0, 1, undefined], [0, 2, undefined], [0, 3, 0], [0, 4, 1], [0, 5, 2]]);
+  expect(m.ports.map((p) => [p.unit, p.port, p.backupOf])).toEqual([[0, 0, undefined], [0, 1, undefined], [0, 2, undefined], [0, 8, 0], [0, 9, 1], [0, 10, 2]]);
   expect(m.backupUnits).toBe(0);
   expect(m.controller).toMatchObject({ portsMain: 3, portsBackup: 3, portsTotal: 6, unitsMain: 1, unitsBackup: 0, units: 1 });
   expect(m.unitLoad).toEqual([{ tiles: 48, ports: 3 }]);
@@ -218,11 +218,13 @@ test('17 circuitos de 8: mínimo de unidades, equilibradas [9,8] (como na v1.6.0
   expect(old.controller).toMatchObject({ unitsMain: 2, chainsPerUnit: [9, 8], tilesPerUnit: [72, 64] });
 });
 
-test('porta manual 12 com redundância "ports" fica em P13; a backup vai para a primeira livre', () => {
+test('porta manual 12 com redundância "ports" (metade superior = backups) conta como automática: P1, backup P9', () => {
   const l: Layout = { ...L([0, 1, 24, 25]), manual: [[0, 1, 25, 24]], manualPorts: [12], redundancy: 'ports' };
   const m = computeLayout({ ...input, layout: l }, cat);
-  expect(m.ports.map((p) => [p.unit, p.port, p.manual, p.backupOf])).toEqual([[0, 0, true, 1], [0, 12, true, undefined]]);
+  expect(m.ports.map((p) => [p.unit, p.port, p.manual, p.backupOf])).toEqual([[0, 0, true, undefined], [0, 8, true, 0]]);
   expect(m.backupUnits).toBe(0);
+  const k: Layout = { ...l, manualPorts: [5] };
+  expect(computeLayout({ ...input, layout: k }, cat).ports.map((p) => [p.unit, p.port, p.backupOf])).toEqual([[0, 5, undefined], [0, 8, 0]]);
 });
 
 test('9 e 12 cadeias com redundância "ports" numa MCTRL 4K: 1 unidade main + 1 backup unit; ctrl:unidades = 2', () => {

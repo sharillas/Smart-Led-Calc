@@ -1,5 +1,6 @@
 import { computeLayout } from '../../core/layout-compute';
 import { detectScreens, normalizeLayout, pruneManualPorts } from '../../core/layout';
+import { isBackupSlot } from '../../core/ports';
 import type { PortInfo, UnitLoad } from '../../core/ports';
 import { LAYOUT_COLS, LAYOUT_ROWS, MAX_PORT_INDEX, MAX_PORT_MAX, MAX_PORT_MIN } from '../../core/types';
 import type { Catalog, Layout, Pack, ProjectResult, Redundancy } from '../../core/types';
@@ -303,7 +304,7 @@ export function createDrawStore(
       if (g !== null) {
         const r = resultOf(state.layout, state.brandId);
         const P = Math.max(1, controllerById(catalog, r.controllerId).ports);
-        if (r.ports.some((p) => p.backupOf !== undefined && p.unit * P + p.port === g)) {
+        if (isBackupSlot(r.ports, g, P, state.layout.redundancy)) {
           lastReason = 'backup';
           return;
         }
@@ -398,7 +399,7 @@ export function createDrawStore(
       const movable =
         sel !== null &&
         !mains.some((p) => p.unit * P + p.port === sel) &&
-        !r.ports.some((p) => p.backupOf !== undefined && p.unit * P + p.port === sel);
+        !isBackupSlot(r.ports, sel, P, l.redundancy);
 
       const screens = detectScreens(l);
       const cellsOf = (p: PortInfo): number[] => {

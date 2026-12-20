@@ -516,11 +516,11 @@ test('tabela de sinal: porta pedida (manualPorts [3]) aparece como P4 na unidade
   expect(text(pdf)).toContain('(P4)');
 });
 
-test('tabela de sinal: 3 cadeias com Portas → P4 ← P1… na mesma unidade e sem faixa BACKUP', () => {
+test('tabela de sinal: 3 cadeias com Portas → P9 ← P1… na mesma unidade e sem faixa BACKUP', () => {
   const rows = signalRows(chainsLayoutResult(3, 'ports'));
   expect(dataRows(rows)).toEqual([
     ['P1', 'E1', 'C1', '16'], ['P2', 'E1', 'C2', '16'], ['P3', 'E1', 'C3', '16'],
-    ['P4 ← P1', 'E1', 'C1', '16'], ['P5 ← P2', 'E1', 'C2', '16'], ['P6 ← P3', 'E1', 'C3', '16'],
+    ['P9 ← P1', 'E1', 'C1', '16'], ['P10 ← P2', 'E1', 'C2', '16'], ['P11 ← P3', 'E1', 'C3', '16'],
   ]);
   expect(bandsOf(rows)).toEqual(['MAIN 1 · NovaStar MCTRL 4K']);
 });

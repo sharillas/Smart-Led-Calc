@@ -1,4 +1,5 @@
 import type { Catalog, Redundancy } from '../../core/types';
+import { isBackupSlot } from '../../core/ports';
 import { controllerById } from '../../data/catalog';
 import { cls, el } from '../shared/dom';
 import { openSheet } from '../shared/sheet';
@@ -181,13 +182,14 @@ export function createPortsPanel(store: DrawStore, catalog: Catalog) {
       for (let k = 0; k < PAL_N; k++) b.classList.remove(`c-${k}`);
       b.classList.add(`c-${g % PAL_N}`);
       b.dataset.port = String(g);
-      if (p && p.backupOf !== undefined) {
-        const main = pv.ports[p.backupOf];
-        t.textContent = `P${q + 1} ← P${(main?.port ?? 0) + 1}`;
+      // Redundância "Portas": a metade superior da unidade é das backups (`P9 ← P1`; ainda sem main: `P9 · backup`).
+      if ((p && p.backupOf !== undefined) || isBackupSlot(pv.ports, g, P, s.layout.redundancy)) {
+        const main = p && p.backupOf !== undefined ? pv.ports[p.backupOf] : undefined;
+        t.textContent = main ? `P${q + 1} ← P${main.port + 1}` : `P${q + 1} · backup`;
         b.classList.add('is-backup');
         b.disabled = true;
         b.setAttribute('aria-pressed', 'false');
-        b.style.setProperty('--pct', String(p.pct / 100));
+        b.style.setProperty('--pct', String(main && p ? p.pct / 100 : 0));
         continue;
       }
       const pct = p ? p.pct : 0;

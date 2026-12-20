@@ -713,7 +713,7 @@ test('rótulos estreitam conforme o comprimento: P1.1 (is-l4), P1.12 (is-l5), P1
   expect(lbl(0).className).toBe('dw-cell__n dw-cell__n--small');
 });
 
-test('redundância Portas: o último tile da cadeia ganha .dw-cell__bk "← P3"; sem redundância não', () => {
+test('redundância Portas: o último tile da cadeia ganha .dw-cell__bk "← P9"; sem redundância não', () => {
   const store = cablagem(TWO);
   mountDraw(root, { catalog, store });
   expect([...root.querySelectorAll('.dw-cell__bk')].filter((b) => b.textContent).length).toBe(0);
@@ -723,8 +723,8 @@ test('redundância Portas: o último tile da cadeia ganha .dw-cell__bk "← P3";
   const b = layoutMod.detectScreens(store.get().layout)[main.screen]!;
   const t = main.path![main.path!.length - 1]!;
   const last = (b.minRow + t.row) * 24 + b.minCol + t.col;
-  expect(cell(root, last).querySelector('.dw-cell__bk')!.textContent).toBe('← P3');
-  expect(cell(root, last).getAttribute('aria-label')).toMatch(/ · P1\.\d+ · ← P3$/);
+  expect(cell(root, last).querySelector('.dw-cell__bk')!.textContent).toBe('← P9');
+  expect(cell(root, last).getAttribute('aria-label')).toMatch(/ · P1\.\d+ · ← P9$/);
   expect([...root.querySelectorAll('.dw-cell__bk')].filter((b) => b.textContent).length).toBe(2);
 });
 

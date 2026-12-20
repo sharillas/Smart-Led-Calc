@@ -806,17 +806,33 @@ test('selectPort/setUnit validam; portsView devolve unidades, cargas e portas', 
 test('selectPort ignora portas backup (redundância "Portas") com lastReason backup', () => {
   const s = createDrawStore({ layout: lineLayout([0, 1, 2, 3]) }, null);
   s.setRedundancy('ports');
-  expect(s.result().ports.map((p) => [p.unit, p.port, p.backupOf])).toEqual([[0, 0, undefined], [0, 1, 0]]);
+  // MCTRL 4K: a backup da P1 fica fixa em P9 (metade superior), não na primeira porta livre
+  expect(s.result().ports.map((p) => [p.unit, p.port, p.backupOf])).toEqual([[0, 0, undefined], [0, 8, 0]]);
   s.selectPort(0);
-  s.selectPort(1);
+  s.selectPort(8); // a backup ocupada
   expect(s.get().port).toBe(0);
   expect(s.lastReason).toBe('backup');
-  s.selectPort(2); // porta livre: aceite, e o motivo anterior limpa-se
-  expect(s.get().port).toBe(2);
-  expect(s.lastReason).toBeNull();
-  s.setRedundancy('none');
-  s.selectPort(1);
+  s.selectPort(12); // toda a metade superior é lugar de backup, mesmo sem backup atribuída
+  expect(s.get().port).toBe(0);
+  expect(s.lastReason).toBe('backup');
+  s.selectPort(1); // P2 está na metade inferior: livre e aceite, e o motivo anterior limpa-se
   expect(s.get().port).toBe(1);
+  expect(s.lastReason).toBeNull();
+  s.selectPort(2);
+  expect(s.get().port).toBe(2);
+  s.setRedundancy('none');
+  s.selectPort(8);
+  expect(s.get().port).toBe(8);
+});
+
+test('selectPort: unidade com mais de metade das portas em main (backup unit) deixa escolher a metade superior', () => {
+  const cells = Array.from({ length: 9 }, (_, k) => 2 * k); // 9 tiles soltos = 9 cadeias
+  const s = createDrawStore({ layout: lineLayout(cells, 16) }, null);
+  s.setRedundancy('ports');
+  expect(s.result().backupUnits).toBe(1);
+  s.selectPort(12);
+  expect(s.get().port).toBe(12);
+  expect(s.lastReason).toBeNull();
 });
 
 // ---- Task 3, fix 1: tocar no início de uma cadeia com outra porta livre selecionada muda a cadeia para essa porta
@@ -875,10 +891,10 @@ test('cable: cadeia já manual — início tocado com porta livre selecionada mu
 
 test('cable: porta backup selecionada não recebe a cadeia', () => {
   const s = createDrawStore({ layout: { ...withPorts(row(4), [[0, 1, 2, 3]], [0]), redundancy: 'ports' } }, null);
-  // P2 é a backup da P1: selectPort recusa-a; mesmo forçada, o início fica na P1 e a P1 passa a selecionada.
-  s.selectPort(1);
+  // P9 é a backup da P1: selectPort recusa-a; mesmo forçada, o início fica na P1 e a P1 passa a selecionada.
+  s.selectPort(8);
   expect(s.get().port).toBeNull();
-  s.set({ port: 1 });
+  s.set({ port: 8 });
   expect(s.cable(0)).toBe('cut');
   expect(s.get().layout.manual).toEqual([[0]]);
   expect(s.get().layout.manualPorts).toEqual([0]);

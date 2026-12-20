@@ -47,9 +47,10 @@ const invalid = (): never => {
  * - Unidades como na v1.6.0: `max(1, ceil(main / ports))` (mais se uma porta pedida cair além), main automáticas
  *   equilibradas entre elas (resto para as primeiras); os pedidos ficam onde pedem (o manual ganha sempre) e os
  *   automáticos ocupam as portas livres mais baixas da sua unidade.
- * - Redundância `'ports'`, por unidade com `m` main: se `ports − m ≥ m`, cada main (por ordem de porta) ganha uma
- *   backup nas portas livres da mesma unidade, por ordem crescente (`backupOf` = índice da main); senão a unidade
- *   conta em `backupUnits` (controladora backup 1:1, sem entradas de backup).
+ * - Redundância `'ports'` (`half = floor(ports / 2)`): main na metade inferior, backups na superior, posições fixas.
+ *   Por unidade com `m ≤ half` main (todas `< half`), a backup da k-ésima main (por ordem de porta) fica em `half + k`
+ *   (`backupOf` = índice da main); com `m > half` a unidade conta em `backupUnits` (controladora backup 1:1, sem
+ *   entradas de backup). Se todas as main cabem (`n ≤ half`): uma só unidade e pedidos manuais `≥ half` ficam automáticos.
  * - `maxPort`: tiles por porta, para `pct = tiles / maxPort` (máx. 100).
  * - `isManual[i]`: o circuito `i` vem de `layout.manual` (com ou sem porta pedida); ausente = manual só se tem porta pedida.
  */
@@ -66,13 +67,22 @@ export function assignPorts(
   const requested = new Set<number>();
   const placed = new Set<number>(); // pedidos que ficam fixos (os outros contam como automáticos)
   const slot = new Array<number | null>(n).fill(null);
+  // Redundância "Portas": metade inferior = main, metade superior (`half…P-1`) = backups, fixas (a backup da k-ésima
+  // main, por ordem de porta, fica em `half + k`; MCTRL 4K: P1–P8 main, P9–P16 backup). Se todas as main cabem na metade
+  // inferior (`n ≤ half`) há uma só unidade e os pedidos manuais `≥ half` contam como automáticos (a porta pedida seria
+  // uma backup); as portas `< half` livres continuam disponíveis para mais main.
+  const half = Math.floor(P / 2);
+  const singleHalf = redundancy === 'ports' && n <= half;
+  const reqPlaced = new Array<boolean>(n).fill(false);
   for (let i = 0; i < n; i++) {
     const g = manualIdx[i];
     if (g === null || g === undefined) continue;
     if (!Number.isInteger(g) || g < 0 || g >= MAX_PORT_INDEX || requested.has(g)) return invalid();
     requested.add(g);
+    if (singleHalf && g >= half) continue; // pedido na metade superior (reservada às backups): automático
     placed.add(g);
     slot[i] = g;
+    reqPlaced[i] = true;
   }
   // Unidades como na v1.6.0: o mínimo que cabe (`ceil(mains / ports)`, mais se uma porta pedida cair numa unidade
   // posterior) e os automáticos equilibrados entre elas (resto para as primeiras); os pedidos ficam fixos.
@@ -125,7 +135,7 @@ export function assignPorts(
         circuit: i,
         tiles,
         pct: pctOf(tiles),
-        manual: isManual?.[i] ?? (manualIdx[i] !== null && manualIdx[i] !== undefined),
+        manual: isManual?.[i] ?? reqPlaced[i] === true,
       };
       return info;
     })
@@ -139,16 +149,15 @@ export function assignPorts(
       const mine = mains.filter((m) => m.unit === u);
       const m = mine.length;
       if (m === 0) continue;
-      if (P - m < m) {
+      // Mais main do que a metade, ou alguma main já na metade superior (só multi-unidade, por pedido manual):
+      // não há lugar fixo para as backups -> controladora backup 1:1.
+      if (m > half || mine.some((x) => x.port >= half)) {
         backupUnits++;
         continue;
       }
-      const used = new Set(mine.map((x) => x.port));
-      const free: number[] = [];
-      for (let q = 0; q < P && free.length < m; q++) if (!used.has(q)) free.push(q);
       mine.forEach((main, k) => {
         entries.push({
-          info: { unit: u, port: free[k] as number, circuit: main.circuit, tiles: main.tiles, pct: main.pct, manual: main.manual },
+          info: { unit: u, port: half + k, circuit: main.circuit, tiles: main.tiles, pct: main.pct, manual: main.manual },
           main,
         });
       });
@@ -165,6 +174,24 @@ export function assignPorts(
     unitsMain,
     backupUnits,
   };
+}
+
+/**
+ * A porta global `g` (`unit * P + port`) é lugar de backup? Só com redundância `'ports'`, na metade superior
+ * (`port ≥ floor(P / 2)`) de uma unidade cujas main são `≤ half` e estão todas na metade inferior (inclui a unidade
+ * ainda vazia). Ocupada ou não por uma backup, não se escolhe para uma cadeia main.
+ */
+export function isBackupSlot(
+  ports: Pick<AssignedPort, 'unit' | 'port' | 'backupOf'>[],
+  g: number,
+  P: number,
+  redundancy: Redundancy | undefined,
+): boolean {
+  if (redundancy !== 'ports') return false;
+  const half = Math.floor(P / 2);
+  if (g % P < half) return false;
+  const mains = ports.filter((p) => p.backupOf === undefined && p.unit === Math.floor(g / P));
+  return mains.length <= half && mains.every((p) => p.port < half);
 }
 
 /** Tiles e portas main usadas por unidade main (as backups não contam). */

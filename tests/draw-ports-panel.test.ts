@@ -109,14 +109,20 @@ test('separadores por unidade (role tablist): Ctrl 1 · 16/16 portas e Ctrl 2 ·
 test('redundância Portas: chips backup "P3 ← P1" (is-backup, desativadas) a seguir às main', () => {
   const { chips } = mount(layout(TWO, { redundancy: 'ports' }));
   const c = chips();
-  expect(c[2]!.textContent).toBe('P3 ← P1');
-  expect(c[3]!.textContent).toBe('P4 ← P2');
-  for (const b of [c[2]!, c[3]!]) {
+  // MCTRL 4K (16 portas): main na metade inferior, backups fixas P9, P10…; P11–P16 também são lugar de backup
+  expect(c[8]!.textContent).toBe('P9 ← P1');
+  expect(c[9]!.textContent).toBe('P10 ← P2');
+  expect(c[10]!.textContent).toBe('P11 · backup');
+  for (const b of [c[8]!, c[9]!, c[10]!, c[15]!]) {
     expect(b.classList.contains('is-backup')).toBe(true);
     expect(b.disabled).toBe(true);
   }
   expect(c[0]!.classList.contains('is-backup')).toBe(false);
-  expect(c[4]!.classList.contains('is-free')).toBe(true);
+  // P3…P8 continuam livres e escolhíveis para mais main
+  for (const k of [2, 3, 7]) {
+    expect(c[k]!.classList.contains('is-free')).toBe(true);
+    expect(c[k]!.disabled).toBe(false);
+  }
 });
 
 test('Repor automático: desativado sem manual; folha de confirmação; Repor apaga o manual e avisa', () => {
