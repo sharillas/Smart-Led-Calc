@@ -1,5 +1,6 @@
 import '../../styles/plan2d.css';
 import { circuitGlobal, circuitOffsets, circuitPaths, DIAG_PAL, isMasked, MIN_TILE_PX, PHASE_COLORS, planGeometry, screenTiles, SOFT_PAPER, type RGB } from '../../core/plan-geometry';
+import { portLabel } from '../../core/ports';
 import type { ProjectResult } from '../../core/types';
 import { el, svg } from './dom';
 import { fmt, fmtInt, plural } from './format';
@@ -117,6 +118,8 @@ function drawDiag(r: ProjectResult, fitW: number, mode: 'signal' | 'power'): Dra
   const W = Math.max(fitW, Math.ceil(maxTw * s0 + 2 * PAD));
   const offsets = circuitOffsets(r.screens);
   const phases = r.electrical.phases;
+  // Porta main de cada circuito (índice global), para a etiqueta do primeiro tile no Sinal.
+  const mainPort = new Map(r.ports.filter((p) => p.backupOf === undefined).map((p) => [p.circuit, p] as const));
   const H = PAD + r.screens.reduce((a, s) => a + HEAD + s.th * s0 + GAP, 0);
   const root = svg('svg', { class: `plan2d__svg plan2d__svg--${mode}`, width: n2(W), height: n2(H), viewBox: `0 0 ${n2(W)} ${n2(H)}`, 'aria-hidden': 'true' });
   const fs = n2(Math.max(10, Math.min(13, s0 * 0.48)));
@@ -168,8 +171,13 @@ function drawDiag(r: ProjectResult, fitW: number, mode: 'signal' | 'power'): Dra
       if (path.length > 1) {
         wires.append(svg('polyline', { class: mode === 'signal' ? 'wire' : `wire wire--ph-${ph}`, points: path.map((p) => `${n2(cx(p.col))},${n2(cy(p.row))}`).join(' ') }));
       }
-      const label = svg('text', { class: mode === 'signal' ? 'lbl-c' : 'lbl-ce', x: n2(cx(first.col)), y: n2(cy(first.row)), 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': fs });
-      label.textContent = mode === 'signal' ? String(c + 1) : `CE${c + 1}`;
+      // Sinal: etiqueta da porta (`P3`, `C2·P3` com várias unidades) no primeiro tile; sem porta (não deve acontecer) o nº do circuito.
+      const port = mode === 'signal' ? mainPort.get(c) : undefined;
+      const text = mode === 'signal' ? (port ? portLabel(port, r.unitLoad.length) : String(c + 1)) : `CE${c + 1}`;
+      // Etiquetas longas (`C2·P12`) encolhem para caber no marcador do primeiro tile.
+      const size = mode === 'signal' ? n2(Math.max(6, Math.min(Number(fs), (Number(fs) * 2.6) / Math.max(2, text.length)))) : fs;
+      const label = svg('text', { class: mode === 'signal' ? 'lbl-c' : 'lbl-ce', x: n2(cx(first.col)), y: n2(cy(first.row)), 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': size });
+      label.textContent = text;
       if (mode === 'signal') {
         const rad = n2(Math.max(5, s0 * 0.42));
         marks.append(svg('circle', { class: 'mk mk--start', cx: n2(cx(first.col)), cy: n2(cy(first.row)), r: rad }));
@@ -187,8 +195,12 @@ function drawDiag(r: ProjectResult, fitW: number, mode: 'signal' | 'power'): Dra
   if (mode === 'signal') {
     const k = r.controller;
     const redundant = k.portsBackup > 0 || k.units > k.unitsMain;
-    const keys = r.circuits.map((n, c) => key(swatch(DIAG_PAL[c % DIAG_PAL.length]!), `C${c + 1} · ${plural(n, 'tile', 'tiles')}`));
-    const units = redundant ? `${k.unitsMain}× ${k.ctrl.name} main + ${k.units - k.unitsMain} backup` : `${k.unitsMain}× ${k.ctrl.name}`;
+    const keys = r.circuits.map((n, c) => key(swatch(DIAG_PAL[c % DIAG_PAL.length]!), `${mainPort.has(c) ? `${portLabel(mainPort.get(c)!, r.unitLoad.length)} · ` : ''}C${c + 1} · ${plural(n, 'tile', 'tiles')}`));
+    const units = !redundant
+      ? `${k.unitsMain}× ${k.ctrl.name}`
+      : k.units > k.unitsMain
+        ? `${k.unitsMain}× ${k.ctrl.name} main + ${k.units - k.unitsMain} backup`
+        : `${k.unitsMain}× ${k.ctrl.name} · backups nas portas livres`;
     const marksTxt = redundant ? '● início (main) · ▲ fim (backup)' : '● início · ▲ fim do circuito';
     const note = `${plural(nC, 'circuito', 'circuitos')} de sinal · ${marksTxt} · ${units}`;
     return { root, keys, note, label: `Sinal: ${plural(nC, 'circuito', 'circuitos')}, cada cor e número é um circuito`, width: W };

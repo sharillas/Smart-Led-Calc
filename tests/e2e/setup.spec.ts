@@ -141,13 +141,13 @@ async function seedProjects(page: Page): Promise<void> {
     const traulux = cat.brands[0].id;
     const flex = (cat.brands.find((b: { name: string }) => /flex/i.test(b.name)) ?? cat.brands[1]).id;
 
-    const pronto = newProject({ name: 'Feira Nacional — Santarém', client: 'CNEMA', eventDate: '2027-01-09', brandId: flex, screens: [{ wM: 4, hM: 2 }, { wM: 3, hM: 2 }], source: { kind: 'file', at: '2026-12-10T10:00:00Z' } });
+    const pronto = newProject({ name: 'Feira Nacional — Santarém', client: 'CNEMA', eventDate: '2027-01-09', brandId: flex, screens: [{ wM: 4, hM: 2 }, { wM: 3, hM: 2 }], routing: 4, source: { kind: 'file', at: '2026-12-10T10:00:00Z' } });
     const all = Object.fromEntries(keysOf(pronto).map((k: string) => [k, { status: 'done' }]));
     await saveProject({ ...pronto, picking: { items: all, checkedBy: 'Rui', checkedAt: '2026-12-11T10:00:00Z' } });
     await wait();
-    await saveProject(newProject({ name: 'Gala Smartchoice — Porto', client: 'Smartchoice', eventDate: '2027-01-22', brandId: traulux, screens: [{ wM: 5, hM: 3 }], source: { kind: 'calculator', at: '2026-12-15T10:00:00Z' } }));
+    await saveProject(newProject({ name: 'Gala Smartchoice — Porto', client: 'Smartchoice', eventDate: '2027-01-22', brandId: traulux, screens: [{ wM: 5, hM: 3 }], routing: 4, source: { kind: 'calculator', at: '2026-12-15T10:00:00Z' } }));
     await wait();
-    const curso = newProject({ name: 'IAPMEI Batalha 2026', client: 'IAPMEI', eventDate: '2027-01-14', brandId: traulux, screens: [{ wM: 6, hM: 3.5 }, { wM: 3, hM: 2 }, { wM: 3, hM: 2 }], source: { kind: 'link', at: '2026-12-16T10:00:00Z' } });
+    const curso = newProject({ name: 'IAPMEI Batalha 2026', client: 'IAPMEI', eventDate: '2027-01-14', brandId: traulux, screens: [{ wM: 6, hM: 3.5 }, { wM: 3, hM: 2 }, { wM: 3, hM: 2 }], routing: 4, source: { kind: 'link', at: '2026-12-16T10:00:00Z' } });
     const ks = keysOf(curso);
     const items: Record<string, unknown> = {};
     ks.slice(0, 8).forEach((k: string) => (items[k] = { status: 'done' }));
@@ -202,8 +202,8 @@ test('picking list 390×844: lista, falta com 2, persistência e rodapé acima d
   await expect(page.locator('.pl-title')).toHaveText('IAPMEI Batalha 2026');
   await expect(page.locator('.pl-meta')).toHaveText(/^14\/01\/2027 · 3 ecrãs · \d+ tiles · .+ · Chão$/);
   await expect(page.locator('[role="tab"][aria-selected="true"]')).toHaveText('Lista');
-  await expect(page.locator('.item:not(.item--warn)')).toHaveCount(14);
-  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 8 de 14 · 1 em falta');
+  await expect(page.locator('.item:not(.item--warn)')).toHaveCount(15);
+  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 8 de 15 · 1 em falta');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   // Alvos de toque ≥ 44 px.
@@ -229,14 +229,14 @@ test('picking list 390×844: lista, falta com 2, persistência e rodapé acima d
   await expect(caixas).toHaveClass(/item--falta/);
   await expect(caixas.locator('.item__miss')).toHaveText('2');
   await expect(caixas.locator('.item__fsep')).toHaveText(/^separados \d+ de \d+$/);
-  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 7 de 14 · 2 em falta');
+  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 7 de 15 · 2 em falta');
   await settle(page);
   await page.screenshot({ path: 'tmp/screens/setup-falta-390.png' });
 
   // Persistência: recarregar mantém o estado.
   await page.reload();
   await expect(page.locator('.item[data-key="scr:caixas"] .item__miss')).toHaveText('2');
-  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 7 de 14 · 2 em falta');
+  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 7 de 15 · 2 em falta');
 
   // Separadores com teclado.
   await page.locator('#pl-tab-lista').focus();
@@ -253,14 +253,14 @@ test('picking list 1280×800 e conferir', async ({ page }) => {
   await seedProjects(page);
   await page.reload();
   await page.locator('.pcard', { hasText: 'IAPMEI Batalha 2026' }).click();
-  await expect(page.locator('.item:not(.item--warn)')).toHaveCount(14);
+  await expect(page.locator('.item:not(.item--warn)')).toHaveCount(15);
   await settle(page);
   await page.screenshot({ path: 'tmp/screens/setup-list-tab-1280.png' });
 
   // Tudo separado → Conferir → nome → "Conferido ✓ por …".
   const pending = page.locator('.item:not(.item--warn):not(.item--done) [data-act="done"]');
   while ((await pending.count()) > 0) await pending.first().click();
-  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 14 de 14');
+  await expect(page.locator('.pl-prog__txt')).toHaveText('separados 15 de 15');
   await page.locator('#pl-conferir').click();
   await expect(dialog(page)).toBeVisible();
   await page.locator('#pc-name').fill('Rui');
@@ -330,7 +330,7 @@ test('Setup largo 1280×800: painel dividido, selecionar um projeto sem remontar
   expect(Math.abs(foot.y + foot.height - (mainPane.y + mainPane.height))).toBeLessThanOrEqual(1);
   // Marcar um item atualiza o cartão na lista sem a remontar.
   await page.locator('.item:not(.item--warn):not(.item--done):not(.item--falta) [data-act="done"]').first().click();
-  await expect(page.locator(`.pcard[data-id="${id}"] .pcard__done`)).toHaveText('Separado 9 / 14');
+  await expect(page.locator(`.pcard[data-id="${id}"] .pcard__done`)).toHaveText('Separado 9 / 15');
   await expect(page.locator('.setup-split__list .setup[data-mark="1"]')).toHaveCount(1);
   await expect(page.locator('.pcard[aria-current="page"]')).toHaveAttribute('data-id', id);
   // Pesquisa com 44 px de altura na lista estreita.
@@ -456,12 +456,12 @@ test('plano, sinal e power 390×844', async ({ page }) => {
     const { getProject } = await imp('/src/storage/projects.ts');
     const p = await getProject(location.hash.split('/')[1] ?? '');
     const res = compute(p, getCatalog());
-    return { tt: res.tt as number, circuits: res.circuits as number[], phases: res.electrical.phases as number[] };
+    return { tt: res.tt as number, circuits: res.circuits as number[], phases: res.electrical.phases as number[], ports: res.ports as { port: number; backupOf?: number }[] };
   });
   await expect(sinal.locator('rect.tile')).toHaveCount(r.tt);
   await expect(sinal.locator('.mk--start')).toHaveCount(r.circuits.length);
-  await expect(sinal.locator('.lbl-c')).toHaveText(r.circuits.map((_, i) => String(i + 1)));
-  await expect(sinal.locator('.plan2d__key')).toHaveText(r.circuits.map((n, i) => `C${i + 1} · ${n} tiles`));
+  await expect(sinal.locator('.lbl-c')).toHaveText(r.ports.filter((p) => p.backupOf === undefined).map((p) => 'P' + (p.port + 1)));
+  await expect(sinal.locator('.plan2d__key')).toHaveText(r.circuits.map((n, i) => `P${i + 1} · C${i + 1} · ${n} tiles`));
   const minTile = await sinal.locator('rect.tile').first().evaluate((t) => t.getBoundingClientRect().width);
   expect(minTile).toBeGreaterThanOrEqual(14);
   await settle(page);

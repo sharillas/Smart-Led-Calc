@@ -85,7 +85,9 @@ test('composite-ports (chão): 14 itens na ordem, stacks sim, spens não; avisos
   const g = golden('composite-ports').output;
   const { r, items } = run('composite-ports');
   const normal = items.filter((x) => !x.warn);
-  expect(normal.map((x) => x.key)).toEqual(KEYS_CHAO);
+  // Redundância por portas com mais cadeias do que portas livres: unidade backup, logo o splitter HDMI/DP (2.2).
+  expect(r.backupUnits).toBeGreaterThan(0);
+  expect(normal.map((x) => x.key)).toEqual([...KEYS_CHAO, 'ctrl:splitter']);
   expect(byKey(items, 'est:stacks')).toBeDefined();
   expect(byKey(items, 'est:spens')).toBeUndefined();
   expect(byKey(items, 'scr:tiles')!.rule).toBe('2×6 + 4×8 + 16×9 + 4×8 + 2×6 (colunas × filas por ecrã)');
@@ -97,12 +99,15 @@ test('composite-ports (chão): 14 itens na ordem, stacks sim, spens não; avisos
   expect(byKey(items, 'cab:powercon10')!.qty).toBe(g.chainsPwr);
   const ctrl = byKey(items, 'ctrl:unidades')!;
   expect(ctrl.qty).toBe(Math.max(r.controller.unitsNeeded, r.controller.units));
-  expect(ctrl.rule).toBe(`${g.unitsMain} main + ${g.unitsBackup} backup · 16 portas cada · ${g.tilesPerUnit.join('/')} tiles`);
+  expect(ctrl.rule).toBe(`${g.unitsMain} main + ${g.unitsBackup} ${g.unitsBackup === 1 ? 'unidade' : 'unidades'} backup · 16 portas cada · ${g.tilesPerUnit.join('/')} tiles`);
+  expect(byKey(items, 'ctrl:splitter')).toEqual({
+    key: 'ctrl:splitter', group: 'ctrl', name: 'Splitter HDMI/DP', rule: '1 por par main + backup — sinal do media server / presentation switcher', qty: r.backupUnits, unit: 'un', qtyText: `${r.backupUnits} un`,
+  });
   // O golden da v1.6.0 tem capacityWarn e warnOver16 verdadeiros neste caso: avisos no fim, pela ordem da v1.6.0.
   expect(g.capacityWarn).toBe(true);
   expect(g.warnOver16).toBe(true);
   expect(items.filter((x) => x.warn).map((x) => x.key)).toEqual(['ctrl:capacidade', 'pwr:over16']);
-  expect(items.map((x) => x.key)).toEqual([...KEYS_CHAO, 'ctrl:capacidade', 'pwr:over16']);
+  expect(items.map((x) => x.key)).toEqual([...KEYS_CHAO, 'ctrl:splitter', 'ctrl:capacidade', 'pwr:over16']);
   expect(byKey(items, 'ctrl:capacidade')).toEqual({
     key: 'ctrl:capacidade', group: 'ctrl', name: 'Capacidade excedida',
     rule: `232 tiles > ${g.unitsMain} × 128 — precisas de ${r.controller.unitsNeeded} unidades`, qty: 0, unit: '', qtyText: '', warn: true,
@@ -117,7 +122,7 @@ test('composite-ports (chão): 14 itens na ordem, stacks sim, spens não; avisos
 test('composite-suspenso: spens/manilhas no lugar de stacks/pesos/garras', () => {
   const g = golden('composite-suspenso').output;
   const { items } = run('composite-suspenso');
-  expect(items.filter((x) => !x.warn).map((x) => x.key)).toEqual(KEYS_SUSP);
+  expect(items.filter((x) => !x.warn).map((x) => x.key)).toEqual([...KEYS_SUSP, 'ctrl:splitter']);
   expect(byKey(items, 'est:stacks')).toBeUndefined();
   expect(byKey(items, 'est:pesos')).toBeUndefined();
   expect(byKey(items, 'est:garras')).toBeUndefined();
@@ -172,6 +177,41 @@ test("ctrl:unidades com redundância 'ports' = unitsMain + unitsBackup", () => {
   // 2.2 (regra do dono): 1 cadeia e 1 backup cabem na mesma controladora, logo sem unidade backup.
   expect(ctrl.qty).toBe(1);
   expect(ctrl.qtyText).toBe('1 un');
+});
+
+/** `n` circuitos de 16 tiles (uma fila de 16 por circuito) numa MCTRL 4K, redundância "Portas" (2.2). */
+function chainsResult(n: number, redundancy: ProjectInput['redundancy'] = 'ports') {
+  const cells = Array.from({ length: n * 16 }, (_, i) => Math.floor(i / 16) * 24 + (i % 16));
+  const r = compute({ brandId: 'reto', controllerId: 'mctrl4k', redundancy, mount: 'chao', gapM: 0.5, screens: [], layout: { cols: 24, rows: 12, cells, maxPort: 16, pack: 'h' } }, catalog);
+  return { r, items: pickingItems(r, catalog) };
+}
+
+test("2.2: 8 cadeias com Portas → 1 unidade, regra '16 portas · 8 main + 8 backup na mesma unidade', sem splitter", () => {
+  const { r, items } = chainsResult(8);
+  expect(r.circuits).toHaveLength(8);
+  expect(r.backupUnits).toBe(0);
+  const ctrl = byKey(items, 'ctrl:unidades')!;
+  expect(ctrl.qty).toBe(1);
+  expect(ctrl.rule).toBe('16 portas · 8 main + 8 backup na mesma unidade');
+  expect(byKey(items, 'ctrl:splitter')).toBeUndefined();
+});
+
+test("2.2: 9 cadeias com Portas → 1 main + 1 unidade backup e splitter HDMI/DP (qty = unidades backup)", () => {
+  const { r, items } = chainsResult(9);
+  expect(r.backupUnits).toBe(1);
+  const ctrl = byKey(items, 'ctrl:unidades')!;
+  expect(ctrl.qty).toBe(2);
+  expect(ctrl.rule).toBe('1 main + 1 unidade backup · 16 portas cada · 144 tiles');
+  const sp = byKey(items, 'ctrl:splitter')!;
+  expect(sp).toEqual({ key: 'ctrl:splitter', group: 'ctrl', name: 'Splitter HDMI/DP', rule: '1 por par main + backup — sinal do media server / presentation switcher', qty: 1, unit: 'un', qtyText: '1 un' });
+  // Logo a seguir às controladoras, antes dos avisos.
+  const keys = items.map((x) => x.key);
+  expect(keys.indexOf('ctrl:splitter')).toBe(keys.indexOf('ctrl:unidades') + 1);
+});
+
+test("2.2: sem redundância ou com 'unit' nunca há splitter", () => {
+  expect(byKey(chainsResult(9, 'none').items, 'ctrl:splitter')).toBeUndefined();
+  expect(byKey(chainsResult(9, 'unit').items, 'ctrl:splitter')).toBeUndefined();
 });
 
 test("ctrl:unidades sem redundância mantém unitsNeeded", () => {

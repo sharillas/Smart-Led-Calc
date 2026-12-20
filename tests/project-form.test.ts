@@ -226,3 +226,48 @@ test('layout: "Abrir no Draw" fecha a folha sem gravar e vai para #draw/<id>', a
   expect(window.location.hash).toBe('#draw/' + base.id);
   window.location.hash = '';
 });
+
+// ---- 2.2: controladora escolhida no Draw (só leitura) e redundância sincronizada com o desenho
+function r5Project(): Project {
+  const p = drawProject();
+  return { ...p, layout: { ...L_LAYOUT, controllerId: 'r5', redundancy: 'none' }, controllerId: 'mctrl4k', redundancy: 'ports' };
+}
+
+test('layout com controllerId r5: a controladora mostra MCTRL R5, só de leitura, com a nota "Escolhida no Draw"', async () => {
+  const s = openProjectForm(r5Project());
+  expect($('#pf-ctrl-ro').textContent).toBe('MCTRL R5');
+  expect($('#pf-ctrl-note').textContent).toBe('Escolhida no Draw');
+  expect($('#pf-ctrl')).toBeNull();
+  expect($$('#pf-ctrl option').length).toBe(0);
+  save().click();
+  const out = (await s)!;
+  // O projeto fica alinhado com a controladora do desenho.
+  expect(out.controllerId).toBe('r5');
+  expect(out.layout?.controllerId).toBe('r5');
+});
+
+test('layout: a redundância mostra a do desenho, é editável e escreve project.redundancy e layout.redundancy', async () => {
+  const s = openProjectForm(r5Project());
+  // O desenho manda: 'none' (não a 'ports' do projeto).
+  expect($('[data-red="none"]').getAttribute('aria-pressed')).toBe('true');
+  expect($('[data-red="ports"]').getAttribute('aria-pressed')).toBe('false');
+  $<HTMLButtonElement>('[data-red="ports"]').click();
+  save().click();
+  const out = (await s)!;
+  expect(out.redundancy).toBe('ports');
+  expect(out.layout?.redundancy).toBe('ports');
+  expect(out.layout?.controllerId).toBe('r5');
+});
+
+test('sem desenho a controladora continua a ser um seletor editável', async () => {
+  const s = openProjectForm();
+  expect($('#pf-ctrl-ro')).toBeNull();
+  expect($('#pf-ctrl-note')).toBeNull();
+  type($('#pf-name'), 'Gala');
+  $<HTMLSelectElement>('#pf-ctrl').value = 'r5';
+  $<HTMLSelectElement>('#pf-ctrl').dispatchEvent(new Event('change'));
+  save().click();
+  const out = (await s)!;
+  expect(out.controllerId).toBe('r5');
+  expect(out.routing).toBe(4);
+});

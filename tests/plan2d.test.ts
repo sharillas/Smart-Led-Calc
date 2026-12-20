@@ -78,9 +78,10 @@ test('signal 5×3: 60 tiles com data-circuit 0..4, 5 inícios e legenda por circ
   expect(new Set(tiles.map((t) => t.getAttribute('data-circuit')))).toEqual(new Set(['0', '1', '2', '3', '4']));
   expect(host.querySelectorAll('.mk--start')).toHaveLength(5);
   expect(host.querySelectorAll('.mk--end')).toHaveLength(5);
-  expect([...host.querySelectorAll('.lbl-c')].map((t) => t.textContent)).toEqual(['1', '2', '3', '4', '5']);
+  // 2.2: o primeiro tile de cada circuito mostra a porta (`P1…P5`; `C2·P1` com mais de uma unidade).
+  expect([...host.querySelectorAll('.lbl-c')].map((t) => t.textContent)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5']);
   const legend = [...host.querySelectorAll('.plan2d__key')].map((n) => n.textContent);
-  expect(legend).toEqual(['C1 · 12 tiles', 'C2 · 12 tiles', 'C3 · 12 tiles', 'C4 · 12 tiles', 'C5 · 12 tiles']);
+  expect(legend).toEqual(['P1 · C1 · 12 tiles', 'P2 · C2 · 12 tiles', 'P3 · C3 · 12 tiles', 'P4 · C4 · 12 tiles', 'P5 · C5 · 12 tiles']);
   // O tile de início de cada circuito segue tileCircuitMap (coluna 0 começa em baixo).
   const map = tileCircuitMap(single.screens[0]!);
   tiles.forEach((t, i) => expect(Number(t.getAttribute('data-circuit'))).toBe(map[i]!.circuit));
@@ -235,4 +236,22 @@ test('L em Sinal/Power: um fio por circuito, só entre tiles vizinhos (nenhum fi
     }
     onlyZoomStyle();
   }
+});
+
+
+test('2.2: Sinal de um projeto do Draw mostra a porta no primeiro tile (P4 pedida; C1·P1… com várias unidades)', () => {
+  const rect = (rows: number, cols: number) => Array.from({ length: rows * cols }, (_, i) => Math.floor(i / cols) * 24 + (i % cols));
+  const one = compute({ ...base, redundancy: 'none', screens: [], layout: { cols: 24, rows: 12, cells: rect(1, 16), maxPort: 16, pack: 'h', manual: [Array.from({ length: 16 }, (_, i) => i)], manualPorts: [3] } }, catalog);
+  renderPlan2d(host, one, 'signal');
+  expect([...host.querySelectorAll('.lbl-c')].map((t) => t.textContent)).toEqual(['P4']);
+  expect([...host.querySelectorAll('.plan2d__key')].map((n) => n.textContent)).toEqual(['P4 · C1 · 16 tiles']);
+  host.replaceChildren();
+  // Mesa toda (288 tiles, circuitos de 16) → 18 circuitos, 2 unidades main de 9: as etiquetas levam a unidade.
+  const full = compute({ ...base, redundancy: 'none', screens: [], layout: { cols: 24, rows: 12, cells: Array.from({ length: 288 }, (_, i) => i), maxPort: 16, pack: 'h' } }, catalog);
+  expect(full.unitLoad).toHaveLength(2);
+  renderPlan2d(host, full, 'signal');
+  const labels = [...host.querySelectorAll('.lbl-c')].map((t) => t.textContent);
+  expect(labels).toHaveLength(18);
+  expect(labels[0]).toBe('C1·P1');
+  expect(labels[17]).toBe('C2·P9');
 });

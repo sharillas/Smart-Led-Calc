@@ -424,6 +424,9 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
         return;
       }
     }
+    // A controladora e a redundância do projeto (Setup ou 2.1.x) entram na Cablagem se o desenho ainda não as tem.
+    if (layout.controllerId === undefined && deps.catalog.controllers.some((k) => k.id === p.controllerId)) layout = { ...layout, controllerId: p.controllerId };
+    if (layout.redundancy === undefined) layout = { ...layout, redundancy: p.redundancy };
     store.set({ layout, brandId: p.brandId, name: p.name, editing: { id: p.id, name: p.name } });
     store.flush();
     render(store.get());

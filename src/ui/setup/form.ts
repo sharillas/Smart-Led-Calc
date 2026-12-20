@@ -130,13 +130,16 @@ function measureControl(dim: 'w' | 'h', label: string, idx: number, get: () => n
 export function openProjectForm(p?: Project): Promise<Project | null> {
   const catalog = getCatalog();
   const base = p ?? newProject({ screens: [{ ...NEW_SCREEN }] });
+  // Projeto do Draw: a controladora e a redundância escolhidas na Cablagem (`layout`) mandam (ver `projectInput`).
+  const drawCtrl = catalog.controllers.find((k) => k.id === base.layout?.controllerId);
   const draft = {
     mount: base.mount,
-    redundancy: base.redundancy,
-    controllerId: base.controllerId,
+    redundancy: base.layout?.redundancy ?? base.redundancy,
+    controllerId: drawCtrl?.id ?? base.controllerId,
     brandId: base.brandId,
     screens: base.screens.map((s) => ({ ...s })),
   };
+  const startRedundancy = draft.redundancy;
 
   return new Promise((resolve) => {
     // ---- Nome, cliente, data
@@ -162,6 +165,15 @@ export function openProjectForm(p?: Project): Promise<Project | null> {
     const ctrl = el('select', { id: 'pf-ctrl', class: 'inp' }, ...catalog.controllers.map((c) => el('option', { value: c.id }, c.name)));
     ctrl.value = draft.controllerId;
     ctrl.addEventListener('change', () => (draft.controllerId = ctrl.value));
+    // Projeto do Draw: controladora só de leitura (muda-se na Cablagem do Draw).
+    const ctrlField = base.layout
+      ? group(
+          'pf-ctrl',
+          'Controladora',
+          el('p', { id: 'pf-ctrl-ro', class: 'scr-note' }, (catalog.controllers.find((k) => k.id === draft.controllerId) ?? catalog.controllers[0])?.short ?? draft.controllerId),
+          el('p', { id: 'pf-ctrl-note', class: 'scr-note' }, 'Escolhida no Draw'),
+        )
+      : field('pf-ctrl', 'Controladora', ctrl);
 
     // ---- Marca (2×2 como a Calculator)
     const brandBtns = catalog.brands.map((b) =>
@@ -310,7 +322,10 @@ export function openProjectForm(p?: Project): Promise<Project | null> {
         name: name.value.trim(),
         client: client.value.trim(),
         eventDate: date.value,
-        ...(p ? {} : { source: { kind: 'manual' as const, at: new Date().toISOString() } }),
+        // Projeto do Draw: a redundância mudada aqui vale também na Cablagem (`layout.redundancy` tem precedência).
+        ...(layout && draft.redundancy !== startRedundancy ? { layout: { ...layout, redundancy: draft.redundancy } } : {}),
+        // Projeto novo nasce com a regra de redundância da 2.2 (`routing: 4`): o picking não precisa de revalidação.
+        ...(p ? {} : { routing: 4 as const, source: { kind: 'manual' as const, at: new Date().toISOString() } }),
       };
       if (p && p.screens.length > 0) {
         const prev = projectItems(p, catalog);
@@ -328,7 +343,7 @@ export function openProjectForm(p?: Project): Promise<Project | null> {
       el('div', { class: 'form__row' }, field('pf-client', 'Cliente', client), field('pf-date', 'Data do evento', date)),
       group('pf-mount', 'Montagem', mount.node),
       group('pf-red', 'Redundância', red.node),
-      field('pf-ctrl', 'Controladora', ctrl),
+      ctrlField,
       group('pf-brand', 'Marca', el('div', { class: 'brands__grid' }, ...brandBtns)),
       layout
         ? group('pf-scr', 'Ecrãs', el('p', { id: 'pf-scr-note', class: 'scr-note' }, 'Ecrãs definidos no Draw — abre no Draw para os alterar'), list, toDraw)

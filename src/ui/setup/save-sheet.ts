@@ -169,6 +169,7 @@ export function openSaveFromCalculator(state: CalcState, projects: Project[]): P
         brandId: state.brandId,
         screens: [{ wM: screen.wM, hM: screen.hM }],
         createdBy: 'comercial',
+        routing: 4,
         source: { kind: 'calculator', at },
       });
       sheet.close();

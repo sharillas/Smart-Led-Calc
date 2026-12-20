@@ -80,7 +80,7 @@ function store(cells: number[] = ARTBOARD, name = 'IAPMEI Batalha') {
 /** Projeto feito no Draw, com tudo separado (✓). */
 async function drawProject(cells: number[] = ARTBOARD): Promise<Project> {
   const layout = layoutOf(cells);
-  const p = newProject({ name: 'Feira', client: 'CNEMA', brandId: 'reto', layout, screens: layoutToScreens(layout), createdBy: 'draw', routing: 3, source: { kind: 'draw', at: '2026-12-17T10:00:00.000Z' } });
+  const p = newProject({ name: 'Feira', client: 'CNEMA', brandId: 'reto', layout, screens: layoutToScreens(layout), createdBy: 'draw', routing: 4, source: { kind: 'draw', at: '2026-12-17T10:00:00.000Z' } });
   const done = Object.fromEntries(projectItems(p, catalog).filter((i) => !i.warn).map((i) => [i.key, { status: 'done' as const }]));
   return saveProject({ ...p, picking: { items: done, checkedBy: null, checkedAt: null } });
 }
@@ -89,10 +89,13 @@ test('folha "Enviar para o Setup": campos, resumo, Criar projeto e CSP limpa', (
   void openSendToSetup(store().get(), null);
   expect($('.sheet__title').textContent).toBe('Enviar para o Setup');
   const labels = $$('[role="dialog"] .label').map((l) => l.textContent);
-  for (const l of ['Nome do projeto', 'Cliente', 'Data do evento', 'Montagem', 'Redundância']) expect(labels).toContain(l);
+  for (const l of ['Nome do projeto', 'Cliente', 'Data do evento', 'Montagem']) expect(labels).toContain(l);
+  // 2.2: a redundância (e a controladora) escolhem-se na Cablagem do Draw; a folha já não as pergunta.
+  expect(labels).not.toContain('Redundância');
+  expect($('[data-red]')).toBeNull();
+  expect($('#sd-red-fld')).toBeNull();
   expect($<HTMLInputElement>('#sd-name').value).toBe('IAPMEI Batalha');
   expect($('#sd-summary').textContent).toBe(`2 ecrãs · 76 tiles · ${reto}`);
-  expect($('[data-red="ports"]').getAttribute('aria-pressed')).toBe('true');
   expect($('[data-mount="chao"]').getAttribute('aria-pressed')).toBe('true');
   expect($('#sd-go').textContent).toBe('Criar projeto');
   expect($('#sd-note')).toBeNull();
@@ -126,6 +129,9 @@ test('nome obrigatório; Cancelar devolve null', async () => {
 
 test('criar pelo Draw: projeto com layout e ecrãs derivados, toast, #setup/<id> e rascunho limpo', async () => {
   const st = store();
+  // 2.2: a controladora e a redundância escolhidas na Cablagem seguem para o projeto (e ficam no layout).
+  st.setController('r5');
+  st.setRedundancy('ports');
   view = mountDraw(root, { catalog, store: st });
   const send = root.querySelector<HTMLButtonElement>('#dw-send')!;
   expect(send.textContent).toBe('Enviar para o Setup');
@@ -147,14 +153,16 @@ test('criar pelo Draw: projeto com layout e ecrãs derivados, toast, #setup/<id>
   expect(p.mount).toBe('suspenso');
   expect(p.redundancy).toBe('ports');
   expect(p.brandId).toBe('reto');
-  expect(p.controllerId).toBe(defaultController(catalog).id);
+  expect(p.controllerId).toBe('r5');
+  expect(p.layout?.controllerId).toBe('r5');
+  expect(p.layout?.redundancy).toBe('ports');
   expect(p.layout?.cells).toEqual(ARTBOARD);
   expect(p.screens).toEqual([
     { wM: 6, hM: 4.5 },
     { wM: 1, hM: 4 },
   ]);
   expect(p.createdBy).toBe('draw');
-  expect(p.routing).toBe(3);
+  expect(p.routing).toBe(4);
   expect(p.schema).toBe(2);
   expect(p.source?.kind).toBe('draw');
   expect($('.toast__msg').textContent).toBe('Projeto criado');
@@ -180,6 +188,56 @@ test('atualizar: quantidade igual mantém ✓, quantidade nova volta a "por sepa
   expect(p.screens).toEqual(layoutToScreens(p.layout!));
   expect(p.picking.items['scr:tiles']).toEqual({ status: 'todo', changed: true });
   expect(Object.values(p.picking.items).some((e) => e.status === 'done')).toBe(true);
+});
+
+test('atualizar: a controladora e a redundância do layout vão para o projeto, sem a folha as perguntar', async () => {
+  const existing = await drawProject();
+  expect(existing.redundancy).toBe('ports');
+  const st = store();
+  st.setController('r5');
+  st.setRedundancy('none');
+  const s = openSendToSetup(st.get(), existing);
+  expect($('[data-red]')).toBeNull();
+  $<HTMLButtonElement>('#sd-go').click();
+  const p = (await s)!;
+  expect(p.controllerId).toBe('r5');
+  expect(p.redundancy).toBe('none');
+  expect(p.layout?.controllerId).toBe('r5');
+  expect(p.layout?.redundancy).toBe('none');
+  expect(p.routing).toBe(4);
+});
+
+test('atualizar sem escolha no layout: mantém a controladora e a redundância do projeto', async () => {
+  const base = await drawProject();
+  const existing = { ...base, controllerId: 'r5', redundancy: 'unit' as const };
+  const s = openSendToSetup(store().get(), existing);
+  $<HTMLButtonElement>('#sd-go').click();
+  const p = (await s)!;
+  expect(p.controllerId).toBe('r5');
+  expect(p.redundancy).toBe('unit');
+  expect(p.layout?.redundancy).toBe('unit');
+});
+
+test('#draw/<id>: traz a controladora e a redundância do projeto quando o desenho não as tem; o desenho manda se as tem', async () => {
+  const base = await drawProject();
+  const p = await saveProject({ ...base, controllerId: 'r5', redundancy: 'unit' });
+  const st = createDrawStore({}, storage, catalog);
+  view = mountDraw(root, { catalog, store: st, projectId: p.id });
+  await until(() => st.get().layout.cells.length === 76);
+  expect(st.get().layout.controllerId).toBe('r5');
+  expect(st.get().layout.redundancy).toBe('unit');
+  view.destroy();
+  view = null;
+  document.body.replaceChildren();
+  root = document.createElement('div');
+  document.body.append(root);
+
+  const q = await saveProject({ ...base, id: 'outro', controllerId: 'r5', redundancy: 'unit', layout: { ...base.layout!, controllerId: 'mctrl4k', redundancy: 'none' } });
+  const st2 = createDrawStore({}, memStorage(), catalog);
+  view = mountDraw(root, { catalog, store: st2, projectId: q.id });
+  await until(() => st2.get().layout.cells.length === 76);
+  expect(st2.get().layout.controllerId).toBe('mctrl4k');
+  expect(st2.get().layout.redundancy).toBe('none');
 });
 
 test('atualizar sem mudanças mantém tudo separado', async () => {

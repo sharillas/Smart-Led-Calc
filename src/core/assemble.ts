@@ -43,7 +43,7 @@ export function assembleResult(
   const sizes = screens.flatMap((s) => s.circuitSizes);
   // Portas: com `extra.assign` (computeLayout) vêm de lá; sem ele (Calculator) cada circuito ocupa a porta seguinte.
   const assign =
-    extra?.assign ?? assignPorts(sizes, sizes.map(() => null), ctrl, p.redundancy, rules.tilesPerPortCap);
+    extra?.assign ?? assignPorts(sizes, sizes.map(() => null), ctrl, extra?.newRule === false ? 'none' : p.redundancy, rules.tilesPerPortCap);
   // Lista global de circuitos pela ordem das portas `(unit, port)`; as fases seguem esta ordem.
   const circuits = assign.order.map((i) => sizes[i] ?? 0);
   const newIndex = new Array<number>(sizes.length).fill(0);

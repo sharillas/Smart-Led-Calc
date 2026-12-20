@@ -8,7 +8,7 @@ import { cls, el } from '../shared/dom';
 import { fmtInt, plural } from '../shared/format';
 import { openSheet } from '../shared/sheet';
 import { toast } from '../shared/toast';
-import { MOUNTS, REDUNDANCY, errorText, field, group, segmented, textInput } from '../setup/form';
+import { MOUNTS, errorText, field, group, segmented, textInput } from '../setup/form';
 import type { DrawState } from './store';
 
 /** Lista de picking de um projeto já gravado; um registo danificado conta como lista vazia (tudo volta a "por separar"). */
@@ -30,10 +30,15 @@ export function openSendToSetup(state: DrawState, existing: Project | null): Pro
   const catalog = getCatalog();
   const layout: Layout = { ...state.layout, cells: [...state.layout.cells] };
   if (state.layout.manual) layout.manual = state.layout.manual.map((c) => [...c]);
+  if (state.layout.manualPorts) layout.manualPorts = [...state.layout.manualPorts];
   const screens = detectScreens(layout);
   const brand = catalog.brands.find((b) => b.id === state.brandId);
   let mount: Mount = existing?.mount ?? 'chao';
-  let redundancy: Redundancy = existing?.redundancy ?? 'ports';
+  // A controladora e a redundância escolhidas na Cablagem do Draw seguem para o projeto (a folha já não as pergunta).
+  const controllerId = catalog.controllers.some((k) => k.id === layout.controllerId) ? (layout.controllerId as string) : (existing?.controllerId ?? defaultController(catalog).id);
+  const redundancy: Redundancy = layout.redundancy ?? existing?.redundancy ?? 'none';
+  layout.controllerId = controllerId;
+  layout.redundancy = redundancy;
 
   return new Promise((resolve) => {
     let done = false;
@@ -60,7 +65,6 @@ export function openSendToSetup(state: DrawState, existing: Project | null): Pro
     });
 
     const mountSeg = segmented('mount', MOUNTS, mount, (v) => (mount = v));
-    const redSeg = segmented('red', REDUNDANCY, redundancy, (v) => (redundancy = v));
     const note = existing
       ? [el('p', { id: 'sd-note', class: 'sd-note' }, "Mantém o que já está separado; os itens cuja quantidade mudar voltam a 'por separar'.")]
       : [];
@@ -72,6 +76,7 @@ export function openSendToSetup(state: DrawState, existing: Project | null): Pro
         eventDate: date.value,
         mount,
         redundancy,
+        controllerId,
         brandId: state.brandId,
         layout,
         screens: layoutToScreens(layout),
@@ -79,15 +84,15 @@ export function openSendToSetup(state: DrawState, existing: Project | null): Pro
       if (!existing) {
         return newProject({
           ...fields,
-          controllerId: defaultController(catalog).id,
+          controllerId,
           createdBy: 'draw',
-          routing: 3,
+          routing: 4,
           source: { kind: 'draw', at: new Date().toISOString() },
         });
       }
       // Projeto da 2.1.0 ainda por abrir no Setup: primeiro o picking é validado pela regra antiga → atual.
       const base = upgradeRouting(existing) ?? existing;
-      const updated: Project = { ...base, ...fields, schema: schemaFor(fields), routing: 3 };
+      const updated: Project = { ...base, ...fields, schema: schemaFor(fields), routing: 4 };
       return revalidatePicking(updated, itemsOf(base), itemsOf(updated));
     }
 
@@ -120,7 +125,6 @@ export function openSendToSetup(state: DrawState, existing: Project | null): Pro
       field('sd-name', 'Nome do projeto', name, nameErr),
       el('div', { class: 'form__row' }, field('sd-client', 'Cliente', client), field('sd-date', 'Data do evento', date)),
       group('sd-mount', 'Montagem', mountSeg.node),
-      group('sd-red', 'Redundância', redSeg.node),
     );
     form.addEventListener('submit', (e) => {
       e.preventDefault();
