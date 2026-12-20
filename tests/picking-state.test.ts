@@ -147,8 +147,11 @@ test('upgradeRouting: routing 2 com manual → revalida pela semântica 2.1.1 e 
 test('upgradeRouting: routing ausente com manual também usa a semântica 2.1.1; routing 4 → null; sem desenho nem Portas → null', () => {
   expect(upgradeRouting(hybridProject(), cat)!.picking.items['cab:rede20']).toEqual({ status: 'todo', changed: true });
   expect(upgradeRouting(hybridProject({ routing: 4 }), cat)).toBeNull();
-  expect(upgradeRouting(newProject(), cat)).toBeNull();
-  expect(upgradeRouting(newProject({ screens: [{ wM: 8, hM: 3 }], redundancy: 'none' }), cat)).toBeNull();
+  // Sem desenho e sem Portas: so ganha a marca (picking intacto), para uma troca futura para Portas no formulario nao revalidar.
+  const empty = newProject();
+  expect(upgradeRouting(empty, cat)).toEqual({ ...empty, routing: 4 });
+  const none = newProject({ screens: [{ wM: 8, hM: 3 }], redundancy: 'none' });
+  expect(upgradeRouting(none, cat)).toEqual({ ...none, routing: 4 });
 });
 
 test('upgradeRouting: sem manual e sem routing → paridade 2.1.0 e marcador 4', () => {
@@ -208,5 +211,6 @@ test('upgradeRouting 2.2: Calculator/Setup (sem desenho) com Portas e 8 cadeias:
   expect(u.routing).toBe(4);
   expect(u.picking.items['ctrl:unidades']).toEqual({ status: 'todo', changed: true });
   expect(u.picking.checkedBy).toBeNull();
-  expect(upgradeRouting({ ...p, redundancy: 'unit' }, cat)).toBeNull();
+  const unit = { ...p, redundancy: 'unit' as const };
+  expect(upgradeRouting(unit, cat)).toEqual({ ...unit, routing: 4 });
 });

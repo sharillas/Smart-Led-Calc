@@ -7,7 +7,8 @@ import { newProject, type Project } from '../src/storage/projects';
 import { openProjectForm } from '../src/ui/setup/form';
 import { layoutToScreens } from '../src/core/layout';
 import type { Layout } from '../src/core/types';
-import { projectItems } from '../src/storage/project-input';
+import { projectInput, projectItems } from '../src/storage/project-input';
+import { upgradeRouting } from '../src/storage/picking-state';
 
 const catalog = getCatalog();
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -270,4 +271,22 @@ test('sem desenho a controladora continua a ser um seletor editável', async () 
   const out = (await s)!;
   expect(out.controllerId).toBe('r5');
   expect(out.routing).toBe(4);
+});
+
+test('sem desenho, "Nenhuma" marcado ao abrir; passar a "Portas" no formulario e reabrir nao volta a revalidar', async () => {
+  const base = newProject({ name: 'Calc', brandId: 'reto', controllerId: 'mctrl4k', redundancy: 'none', screens: [{ wM: 8, hM: 3 }] });
+  const old = projectItems(base, catalog).filter((i) => !i.warn);
+  const aberto = upgradeRouting({ ...base, picking: { items: Object.fromEntries(old.map((i) => [i.key, { status: 'done' as const }])), checkedBy: null, checkedAt: null } }, catalog)!;
+  expect(aberto.routing).toBe(4);
+  const s = openProjectForm(aberto);
+  $<HTMLButtonElement>('[data-red="ports"]').click();
+  save().click();
+  const guardado = (await s)!;
+  expect(guardado.redundancy).toBe('ports');
+  expect(guardado.routing).toBe(4);
+  // O picking e conferido sob a regra 2.2 (1 unidade) e o projeto e reaberto: nada volta a "por separar".
+  const feito: Project = { ...guardado, picking: { items: Object.fromEntries(projectItems(guardado, catalog).map((i) => [i.key, { status: 'done' as const }])), checkedBy: null, checkedAt: null } };
+  expect(compute(projectInput(feito), catalog).controller.units).toBe(1);
+  const reaberto = upgradeRouting(feito, catalog);
+  expect(reaberto).toBeNull();
 });

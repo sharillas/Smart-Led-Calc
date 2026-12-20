@@ -324,8 +324,9 @@ export function openProjectForm(p?: Project): Promise<Project | null> {
         eventDate: date.value,
         // Projeto do Draw: a redundância mudada aqui vale também na Cablagem (`layout.redundancy` tem precedência).
         ...(layout && draft.redundancy !== startRedundancy ? { layout: { ...layout, redundancy: draft.redundancy } } : {}),
-        // Projeto novo nasce com a regra de redundância da 2.2 (`routing: 4`): o picking não precisa de revalidação.
-        ...(p ? {} : { routing: 4 as const, source: { kind: 'manual' as const, at: new Date().toISOString() } }),
+        // Todo o guardar marca a regra da 2.2 (`routing: 4`): o picking já foi revalidado aqui com a semântica atual.
+        routing: 4 as const,
+        ...(p ? {} : { source: { kind: 'manual' as const, at: new Date().toISOString() } }),
       };
       if (p && p.screens.length > 0) {
         const prev = projectItems(p, catalog);

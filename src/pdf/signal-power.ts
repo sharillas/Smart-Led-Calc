@@ -162,7 +162,7 @@ export function tableLayout(rows: Row[], top: number): TableLayout {
 const BACK_ARROW = ' ← ';
 
 /**
- * Célula `P9 ← P1` com a seta desenhada (a apontar para a porta main); o conjunto encolhe (mín. 3,5 pt) para caber
+ * Célula `P9 ← P1` com a seta desenhada (a ponta junto à porta backup); o conjunto encolhe (mín. 3,5 pt) para caber
  * em `maxW` sem tocar na coluna seguinte. A cor do texto já está definida por quem chama.
  */
 function backupCell(pdf: jsPDF, cell: string, x: number, y: number, maxW: number, size: number): void {
@@ -290,7 +290,7 @@ function screenOfCircuits(r: ProjectResult): number[] {
   return out;
 }
 
-/** `P9–P16 ← P1–P8`: junta backups consecutivos (porta backup e porta main a crescer de 1 em 1). */
+/** `P9–P16 ligam ao fim de P1–P8`: junta backups consecutivos (porta backup e porta main a crescer de 1 em 1). Sem setas: a Helvetica do PDF não as tem. */
 function backupRanges(pairs: { port: number; of: number }[]): string {
   const out: string[] = [];
   let i = 0;
@@ -299,7 +299,7 @@ function backupRanges(pairs: { port: number; of: number }[]): string {
     while (j + 1 < pairs.length && pairs[j + 1]!.port === pairs[j]!.port + 1 && pairs[j + 1]!.of === pairs[j]!.of + 1) j++;
     const a = pairs[i]!;
     const z = pairs[j]!;
-    out.push(j > i ? `P${a.port + 1}–P${z.port + 1} ← P${a.of + 1}–P${z.of + 1}` : `P${a.port + 1} ← P${a.of + 1}`);
+    out.push(j > i ? `P${a.port + 1}–P${z.port + 1} ligam ao fim de P${a.of + 1}–P${z.of + 1}` : `P${a.port + 1} liga ao fim de P${a.of + 1}`);
     i = j + 1;
   }
   return out.join(', ');
@@ -338,7 +338,7 @@ export function signalRows(r: ProjectResult): Row[] {
   const backups = k.units - k.unitsMain;
   // Unidades main que o backup espelha: em 'ports', as sem portas livres (sem backups na unidade); em 'unit', todas.
   const atEnd = k.portsBackup > 0;
-  const needy = main.map((_, u) => u).filter((u) => (inUnit[u] ?? []).length === 0);
+  const needy = main.map((_, u) => u).filter((u) => (inUnit[u] ?? []).length === 0 && (main[u] ?? []).length > 0);
   const target = (b: number): number => (atEnd && needy.length === backups ? needy[b] : undefined) ?? b % Math.max(1, k.unitsMain);
   const size = (rows: Row[]): number => rows.reduce((a, x) => a + unitsOf(x), 0);
   // Se o espelho completo não cabe em 2 colunas da página principal, os backups resumem-se.
@@ -361,10 +361,10 @@ export function signalRows(r: ProjectResult): Row[] {
   const full = mainFull(false);
   if (backups <= 0) return full;
   const note: Row = { kind: 'note', text: atEnd ? 'Mesmas portas, no fim de cada circuito.' : 'Mesmas portas (reserva 1:1).' };
-  // Backups em número diferente dos main: a correspondência lista-se explicitamente (BACKUP k → MAIN j).
+  // Backups em número diferente dos main: a correspondência lista-se explicitamente (BACKUP k (espelho da MAIN j)).
   if (backups !== k.unitsMain) {
     const explicit: Row[] = [...full];
-    for (let b = 0; b < backups; b++) explicit.push({ kind: 'band', text: `BACKUP ${b + 1} → MAIN ${target(b) + 1}` });
+    for (let b = 0; b < backups; b++) explicit.push({ kind: 'band', text: `BACKUP ${b + 1} (espelho da MAIN ${target(b) + 1})` });
     return [...explicit, note];
   }
   const band = backups === 1 ? 'BACKUP 1 · espelho do Main 1' : `BACKUP 1–${backups} · espelho dos Main 1–${k.unitsMain}`;
@@ -449,7 +449,7 @@ function continuationPages(pdf: jsPDF, L: TableLayout, head: string[], subtitle:
 export function drawSignalPowerPdf(pdf: jsPDF, r: ProjectResult): { signalPage: number; powerPage: number; scale: string } {
   if (!r.screens.length) throw new Error('sem ecrãs');
   const k = r.controller;
-  const redundant = k.units > k.unitsMain;
+  const redundant = k.portsBackup > 0 || k.units > k.unitsMain;
   const e = r.electrical;
   const D = diagLayout(r);
   const s0 = D.scale;

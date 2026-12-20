@@ -310,9 +310,9 @@ test('tabela de sinal: backups em número diferente dos main listam "BACKUP k �
   const diff = { ...r, controller: { ...r.controller, units: m + m + 1 } };
   const b = bands(diff).filter((t) => t.startsWith('BACKUP'));
   expect(b).toHaveLength(m + 1);
-  expect(b[0]).toBe('BACKUP 1 → MAIN 1');
-  expect(b[m]).toBe(`BACKUP ${m + 1} → MAIN 1`);
-  expect(b.some((t) => t.includes('espelho'))).toBe(false);
+  expect(b[0]).toBe('BACKUP 1 (espelho da MAIN 1)');
+  expect(b[m]).toBe(`BACKUP ${m + 1} (espelho da MAIN 1)`);
+  expect(b.some((t) => t.includes('fim do circuito') || t.includes('→'))).toBe(false);
 });
 
 test('tableLayout: uma banda nunca fica com menos de 2 linhas no fundo de uma coluna', () => {
@@ -562,9 +562,15 @@ test('tabela de sinal: com 5 unidades de 8 cadeias as backups resumem-se numa no
   expect(r.backupUnits).toBe(0);
   const rows = signalRows(r);
   const notes = rows.filter((x) => x.kind === 'note').map((x) => (x as { text: string }).text);
-  expect(notes).toEqual(Array(5).fill('Backups: P9–P16 ← P1–P8'));
+  expect(notes).toEqual(Array(5).fill('Backups: P9–P16 ligam ao fim de P1–P8'));
+  // Sem glifos que a Helvetica não tem: nenhuma seta nas notas.
+  expect(notes.some((n) => /[←→]/.test(n))).toBe(false);
   expect(dataRows(rows)).toHaveLength(40);
   // O PDF gera-se (a tabela continua pelas folhas seguintes).
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   expect(() => drawSignalPowerPdf(pdf, r)).not.toThrow();
+  const t = text(pdf);
+  expect(t).toContain('Backups: P9–P16 ligam ao fim de P1–P8');
+  expect(t).not.toContain('←');
+  if (process.env.PDF_OUT_NOTES) writeFileSync(process.env.PDF_OUT_NOTES, new Uint8Array(pdf.output('arraybuffer')));
 });

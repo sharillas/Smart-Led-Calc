@@ -79,7 +79,7 @@ export function revalidatePicking(p: Project, prevItems: PickingItem[], nextItem
  * Projeto do Draw guardado pela 2.1.0 (sem `routing`): os circuitos de agora podem ser menos do que quando o picking
  * foi marcado (sentido de cada coluna). Compara as quantidades pela regra antiga com as atuais e revalida o picking
  * (`done` com qty diferente → por separar + `changed`; Pronto perde o conferido). Devolve o projeto com `routing: 4`,
- * ou `null` quando não há nada a fazer (já marcado, ou sem desenho e sem redundância "Portas"). Com `layout.manual` (ou
+ * ou `null` quando não há nada a fazer (já marcado). Com `layout.manual` (ou
  * `routing: 2`) compara pela semântica 2.1.1 (`legacyRouting: 2`: ecrã sem circuitos manuais = por ligar); a 2.1.2
  * devolve esses ecrãs à serpentina. Com `routing: 3` (2.1.2) ou sem desenho compara com `legacyRouting: 3` (backup sempre
  * em unidade própria): a regra da 2.2 muda a contagem de controladoras com "Portas".
@@ -90,7 +90,7 @@ export function upgradeRouting(p: Project, c: Catalog = getCatalog()): Project |
   const ports = input.redundancy === 'ports';
   // 2.2 (`routing: 4`): a redundância "Portas" passou a usar as portas livres da mesma unidade, o que muda a contagem de
   // controladoras (e traz o splitter). Projetos sem desenho (Calculator/Setup) só são afetados com "Portas".
-  if (!p.layout && (!ports || p.screens.length === 0)) return null;
+  if (!p.layout && (!ports || p.screens.length === 0)) return { ...p, routing: 4 };
   // Projeto da 2.1.2 (`routing: 3`) sem "Portas": nada mudou, só ganha a marca.
   if (p.layout && p.routing === 3 && !ports) return { ...p, routing: 4 };
   const legacy = !p.layout || p.routing === 3 ? 3 : p.layout.manual || p.routing === 2 ? 2 : 1;
