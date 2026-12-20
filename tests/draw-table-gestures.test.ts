@@ -399,19 +399,49 @@ test('sem coarse: sem is-coarse e sem dica', () => {
 
 // ---- 2.2: Cablagem (cable) com o dedo
 
-test('Cablagem: pointerdown + move com a porta 3 selecionada liga os tiles à porta 3 (manualPorts)', () => {
-  setup({ tool: 'link' });
-  for (const i of [50, 51, 52, 53]) store.paint(i, true);
+/** Tabela com a mesa `layout` (Cablagem) e o viewport medido. */
+function setupLayout(layout: Record<string, unknown>): void {
+  store = createDrawStore({ layout: { cols: 24, rows: 12, maxPort: 16, pack: 'h', ...layout } as never, tool: 'link' }, null, catalog);
+  table = createTable(store);
+  document.body.append(table.node);
+  mockRect(table.node);
+  table.fit();
+  table.setTool('link');
+}
+const drawStroke = (cells: number[]): void => {
+  const [first, ...rest] = cells;
+  ptr('pointerdown', 1, pos(first!));
+  for (const i of rest) ptr('pointermove', 1, pos(i));
+  ptr('pointerup', 1, pos(cells[cells.length - 1]!));
+};
+
+test('Cablagem: pointerdown + move com a porta 3 selecionada liga os tiles por ligar à porta 3', () => {
+  setupLayout({ cells: [50, 51, 52, 53], manual: [[50]], manualPorts: [0] });
   store.selectPort(3);
-  ptr('pointerdown', 1, pos(52));
-  ptr('pointermove', 1, pos(53));
-  ptr('pointerup', 1, pos(53));
-  expect(store.get().layout.manualPorts).toContain(3);
-  const k = store.get().layout.manualPorts!.indexOf(3);
-  expect(store.get().layout.manual![k]).toContain(53);
+  drawStroke([51, 52, 53]);
+  expect(store.get().layout.manual).toEqual([[50], [51, 52, 53]]);
+  expect(store.get().layout.manualPorts).toEqual([0, 3]);
   // Um traço = um passo de anular.
   store.undo();
-  expect(store.get().layout.manual).toBeUndefined();
+  expect(store.get().layout.manual).toEqual([[50]]);
+});
+
+test('Cablagem: P5 selecionada, traço a partir do início da cadeia manual da P2 → a cadeia passa toda para a P5', () => {
+  setupLayout({ cells: [48, 49, 50, 51, 52, 53, 54, 55], manual: [[48, 49], [52, 53, 54, 55]], manualPorts: [0, 1] });
+  store.selectPort(4);
+  drawStroke([52, 53, 54, 55]);
+  expect(store.get().layout.manual).toEqual([[48, 49], [52, 53, 54, 55]]);
+  expect(store.get().layout.manualPorts).toEqual([0, 4]);
+  expect(store.result().ports.map((p) => p.port)).toEqual([0, 4]); // P2 livre
+});
+
+test('Cablagem: traço a começar a meio da cadeia (com a porta dela) re-roteia a partir desse tile', () => {
+  // 4 × 2: cadeia em U 50 → 51 → 52 → 53 → 77 → 76 → 75 → 74 na P1.
+  setupLayout({ cells: [50, 51, 52, 53, 74, 75, 76, 77], manual: [[50, 51, 52, 53, 77, 76, 75, 74]], manualPorts: [0] });
+  store.selectPort(0);
+  drawStroke([51, 75, 76]);
+  expect(store.get().layout.manual).toEqual([[50, 51, 75, 76]]);
+  expect(store.get().layout.manualPorts).toEqual([0]);
 });
 
 test('Cablagem: porta cheia a meio do traço avisa uma só vez por traço (onCable full)', () => {

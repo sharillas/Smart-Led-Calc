@@ -26,7 +26,11 @@ test('svg.dw-wires: viewBox 0 0 24 12, aria-hidden, 8 marcadores de seta (um por
   expect(w.node.getAttribute('viewBox')).toBe('0 0 24 12');
   expect(w.node.getAttribute('aria-hidden')).toBe('true');
   const markers = [...w.node.querySelectorAll('marker')];
-  expect(markers.map((m) => m.id)).toEqual(Array.from({ length: 8 }, (_, k) => `dw-arrow-${k}`));
+  markers.forEach((m, k) => expect(m.id).toMatch(new RegExp(`^dw-arrow-(\\d+-)?${k}$`)));
+  // Cada instância tem os seus ids (são globais no documento).
+  const other = createWires();
+  const ids = new Set(markers.map((m) => m.id));
+  expect([...other.node.querySelectorAll('marker')].some((m) => ids.has(m.id))).toBe(false);
   expect(markers.every((m, k) => m.classList.contains(`c-${k}`))).toBe(true);
   // Cabeça ≥ 1/3 de célula: ≥ 6 px a 1× (célula de 18 px).
   expect(WIRE_HEAD * 18).toBeGreaterThanOrEqual(6);
@@ -34,13 +38,13 @@ test('svg.dw-wires: viewBox 0 0 24 12, aria-hidden, 8 marcadores de seta (um por
 });
 
 test('um path por par consecutivo de cada circuito (N − 1), classe e seta da cor da porta', () => {
-  const { paths } = draw(layout(TWO));
+  const { paths, w } = draw(layout(TWO));
   expect(paths.length).toBe(2 + 3);
   expect(paths.filter((p) => p.classList.contains('c-0')).length).toBe(2);
   expect(paths.filter((p) => p.classList.contains('c-1')).length).toBe(3);
   for (const p of paths) {
     const k = [...p.classList].find((c) => /^c-\d$/.test(c))!.slice(2);
-    expect(p.getAttribute('marker-end')).toBe(`url(#dw-arrow-${k})`);
+    expect(p.getAttribute('marker-end')).toBe(`url(#${w.node.querySelectorAll('marker')[Number(k)]!.id})`);
   }
 });
 

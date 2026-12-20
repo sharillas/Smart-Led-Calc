@@ -50,19 +50,43 @@ export function createPortsPanel(store: DrawStore, catalog: Catalog) {
   const reds = seg('red', 'dw-pp-red-lbl', REDS, (r) => store.setRedundancy(r));
   const reset = el('button', { type: 'button', id: 'dw-link-reset', class: 'btn dw-bar__btn', onClick: () => askReset() }, 'Repor automático');
   const tabs = el('div', { class: 'dw-ports__tabs', role: 'tablist', 'aria-label': 'Controladoras' });
-  const chips = el('div', { class: 'dw-ports__chips', role: 'group', 'aria-label': 'Portas' });
+  // As chips são o painel do separador selecionado.
+  const chips = el('div', { id: 'dw-ports-chips', class: 'dw-ports__chips', role: 'tabpanel' });
+  const ctrlGrp = el('div', { class: 'dw-bar__grp dw-bar__grp--ctrl' }, el('span', { class: 'dw-bar__lbl', id: 'dw-pp-ctrl-lbl' }, 'Controladora'), ctrls.node);
+  const redGrp = el('div', { class: 'dw-bar__grp dw-bar__grp--red' }, el('span', { class: 'dw-bar__lbl', id: 'dw-pp-red-lbl' }, 'Redundância'), reds.node);
+  // Ecrã largo: controladora e redundância na 1.ª linha do painel; estreito (`setCompact(true)`): vão para o `<details>`
+  // da barra (ver `groups`) e por cima da mesa só ficam os separadores, `Repor automático` e a fila das chips.
+  const settings = el('div', { class: 'dw-ports__row dw-ports__settings' }, ctrlGrp, redGrp);
   const node = el(
     'section',
     { class: 'dw-ports', 'aria-label': 'Cablagem' },
-    el(
-      'div',
-      { class: 'dw-ports__row' },
-      el('div', { class: 'dw-bar__grp' }, el('span', { class: 'dw-bar__lbl', id: 'dw-pp-ctrl-lbl' }, 'Controladora'), ctrls.node),
-      el('div', { class: 'dw-bar__grp' }, el('span', { class: 'dw-bar__lbl', id: 'dw-pp-red-lbl' }, 'Redundância'), reds.node),
-    ),
+    settings,
     el('div', { class: 'dw-ports__row' }, tabs, reset),
     chips,
   );
+
+  /** `true`: os segmentados saem do painel (quem os quiser usa `groups`); `false`: voltam para a 1.ª linha. */
+  function setCompact(compact: boolean): void {
+    if (compact) settings.remove();
+    else {
+      settings.replaceChildren(ctrlGrp, redGrp);
+      if (!settings.parentNode) node.prepend(settings);
+    }
+  }
+
+  // Separadores com foco itinerante: setas, Home e End movem e ativam.
+  tabs.addEventListener('keydown', (e) => {
+    const list = [...tabs.children] as HTMLButtonElement[];
+    const cur = list.indexOf(e.target as HTMLButtonElement);
+    if (cur < 0) return;
+    const n = list.length;
+    const next =
+      e.key === 'ArrowRight' ? (cur + 1) % n : e.key === 'ArrowLeft' ? (cur - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    store.setUnit(next);
+    list[next]?.focus();
+  });
 
   /** Botões reaproveitados entre atualizações (o foco do teclado não se perde ao mudar a %). */
   const tabBtns: HTMLButtonElement[] = [];
@@ -92,7 +116,15 @@ export function createPortsPanel(store: DrawStore, catalog: Catalog) {
   function tabBtn(u: number): HTMLButtonElement {
     let b = tabBtns[u];
     if (!b) {
-      b = el('button', { type: 'button', role: 'tab', class: 'dw-ports__tab', 'data-unit': String(u), onClick: () => store.setUnit(u) });
+      b = el('button', {
+        type: 'button',
+        role: 'tab',
+        id: `dw-ports-tab-${u}`,
+        class: 'dw-ports__tab',
+        'data-unit': String(u),
+        'aria-controls': 'dw-ports-chips',
+        onClick: () => store.setUnit(u),
+      });
       tabBtns[u] = b;
     }
     return b;
@@ -136,6 +168,7 @@ export function createPortsPanel(store: DrawStore, catalog: Catalog) {
       tbs.push(b);
     }
     if (tabs.children.length !== tbs.length || tbs.some((b, k) => tabs.children[k] !== b)) tabs.replaceChildren(...tbs);
+    chips.setAttribute('aria-labelledby', `dw-ports-tab-${unit}`);
 
     // Chips da unidade visível, por ordem de porta (as backups ficam no seu lugar: a seguir às main).
     const byPort = new Map(pv.ports.filter((p) => p.unit === unit).map((p) => [p.port, p]));
@@ -154,7 +187,7 @@ export function createPortsPanel(store: DrawStore, catalog: Catalog) {
         b.classList.add('is-backup');
         b.disabled = true;
         b.setAttribute('aria-pressed', 'false');
-        b.style.setProperty('--pct', `${p.pct}%`);
+        b.style.setProperty('--pct', String(p.pct / 100));
         continue;
       }
       const pct = p ? p.pct : 0;
@@ -163,11 +196,11 @@ export function createPortsPanel(store: DrawStore, catalog: Catalog) {
       if (pct >= 100) b.classList.add('is-full');
       b.disabled = false;
       b.setAttribute('aria-pressed', String(s.port === g));
-      b.style.setProperty('--pct', `${pct}%`);
+      b.style.setProperty('--pct', String(pct / 100));
     }
     const all = Array.from({ length: P }, (_, q) => chipBtn(q));
     if (chips.children.length !== all.length || all.some((b, k) => chips.children[k] !== b)) chips.replaceChildren(...all);
   }
 
-  return { node, update };
+  return { node, update, setCompact, groups: [ctrlGrp, redGrp] as HTMLElement[] };
 }

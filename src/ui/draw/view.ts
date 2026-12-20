@@ -19,7 +19,7 @@ import { createWires } from './wires';
 
 const LEGEND: Record<DrawView, string> = {
   plano: 'branco = tile em stock · vermelho = acima do stock',
-  sinal: 'cor + número = circuito de sinal · coluna a coluna, serpentina',
+  sinal: 'cor = porta · P1.2 = porta.ordem · seta = sentido do cabo',
   power: 'L1 âmbar · L2 azul · L3 verde · CE1+2 = L1, CE3+4 = L2, CE5+6 = L3',
 };
 
@@ -34,7 +34,7 @@ const NARROW_QUERY = '(max-width: 899.98px)';
 /** Fator dos botões − e + (a roda do rato usa 1,1). */
 const ZOOM_STEP = 1.5;
 
-const LEGEND_MANUAL = 'cor + número = circuito de sinal · anel = onde entra o cabo · cinzento = por ligar';
+const LEGEND_MANUAL = 'cor = porta · P1.2 = porta.ordem · anel = entrada do cabo · cinzento = por ligar';
 
 /** Mesma mesa (células, N por porta, pack) e mesma marca: abrir o projeto não perde nada. */
 function sameTable(a: DrawState, l: Layout, brandId: string): boolean {
@@ -91,7 +91,13 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
 
   // Ecrã estreito (< 900 px): marca, tiles por porta e vista saem da barra para um `<details>` depois da mesa.
   const narrowMq = typeof window.matchMedia === 'function' ? window.matchMedia(NARROW_QUERY) : null;
-  const makeToolbar = (compact: boolean) => createToolbar(store, catalog, { onTool: (t) => onTool(t), compact });
+  // Painel da Cablagem: por cima da mesa. Em ecrã estreito só os separadores, Repor e a fila das chips; a controladora
+  // e a redundância vão para o `<details>` da barra (entre a Marca e os Tiles por porta).
+  const ports = createPortsPanel(store, catalog);
+  const makeToolbar = (compact: boolean) => {
+    ports.setCompact(compact);
+    return createToolbar(store, catalog, { onTool: (t) => onTool(t), compact, ...(compact ? { moreExtra: ports.groups } : {}) });
+  };
   let toolbar = makeToolbar(Boolean(narrowMq?.matches));
   // Setas: a cabeça acompanha a escala (no zoom mínimo não fica abaixo de 7,5 px).
   const wires = createWires();
@@ -115,14 +121,7 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
   });
   // Setas da vista Sinal: dentro da grelha (mesmo transform), por cima das células, sem apanhar toques.
   table.addLayer(wires.node);
-  // Painel da Cablagem: por cima da mesa; em ecrã estreito num `<details>` entre a barra e a mesa.
-  const ports = createPortsPanel(store, catalog);
-  const makePortsWrap = (compact: boolean): HTMLElement => {
-    if (!compact) return el('div', { class: 'dw-ports-wrap' }, ports.node);
-    const d = el('details', { class: 'dw-ports-more' }, el('summary', { class: 'dw-more__sum' }, 'Controladora e portas'), ports.node);
-    d.open = true;
-    return d;
-  };
+  const makePortsWrap = (compact: boolean): HTMLElement => el('div', { class: compact ? 'dw-ports-wrap is-compact' : 'dw-ports-wrap' }, ports.node);
   let portsWrap = makePortsWrap(Boolean(narrowMq?.matches));
   const legend = el('div', { class: 'dw-legend' });
   const zoomBtn = (id: string, aria: string, text: string, onClick: () => void) =>
@@ -173,11 +172,26 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
     toast(HINT_TEXT, 4000);
   }
 
-  /** Escolha de ferramenta na barra: dicas únicas; Cablagem abre o painel de portas (ecrã estreito). */
+  /** Escolha de ferramenta na barra: dicas únicas; Cablagem traz a mesa à vista em ecrã estreito. */
   function onTool(tool: DrawState['tool']): void {
-    if (tool === 'link' && portsWrap instanceof HTMLDetailsElement) portsWrap.open = true;
+    if (tool === 'link') revealBoard();
     if (tool === 'link' && hint2Once()) return;
     hintOnce(tool);
+  }
+
+  /**
+   * Ecrã estreito e baixo (ex. Safari 390 × 664): com a faixa das portas a mesa e o resumo podem ficar por baixo da
+   * barra de separadores. Ao escolher a Cablagem a página desce só o necessário (no máximo até a faixa ficar no topo),
+   * para o cabo se arrastar sem ter de puxar a página.
+   */
+  function revealBoard(): void {
+    if (!narrowMq?.matches || portsWrap.hidden) return;
+    const nav = document.querySelector('nav.tabs');
+    const limit = nav ? nav.getBoundingClientRect().top : window.innerHeight;
+    const need = hint.getBoundingClientRect().bottom - limit + 8;
+    const room = portsWrap.getBoundingClientRect().top;
+    const by = Math.min(need, room);
+    if (by > 0) window.scrollBy(0, by);
   }
 
   /** Cablagem: a 1.ª vez (qualquer ponteiro) explica o gesto; `true` se mostrou a dica. */
@@ -228,7 +242,8 @@ export function mountDraw(root: HTMLElement, deps: { catalog: Catalog; store?: D
       drawn = { r, view: s.view, stock: brand.stock };
     }
     portsWrap.hidden = s.tool !== 'link';
-    if (s.tool === 'link') ports.update(s, store.portsView());
+    // Sempre: em ecrã estreito a controladora e a redundância estão no `<details>` da barra, visíveis com qualquer ferramenta.
+    ports.update(s, store.portsView());
     legend.textContent = s.layout.manual && s.view === 'sinal' ? LEGEND_MANUAL : LEGEND[s.view];
     const tt = r.tt;
     if (tt === 0) hint.textContent = `Mesa vazia — escolhe Criar e ${coarse ? 'toca' : 'clica'} nos quadrados.`;

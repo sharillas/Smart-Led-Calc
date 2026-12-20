@@ -24,12 +24,17 @@ const r2 = (n: number): string => String(Math.round(n * 100) / 100);
  * `viewBox 0 0 24 12`: uma unidade = uma célula da mesa. Um `path` por par de tiles consecutivos de cada circuito,
  * do centro ao centro encurtado `WIRE_SHORTEN` de cada lado, com `marker-end` na cor da porta (`c-k`, `k = g % 8`).
  */
+/** Contador de instâncias: os ids dos marcadores são globais no documento, por isso cada camada tem o seu prefixo. */
+let instances = 0;
+
 export function createWires() {
+  const uid = instances++;
+  const markerId = (k: number): string => (uid === 0 ? `dw-arrow-${k}` : `dw-arrow-${uid}-${k}`);
   const markers = Array.from({ length: PAL_N }, (_, k) =>
     svg(
       'marker',
       {
-        id: `dw-arrow-${k}`,
+        id: markerId(k),
         class: `dw-wires__head c-${k}`,
         viewBox: '0 0 10 10',
         refX: '10',
@@ -75,7 +80,7 @@ export function createWires() {
           svg('path', {
             class: `dw-wire c-${k}`,
             d: `M${r2(ax + ux * WIRE_SHORTEN)} ${r2(ay + uy * WIRE_SHORTEN)}L${r2(bx - ux * WIRE_SHORTEN)} ${r2(by - uy * WIRE_SHORTEN)}`,
-            'marker-end': `url(#dw-arrow-${k})`,
+            'marker-end': `url(#${markerId(k)})`,
           }),
         );
       }

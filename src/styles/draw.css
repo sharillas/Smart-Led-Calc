@@ -501,7 +501,7 @@ body.is-drawing {
 .dw-cell__u {
   position: absolute;
   left: 1px;
-  bottom: 1px;
+  bottom: 0;
   z-index: 2;
   padding: 0 1px;
   border-radius: 2px;
@@ -510,7 +510,7 @@ body.is-drawing {
   font-family: var(--font-display), sans-serif;
   font-size: max(calc(var(--dw-cell, 18px) * 0.26), min(8px, calc(8px / var(--dw-s, 1))));
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -523,7 +523,7 @@ body.is-drawing {
 .dw-cell__bk {
   position: absolute;
   right: 1px;
-  bottom: 1px;
+  bottom: 0;
   z-index: 2;
   padding: 0 1px;
   border-radius: 2px;
@@ -532,7 +532,7 @@ body.is-drawing {
   font-family: var(--font-display), sans-serif;
   font-size: max(calc(var(--dw-cell, 18px) * 0.26), min(8px, calc(8px / var(--dw-s, 1))));
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -614,11 +614,7 @@ body.is-drawing {
   height: calc(var(--dw-cell, 18px) * var(--dw-s, 1));
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .dw-viewport.is-anim .dw-ruler {
-    transition: transform var(--m200) ease-out;
-  }
-}
+/* As réguas não animam: a largura das letras (`--dw-cell × --dw-s`) muda de uma vez e o transform tem de a acompanhar. */
 
 @media (max-width: 899.98px) {
   .dw-head__inp.inp {
@@ -1016,9 +1012,12 @@ body.is-drawing {
     order: 1;
   }
 
+  /* Duas linhas reservadas: a legenda muda (automático / manual) a meio de um traço e a mesa não pode descer. */
   .dw-legend {
     order: 2;
     flex-basis: 100%;
+    min-height: 32px;
+    line-height: 16px;
   }
 
   /* Mesmo comprimento que a mesa e o painel (e que `.dw-board`, que estica). */
@@ -1070,8 +1069,7 @@ body.is-drawing {
 }
 
 /* ---- Cablagem: painel de portas por cima da mesa (controladora, redundância, unidades, portas) */
-.dw-ports-wrap[hidden],
-.dw-ports-more[hidden] {
+.dw-ports-wrap[hidden] {
   display: none;
 }
 
@@ -1112,6 +1110,7 @@ body.is-drawing {
   font-family: var(--font-body), sans-serif;
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
 }
@@ -1128,7 +1127,7 @@ body.is-drawing {
   gap: 6px;
 }
 
-/* Chip de porta: barra lateral e barra de ocupação (`--pct`) na cor da porta. */
+/* Chip de porta: barra lateral e barra de ocupação (`--pct`, 0–1) na cor da porta. */
 .dw-chip {
   position: relative;
   overflow: hidden;
@@ -1146,23 +1145,34 @@ body.is-drawing {
   white-space: nowrap;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
-  transition:
-    background-color var(--m150) var(--ease),
-    transform var(--m150) var(--ease);
 }
 
 .dw-chip:active:not(:disabled) {
   transform: scale(0.97);
 }
 
+/* Ocupação: `scaleX` (sem mexer no layout). */
 .dw-chip__bar {
   position: absolute;
   left: 0;
   bottom: 0;
+  width: 100%;
   height: 3px;
-  width: var(--pct, 0%);
   background: var(--c, var(--accent));
-  transition: width var(--m200) var(--ease);
+  transform: scaleX(var(--pct, 0));
+  transform-origin: 0 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dw-chip {
+    transition:
+      background-color var(--m150) var(--ease),
+      transform var(--m150) var(--ease);
+  }
+
+  .dw-chip__bar {
+    transition: transform var(--m200) var(--ease);
+  }
 }
 
 .dw-chip.is-free {
@@ -1198,47 +1208,33 @@ body.is-drawing {
   }
 }
 
-/* Ecrã estreito: o painel num <details> (aberto ao escolher Cablagem), entre a barra e a mesa. */
-.dw-ports-more {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bar);
-}
-
-.dw-ports-more[open] > .dw-more__sum {
-  border-bottom: 1px solid var(--border);
-}
-
-.dw-ports-more[open] > .dw-more__sum::before {
-  transform: rotate(45deg);
-}
-
-.dw-ports-more .dw-ports {
-  border: 0;
-  background: transparent;
-}
-
 @media (max-width: 899.98px) {
-  /* A mesa não pode descer muito: os segmentados encolhem na linha e as chips ficam numa só fila que desliza. */
-  .dw-ports .dw-bar__grp {
-    flex: 1 1 100%;
-    min-width: 0;
+  /* Faixa compacta por cima da mesa (≤ ~110 px): separadores + Repor numa linha, chips numa fila que desliza.
+     A controladora e a redundância estão no <details> da barra. */
+  .dw-ports-wrap.is-compact .dw-ports {
+    gap: 6px;
+    padding: 6px 8px;
   }
 
-  .dw-ports .dw-bar__grp .dw-bar__lbl {
-    flex: none;
-    width: 88px;
+  .dw-ports-wrap.is-compact .dw-ports__row {
+    flex-wrap: nowrap;
+    gap: 6px;
   }
 
-  .dw-ports .dw-bar__grp .seg {
+  .dw-ports-wrap.is-compact .dw-ports__tabs {
     flex: 1 1 auto;
+    flex-wrap: nowrap;
     min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
   }
 
-  .dw-ports .dw-bar__grp .seg__btn {
-    min-width: 0;
-    padding-left: 4px;
-    padding-right: 4px;
+  .dw-ports-wrap.is-compact #dw-link-reset {
+    flex: none;
+  }
+
+  .dw-ports__tab {
+    flex: none;
   }
 
   .dw-ports__chips {
@@ -1247,12 +1243,31 @@ body.is-drawing {
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
-    padding-bottom: 2px;
   }
 
   .dw-chip {
     flex: none;
     min-width: 88px;
     scroll-snap-align: start;
+  }
+
+  /* Controladora e Redundância dentro do <details> da barra: uma linha cada, o segmentado encolhe. */
+  .dw-more__body .dw-bar__grp--ctrl,
+  .dw-more__body .dw-bar__grp--red {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .dw-more__body .dw-bar__grp--ctrl .seg,
+  .dw-more__body .dw-bar__grp--red .seg {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .dw-more__body .dw-bar__grp--ctrl .seg__btn,
+  .dw-more__body .dw-bar__grp--red .seg__btn {
+    min-width: 0;
+    padding-left: 4px;
+    padding-right: 4px;
   }
 }

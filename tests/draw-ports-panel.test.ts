@@ -140,3 +140,50 @@ test('Repor automático: desativado sem manual; folha de confirmação; Repor ap
   expect(reset.disabled).toBe(true);
   expect(document.querySelector('.toast__msg')!.textContent).toBe('Ligações automáticas repostas');
 });
+
+test('separadores: setas, Home e End movem o foco e ativam a unidade; chips com role tabpanel ligadas ao separador', () => {
+  const manual = LOOSE.map((i) => [i]);
+  const { store, tabs, panel } = mount(layout(LOOSE, { manual, manualPorts: LOOSE.map((_, k) => k) }));
+  const chipsPanel = panel.node.querySelector('.dw-ports__chips')!;
+  expect(chipsPanel.getAttribute('role')).toBe('tabpanel');
+  expect(tabs().every((t) => t.getAttribute('aria-controls') === chipsPanel.id)).toBe(true);
+  expect(chipsPanel.getAttribute('aria-labelledby')).toBe(tabs()[0]!.id);
+  const key = (k: string) => {
+    const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+    (document.activeElement as HTMLElement).dispatchEvent(ev);
+    return ev;
+  };
+  tabs()[0]!.focus();
+  expect(key('ArrowRight').defaultPrevented).toBe(true);
+  expect(store.get().unit).toBe(1);
+  expect(document.activeElement).toBe(tabs()[1]);
+  expect(tabs()[1]!.tabIndex).toBe(0);
+  expect(chipsPanel.getAttribute('aria-labelledby')).toBe(tabs()[1]!.id);
+  key('ArrowRight'); // volta ao início (circular)
+  expect(store.get().unit).toBe(0);
+  key('End');
+  expect(store.get().unit).toBe(1);
+  key('Home');
+  expect(store.get().unit).toBe(0);
+  key('ArrowLeft');
+  expect(store.get().unit).toBe(1);
+  expect(document.activeElement).toBe(tabs()[1]);
+  // Outras teclas não mexem.
+  expect(key('a').defaultPrevented).toBe(false);
+});
+
+test('setCompact: controladora e redundância saem do painel (groups) e voltam', () => {
+  const { panel } = mount(layout(TWO));
+  expect(panel.groups.map((g) => g.querySelector('[data-ctrl], [data-red]')!.getAttribute('data-ctrl') ?? 'red')).toEqual(['mctrl4k', 'red']);
+  panel.setCompact(true);
+  expect(panel.node.querySelector('[data-ctrl]')).toBeNull();
+  expect(panel.node.querySelector('[data-red]')).toBeNull();
+  expect(panel.node.querySelector('[role="tablist"]')).not.toBeNull();
+  expect(panel.node.querySelector('#dw-link-reset')).not.toBeNull();
+  const elsewhere = document.createElement('div');
+  elsewhere.append(...panel.groups);
+  panel.setCompact(false);
+  expect(panel.node.firstElementChild!.querySelectorAll('[data-ctrl]').length).toBe(catalog.controllers.length);
+  expect(panel.node.querySelectorAll('[data-red]').length).toBe(3);
+  expect(elsewhere.children.length).toBe(0);
+});

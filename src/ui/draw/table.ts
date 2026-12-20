@@ -563,6 +563,8 @@ export function createTable(store: DrawStore, opts: Opts = {}) {
           // A backup é sempre da mesma unidade: `← P9` basta.
           const b = p && x.last ? ports?.backup.get(p) : undefined;
           if (b) bk = `← P${b.port + 1}`;
+          // Cadeia de 1 tile com selo e backup: não cabem os dois em baixo; fica o da backup (o aria-label leva ambos).
+          if (bk) unit = '';
           extra = `circuito ${x.circuit + 1}${p ? ` · ${tileLabel(p, x.k + 1, unitsMain)}` : ''}${bk ? ` · ${bk}` : ''}`;
         } else {
           klass += ` ph-${x.phase}`;

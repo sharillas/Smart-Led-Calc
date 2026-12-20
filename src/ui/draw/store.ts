@@ -326,7 +326,8 @@ export function createDrawStore(
     },
     /**
      * Ligar (2.1.1, mantido por compatibilidade): toque (ou passo de um arrasto) no tile `i`.
-     * `closed` tile vazio fecha o circuito aberto; `cut` tile já ligado trunca o circuito antes dele (e fecha);
+     * `closed` tile vazio fecha o circuito aberto; `cut` tile já ligado: o circuito fica até ele, inclusive, e continua
+     * aberto a partir dele (mesma regra da Cablagem; nunca apaga um circuito);
      * `added` continua o circuito aberto (tile 4-adjacente ao último e abaixo do limite por porta);
      * `started` começa um circuito novo (`lastReason`: `cap` limite por porta, `jump` não adjacente, `null` sem circuito aberto).
      * Com `manualPorts` no layout o circuito novo fica sem porta pedida (`null`).
@@ -344,9 +345,9 @@ export function createDrawStore(
       const ci = manual.findIndex((c) => c.includes(i));
       if (ci >= 0) {
         const c = manual[ci] as number[];
-        manual[ci] = c.slice(0, c.indexOf(i));
+        manual[ci] = c.slice(0, c.indexOf(i) + 1);
         setCircuits(manual, ports);
-        open = null;
+        open = ci;
         return 'cut';
       }
       const cur = open !== null ? manual[open] : undefined;
@@ -375,9 +376,9 @@ export function createDrawStore(
      * Cablagem: toque (ou passo de um arrasto) no tile `i` com a porta selecionada `state.port`.
      * `ignored` tile fora da mesa ou vazio. O 1.º toque com circuitos automáticos na mesa passa TODOS (todos os ecrãs) a manual,
      * cada um na sua porta atual (uma só entrada no histórico, com o toque); se o tile era de um ecrã automático conta como já ligado.
-     * `cut` tile já ligado trunca o circuito antes dele (no primeiro tile do circuito fica `[i]`; um circuito que ficasse vazio
-     * desaparece com a porta; com `port` nulo a porta do circuito cortado passa a selecionada). Toque no 1.º tile de uma
-     * cadeia com outra porta selecionada livre (sem circuito, não backup): a cadeia fica `[i]` já nessa porta (a antiga
+     * `cut` tile já ligado: a cadeia fica até ele, inclusive (o tile tocado passa a ser o fim; a cauda sai) e a porta dela
+     * passa a selecionada, para o arrasto seguinte continuar a partir dele; nunca se apaga uma cadeia com um toque. Toque
+     * no 1.º tile com outra porta selecionada livre (sem circuito, não backup): a cadeia fica `[i]` já nessa porta (a antiga
      * fica livre), para o arrasto a refazer lá; com a porta selecionada ocupada fica na porta dela.
      * Tile por ligar, na porta `g` (a selecionada, ou a primeira livre da unidade visível, que passa a selecionada):
      * circuito dessa porta e último tile vizinho de `i` -> `added`; porta cheia (`maxPort`) -> `full` (`lastReason` `cap`);
@@ -389,12 +390,6 @@ export function createDrawStore(
       if (!Number.isInteger(i) || i < 0 || i >= LAYOUT_COLS * LAYOUT_ROWS || !l.cells.includes(i)) return 'ignored';
       const manual = (l.manual ?? []).map((c) => [...c]);
       const ports: (number | null)[] = manual.map((_, k) => l.manualPorts?.[k] ?? null);
-      const cutAt = (ci: number): 'cut' => {
-        const c = manual[ci] as number[];
-        manual[ci] = c.slice(0, c.indexOf(i));
-        setCircuits(manual, ports);
-        return 'cut';
-      };
       const r = resultOf(l, state.brandId);
       const P = Math.max(1, controllerById(catalog, r.controllerId).ports);
       const mains = r.ports.filter((p) => p.backupOf === undefined);
@@ -405,27 +400,42 @@ export function createDrawStore(
         !mains.some((p) => p.unit * P + p.port === sel) &&
         !r.ports.some((p) => p.backupOf !== undefined && p.unit * P + p.port === sel);
 
-      const hit = manual.findIndex((c) => c.includes(i));
-      if (hit >= 0) {
-        // Toque no 1.º tile de uma cadeia manual com outra porta livre selecionada: a cadeia recomeça nesse tile, já
-        // na porta selecionada (em vez de desaparecer).
-        if ((manual[hit] as number[])[0] === i && movable && sel !== null) {
-          manual[hit] = [i];
-          ports[hit] = sel;
-          setCircuits(manual, ports);
-          return 'cut';
-        }
-        return cutAt(hit);
-      }
       const screens = detectScreens(l);
       const cellsOf = (p: PortInfo): number[] => {
         const box = screens[p.screen];
         return box ? (p.path ?? []).map((t) => (box.minRow + t.row) * l.cols + box.minCol + t.col) : [];
       };
+      /** Porta global da cadeia `ci`: a pedida ou, num circuito manual sem porta, a que o core lhe deu. */
+      const portOf = (ci: number): number | null => {
+        const q = ports[ci];
+        if (q !== null && q !== undefined) return q;
+        const head = manual[ci]?.[0];
+        const m = mains.find((p) => p.manual && cellsOf(p)[0] === head);
+        return m ? m.unit * P + m.port : null;
+      };
+      /**
+       * Corte que mantém o tile tocado: fica `[início … i]` (i passa a ser o fim da cadeia) e a cauda sai. No 1.º tile com
+       * outra porta livre selecionada a cadeia passa para essa porta. A porta da cadeia fica a selecionada, para o arrasto
+       * continuar a partir de `i`. Nunca apaga uma cadeia (isso é Apagar ou Repor automático).
+       */
+      const keepTo = (ci: number): 'cut' => {
+        const c = manual[ci] as number[];
+        const at = c.indexOf(i);
+        let g = portOf(ci);
+        manual[ci] = c.slice(0, at + 1);
+        if (at === 0 && movable && sel !== null) {
+          ports[ci] = sel;
+          g = sel;
+        }
+        setCircuits(manual, ports, g !== null && g !== state.port ? { port: g } : {});
+        return 'cut';
+      };
+
+      const hit = manual.findIndex((c) => c.includes(i));
+      if (hit >= 0) return keepTo(hit);
       // O 1.º toque que encontra circuitos automáticos fotografa TODOS os da mesa (todos os ecrãs) como manuais, cada um
       // na sua porta global atual: a imagem nunca muda no 1.º toque (o core podia reequilibrar as unidades). Se o tile
-      // tocado era de um ecrã automático já está ligado e a regra é a do corte: no 1.º tile do circuito fica `[i]`
-      // (recomeço), noutro tile o corte tira-o e à cauda.
+      // tocado era de um ecrã automático já está ligado e a regra é a do corte (`keepTo`: fica até ao tile tocado).
       const si = screens.findIndex((s) => s.cells.includes(i));
       const autos = mains.filter((p) => !p.manual);
       const touched = autos.some((p) => p.screen === si);
@@ -435,15 +445,7 @@ export function createDrawStore(
       }
       if (touched) {
         const ci = manual.findIndex((c) => c.includes(i));
-        if (ci >= 0) {
-          const c = manual[ci] as number[];
-          const at = c.indexOf(i);
-          manual[ci] = at === 0 ? [i] : c.slice(0, at);
-          // Recomeço no 1.º tile com outra porta livre selecionada: a cadeia passa para essa porta (a antiga fica livre).
-          if (at === 0 && movable && sel !== null) ports[ci] = sel;
-          setCircuits(manual, ports, state.port === null ? { port: ports[ci] as number } : {});
-          return 'cut';
-        }
+        if (ci >= 0) return keepTo(ci);
       }
       let g = state.port;
       let adopt = false;

@@ -110,7 +110,7 @@ test('telemóvel 390: abre em Mover e ajustado; Pintar pinta com o dedo; dois de
   expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])).toEqual([390, 390]);
   expect(await page.locator('main').evaluate((n) => n.scrollWidth <= n.clientWidth)).toBe(true);
   await expect(page.locator('details.dw-more')).not.toHaveAttribute('open', '');
-  await expect(page.locator('details.dw-more > summary')).toHaveText('Marca, tiles por porta e vista');
+  await expect(page.locator('details.dw-more > summary')).toHaveText('Marca, controladora, porta e vista');
   await expect(page.locator('.dw-bar--compact [data-brand]')).toHaveCount(0);
   await page.screenshot({ path: 'tmp/screens/draw-touch-390-vazia.png' });
 
@@ -274,7 +274,7 @@ test('telemóvel 390: Cablagem com o dedo — a barra fica na P1; o pilar acresc
 
   // Cablagem: o painel de portas abre (details) e os tiles mostram porta.ordem; sem réguas.
   await pickTool(page, 'link');
-  await expect(page.locator('details.dw-ports-more')).toHaveAttribute('open', '');
+  await expect(page.locator('.dw-ports-wrap.is-compact')).toBeVisible();
   await expect(page.locator('.dw-ruler--left')).toBeHidden();
   await expect(page.locator('.dw-wires .dw-wire')).toHaveCount(3);
   const path = (await cell(page, bar[0]!).textContent()) === 'P1.1' ? bar : [...bar].reverse();
@@ -333,5 +333,43 @@ test.describe('Safari com a barra de URL (390×664)', () => {
     expect(Math.abs(more.width - board.width)).toBeLessThanOrEqual(1);
     expect(Math.abs(more.x - board.x)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: 'tmp/screens/draw-touch-390x664.png' });
+  });
+
+  test('Cablagem: a faixa das portas (≤ 112 px) não empurra a mesa nem o resumo para baixo da barra de separadores', async ({ page }) => {
+    await page.goto('/#calculator');
+    await page.evaluate(() => {
+      localStorage.setItem('slc.draw.hint', '1');
+      localStorage.setItem('slc.draw.hint2', '1');
+      localStorage.removeItem('slc.draw.more');
+      const cells: number[] = [];
+      for (let r = 2; r < 5; r++) for (let c = 2; c < 10; c++) cells.push(r * 24 + c);
+      const bottom = Array.from({ length: 8 }, (_, k) => 4 * 24 + 2 + k);
+      localStorage.setItem(
+        'slc.draw',
+        JSON.stringify({ layout: { cols: 24, rows: 12, cells, maxPort: 16, pack: 'h', manual: [bottom], manualPorts: [2] }, brandId: 'reto', tool: 'link', view: 'sinal', name: '' }),
+      );
+    });
+    await page.reload();
+    await page.goto('/#draw');
+    await expect(page.locator('.dw-cell.is-on')).toHaveCount(24);
+    await page.evaluate(() => document.fonts.ready);
+    await pickTool(page, 'link');
+    const strip = page.locator('.dw-ports-wrap.is-compact');
+    await expect(strip).toBeVisible();
+    await expect(strip.locator('[data-ctrl]')).toHaveCount(0);
+    // Escolher a Cablagem desce a página só o necessário: a faixa fica visível e a mesa e o resumo acima da navegação.
+    await page.waitForTimeout(300);
+    await tapUntil(page, '.dw-chip[data-port="4"]', async () => (await page.locator('.dw-chip[data-port="4"]').getAttribute('aria-pressed')) === 'true');
+    const sb = await strip.boundingBox();
+    const vp = await page.locator('.dw-viewport').boundingBox();
+    const hint = await page.locator('.dw-hint').boundingBox();
+    const top = await navTop(page);
+    if (!sb || !vp || !hint) throw new Error('sem caixa');
+    expect(sb.y).toBeGreaterThanOrEqual(0);
+    expect(sb.height).toBeLessThanOrEqual(112);
+    expect(vp.y + vp.height).toBeLessThanOrEqual(top);
+    expect(hint.y + hint.height).toBeLessThanOrEqual(top);
+    await expect(page.locator('.dw-wires .dw-wire')).toHaveCount(7);
+    await page.screenshot({ path: 'tmp/screens/draw-cablagem-390.png' });
   });
 });

@@ -77,12 +77,17 @@ const writeMore = (open: boolean): void => {
 
 /**
  * `compact` (ecrã estreito): `node` só tem as ferramentas e `more` é um `<details>` com
- * Marca, Tiles por porta e Vista, para pôr depois da mesa; sem `compact`, `more` é `null` e `node` tem tudo.
+ * Marca, (`moreExtra`: Controladora, Redundância), Tiles por porta e Vista, para pôr depois da mesa; sem `compact`, `more` é `null` e `node` tem tudo.
  */
 export function createToolbar(
   store: DrawStore,
   catalog: Catalog,
-  hooks: { onTool?: (tool: DrawTool) => void; compact?: boolean } = {},
+  hooks: {
+    onTool?: (tool: DrawTool) => void;
+    compact?: boolean;
+    /** Só em `compact`: grupos postos no `<details>` entre a Marca e os Tiles por porta (Controladora, Redundância). */
+    moreExtra?: HTMLElement[];
+  } = {},
 ) {
   const compact = Boolean(hooks.compact);
   const tools = seg('tool', 'Ferramenta', TOOLS, (v) => {
@@ -109,7 +114,7 @@ export function createToolbar(
   const more = step(1);
 
   // Em `compact` (ecrã estreito) a ajuda longa não aparece: a dica única do toque substitui-a.
-  const help = compact ? null : el('span', { class: 'dw-bar__help' }, '1 quadrado = 1 tile 500 × 500 mm · clica ou arrasta para pintar · Mover desliza a mesa');
+  const help = compact ? null : el('span', { class: 'dw-bar__help' }, '1 quadrado = 1 tile 500 × 500 mm · clica ou arrasta para criar · Mover desliza a mesa');
 
   const brandGrp = el('div', { class: 'dw-bar__grp dw-bar__grp--brand' }, el('span', { class: 'dw-bar__lbl', id: 'dw-brand-lbl' }, 'Marca'), brands.node);
   const stepGrp = el(
@@ -126,8 +131,8 @@ export function createToolbar(
     moreNode = el(
       'details',
       { class: 'dw-more' },
-      el('summary', { class: 'dw-more__sum' }, 'Marca, tiles por porta e vista'),
-      el('div', { class: 'dw-bar dw-more__body' }, brandGrp, stepGrp, views.node),
+      el('summary', { class: 'dw-more__sum' }, 'Marca, controladora, porta e vista'),
+      el('div', { class: 'dw-bar dw-more__body' }, brandGrp, ...(hooks.moreExtra ?? []), stepGrp, views.node),
     );
     moreNode.open = readMore();
     // Lembra o estado aberto/fechado (o `toggle` do browser chega depois de `open` mudar).

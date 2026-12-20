@@ -146,7 +146,7 @@ test('vistas: Power mostra L1, Plano marca acima do stock; legenda muda', () => 
   expect(root.querySelectorAll('.dw-cell.is-on').length).toBe(90);
   expect(root.querySelectorAll('.dw-cell.is-over').length).toBe(10);
   (root.querySelector('[data-view="sinal"]') as HTMLButtonElement).click();
-  expect(root.querySelector('.dw-legend')!.textContent).toBe('cor + número = circuito de sinal · coluna a coluna, serpentina');
+  expect(root.querySelector('.dw-legend')!.textContent).toBe('cor = porta · P1.2 = porta.ordem · seta = sentido do cabo');
   expect(root.querySelectorAll('.is-over').length).toBe(0);
 });
 
@@ -428,21 +428,22 @@ test('Cablagem: arrasto com a porta selecionada liga os tiles por ordem; largar 
   expect([50, 51, 52, 53].map((i) => cell(root, i).textContent)).toEqual(['P1.1', 'P1.2', 'P1.3', 'P1.4']);
 });
 
-test('Ligar: toque noutro tile já ligado corta aí; teclado Espaço/Enter liga e Esc fecha', () => {
+test('Cablagem: toque num tile ligado mantém-no como fim da cadeia; teclado Espaço/Enter liga e corta', () => {
   const store = lineStore([50, 51, 52], [[50, 51, 52]]);
   mountDraw(root, { catalog, store });
   pickLink();
   pointer('pointerdown', cell(root, 51));
   pointer('pointerup', root.querySelector('.dw-table')!);
-  expect(store.get().layout.manual).toEqual([[50]]);
+  expect(store.get().layout.manual).toEqual([[50, 51]]);
+  expect(store.get().port).toBe(0); // a porta da cadeia tocada passa a selecionada
   const key = (k: string, i: number) => cell(root, i).dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+  key(' ', 52);
+  expect(store.get().layout.manual).toEqual([[50, 51, 52]]);
+  key('Enter', 50);
+  expect(store.get().layout.manual).toEqual([[50]]);
+  key('Escape', 50);
   key(' ', 51);
-  expect(store.get().layout.manual).toEqual([[50], [51]]);
-  key('Enter', 52);
-  expect(store.get().layout.manual).toEqual([[50], [51, 52]]);
-  key('Escape', 52);
-  key(' ', 50);
-  expect(store.get().layout.manual).toEqual([[51, 52]]);
+  expect(store.get().layout.manual).toEqual([[50, 51]]);
 });
 
 test('Repor automático: folha de confirmação; Repor apaga o manual e avisa', () => {
@@ -518,27 +519,28 @@ test('Cablagem: pointercancel acaba o traço como pointerup (o que ligou fica, 1
   expect(store.get().layout.manual).toEqual([[50]]);
 });
 
-test('Ligar: arrastar por cima de um tile já ligado fecha o circuito e termina o traço (não corta); um toque nele corta', () => {
+test('Cablagem: arrastar por cima de um tile já ligado termina o traço (não corta); um toque nele mantém-no como fim', () => {
   const store = lineStore([50, 51, 52, 53, 54], [[52, 53, 54]]);
   mountDraw(root, { catalog, store });
   pickLink();
-  // 50 → 51 → 52 (já ligado) → 53: o circuito [50,51] fecha em 52, o resto do traço é ignorado.
+  // 50 → 51 → 52 (já ligado) → 53: o circuito [50,51] acaba em 52, o resto do traço é ignorado.
   drag(root, [50, 51, 52, 53]);
   expect(store.get().layout.manual).toEqual([[52, 53, 54], [50, 51]]);
-  // O circuito que continha 52 ficou intacto e nada continua aberto: o toque seguinte noutro tile livre começa outro.
-  // Toque simples num tile ligado continua a cortar aí.
+  // Toque simples num tile ligado: a cadeia fica até ele (a cauda sai).
   pointer('pointerdown', cell(root, 53));
   pointer('pointerup', root.querySelector('.dw-table')!);
-  expect(store.get().layout.manual).toEqual([[52], [50, 51]]);
+  expect(store.get().layout.manual).toEqual([[52, 53], [50, 51]]);
 });
 
-test('Ligar: a primeira célula do traço ainda corta (arrasto a começar num tile ligado)', () => {
-  const store = lineStore([50, 51, 52], [[50, 51, 52]]);
+test('Cablagem: um traço que começa a meio de uma cadeia corta aí e re-roteia a partir desse tile', () => {
+  // 3 × 2: cadeia 50 → 51 → 52 → 76 → 75 → 74 (em U).
+  const store = lineStore([50, 51, 52, 74, 75, 76], [[50, 51, 52, 76, 75, 74]]);
   mountDraw(root, { catalog, store });
   pickLink();
-  drag(root, [51, 52]);
-  // 51 corta o circuito antes de si (fica [50]); 52 já não está ligado e começa um circuito novo.
-  expect(store.get().layout.manual).toEqual([[50], [52]]);
+  drag(root, [51, 75, 74]);
+  expect(store.get().layout.manual).toEqual([[50, 51, 75, 74]]);
+  expect(cell(root, 52).classList.contains('is-unlinked')).toBe(true);
+  expect(cell(root, 76).classList.contains('is-unlinked')).toBe(true);
 });
 
 // ---- Ecrã estreito (Task 3b): marca, tiles por porta e vista vão para um <details> depois da mesa.
@@ -558,7 +560,7 @@ test('barra compacta: node só com ferramentas; more = details.dw-more fechado c
   expect(more.tagName).toBe('DETAILS');
   expect(more.classList.contains('dw-more')).toBe(true);
   expect(more.open).toBe(false);
-  expect(more.querySelector('summary')!.textContent).toBe('Marca, tiles por porta e vista');
+  expect(more.querySelector('summary')!.textContent).toBe('Marca, controladora, porta e vista');
   expect(more.querySelectorAll('[data-brand]').length).toBe(catalog.brands.length);
   expect(more.querySelectorAll('[data-view]').length).toBe(3);
   expect(more.querySelector('[data-step="max+"]')).not.toBeNull();
@@ -816,17 +818,37 @@ test('painel lateral: portas usadas / total', () => {
   expect(root.querySelector('#dw-ports')!.textContent).toBe('4 / 16');
 });
 
-test('ecrã estreito: painel de portas num details entre a barra e a mesa, aberto ao escolher Cablagem', () => {
+test('ecrã estreito: faixa compacta (separadores, Repor, chips) entre a barra e a mesa; controladora e redundância no details', () => {
   withMedia(true, () => {
     const store = createDrawStore({ layout: { cols: 24, rows: 12, cells: TWO, maxPort: 16, pack: 'h' } }, null, catalog);
     mountDraw(root, { catalog, store });
-    const det = root.querySelector<HTMLDetailsElement>('details.dw-ports-more')!;
-    expect(det).not.toBeNull();
-    expect(det.hidden).toBe(true);
+    const strip = root.querySelector<HTMLElement>('.dw-ports-wrap.is-compact')!;
+    expect(strip).not.toBeNull();
+    expect(strip.hidden).toBe(true);
     root.querySelector<HTMLButtonElement>('[data-tool="link"]')!.click();
-    expect(det.hidden).toBe(false);
-    expect(det.open).toBe(true);
-    expect(det.querySelector('.dw-ports')).not.toBeNull();
-    expect(before(root.querySelector('.dw-bar')!, det) && before(det, root.querySelector('.dw-board')!)).toBe(true);
+    expect(strip.hidden).toBe(false);
+    expect(strip.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(strip.querySelectorAll('.dw-chip').length).toBe(16);
+    expect(strip.querySelector('#dw-link-reset')).not.toBeNull();
+    expect(strip.querySelector('[data-ctrl]')).toBeNull();
+    expect(strip.querySelector('[data-red]')).toBeNull();
+    expect(before(root.querySelector('.dw-bar')!, strip) && before(strip, root.querySelector('.dw-board')!)).toBe(true);
+    // No details: Marca, Controladora, Redundância, Tiles por porta, Vista.
+    const more = root.querySelector<HTMLDetailsElement>('details.dw-more')!;
+    expect(more.querySelector('summary')!.textContent).toBe('Marca, controladora, porta e vista');
+    const order = ['[data-brand]', '[data-ctrl]', '[data-red]', '[data-step]', '[data-view]'].map((s) => more.querySelector(s)!);
+    for (let k = 1; k < order.length; k++) expect(before(order[k - 1]!, order[k]!)).toBe(true);
+    more.querySelector<HTMLButtonElement>('[data-red="ports"]')!.click();
+    expect(store.get().layout.redundancy).toBe('ports');
+    expect(more.querySelector('[data-red="ports"]')!.getAttribute('aria-pressed')).toBe('true');
+  });
+  root.replaceChildren();
+  // Largo: tudo no painel, nada no details (não há details).
+  withMedia(false, () => {
+    mountDraw(root, { catalog, store: createDrawStore({}, null, catalog) });
+    const wrap = root.querySelector('.dw-ports-wrap')!;
+    expect(wrap.classList.contains('is-compact')).toBe(false);
+    expect(wrap.querySelectorAll('[data-ctrl]').length).toBe(catalog.controllers.length);
+    expect(wrap.querySelectorAll('[data-red]').length).toBe(3);
   });
 });

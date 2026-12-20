@@ -439,7 +439,7 @@ for (const s of SIZES) {
     await expect(page.locator('[data-view="sinal"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.dw-ports')).toBeVisible();
     await expect(page.locator('.dw-bar__row--link')).toHaveCount(0);
-    await expect(page.locator('.dw-ports [data-ctrl="mctrl4k"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-ctrl="mctrl4k"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.dw-ports [role="tab"]')).toHaveText(['Ctrl 1 · 1/16 portas']);
     await expect(page.locator('.dw-chip')).toHaveCount(16);
     await expect(page.locator('.dw-chip[data-port="2"]')).toHaveText('P3 · 50 %');
@@ -468,7 +468,7 @@ for (const s of SIZES) {
     expect(0.38 * 18 * s0).toBeGreaterThanOrEqual(6);
     await page.mouse.move(0, 0);
     await page.waitForTimeout(300);
-    await page.screenshot({ path: `tmp/screens/draw-cablagem-${s.width}.png`, fullPage: true });
+    await page.screenshot({ path: s.width === 390 ? 'tmp/screens/draw-cablagem-390x844.png' : 'tmp/screens/draw-cablagem-1280.png', fullPage: true });
 
     // Rótulo "em pequeno": cabe na célula e, ampliado, não passa de ~30 % da altura do tile.
     const fits = async (i: number) =>
@@ -484,7 +484,7 @@ for (const s of SIZES) {
     for (let k = 0; k < 4; k++) await page.locator('#dw-zoom-out').click();
     await page.waitForTimeout(300);
     const sMin = Number(await page.locator('.dw-table').evaluate((n) => (n as HTMLElement).style.getPropertyValue('--dw-s')));
-    const head = Number(await page.locator('#dw-arrow-0').getAttribute('markerWidth'));
+    const head = Number(await page.locator('.dw-wires marker').first().getAttribute('markerWidth'));
     expect(head * 18 * sMin).toBeGreaterThanOrEqual(7);
     expect((await fits(idx(3, 2))).inside).toBe(true);
     await page.screenshot({ path: `tmp/screens/draw-cablagem-${s.width}-min.png`, fullPage: true });
@@ -507,12 +507,12 @@ for (const s of SIZES) {
     await page.locator('#dw-fit').click();
 
     // Redundância "Portas": as backups ocupam as portas livres mais baixas e o último tile da cadeia mostra a etiqueta.
-    await page.locator('.dw-ports [data-red="ports"]').click();
+    await page.locator('[data-red="ports"]').click();
     await expect(page.locator('.dw-chip[data-port="0"]')).toHaveText('P1 ← P3');
     await expect(page.locator('.dw-chip[data-port="0"]')).toBeDisabled();
     await expect(cell(page, idx(4, 9)).locator('.dw-cell__bk')).toHaveText('← P1');
     await expect(cell(page, idx(3, 2)).locator('.dw-cell__bk')).toHaveText('← P2');
-    await page.locator('.dw-ports [data-red="none"]').click();
+    await page.locator('[data-red="none"]').click();
     await expect(page.locator('.dw-cell__bk:visible')).toHaveCount(0);
 
     // O desenho manual sobrevive ao recarregar (rascunho).
