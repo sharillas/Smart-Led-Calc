@@ -84,18 +84,19 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
    atribuição; `unitsNeeded` e `capacityWarn` como hoje (por tiles).
 3. `pct` da porta = `tiles / maxPort` (limitado a 100). Por unidade só contagens (`tiles`, `ports`); a capacidade
    da unidade fica no aviso `ctrl:capacidade` já existente.
-4. **Backups (redundância "Portas")** — regra do dono (19 dez, 22:5x, exemplo das 12 cadeias): as **main usam o
-   número mínimo de unidades (`ceil(mains / ports)`), distribuídas de forma equilibrada como na 1.6.0** (MCTRL 4K:
-   até 16 mains numa só Ctrl 1; 22 cadeias → 11 + 11), com as portas manuais fixas onde foram pedidas. Depois, por unidade com
-   `m` mains: se as portas livres `ctrl.ports − m ≥ m`, as backups ficam nas **portas livres da mesma unidade**,
-   por ordem crescente (mains contíguas P1–P8 → backups P9–P16; `PortInfo.backupOf = índice da main`), ligadas
-   ao último tile da cadeia; senão (`livres < m`) essa unidade ganha uma **controladora backup 1:1**
-   (`ProjectResult.backupUnits++`) e a picking list leva `ctrl:splitter` (`Splitter HDMI/DP`, qty = backupUnits,
-   regra `1 por par main + backup — sinal do media server / presentation switcher`). Ex.: 8 cadeias → 1 unidade
-   (P1–8 + P9–16); 12 cadeias → Ctrl 1 com P1–P12 main (4 livres < 12) + Ctrl 2 backup + splitter; 17 cadeias → Ctrl 1 com
-   9 mains (7 livres < 9 → backup unit) e Ctrl 2 com 8 mains + backups P9–P16. Portas manuais podem usar
-   qualquer porta `< ports` da unidade. Com redundância "Unidade": como hoje (`units = unitsMain × 2`, sem cabos de
-   backup).
+4. **Backups (redundância "Portas")** — regra do dono (19–20 dez): `half = ⌊ports/2⌋`. Se o total de mains cabe na
+   metade inferior de uma unidade (`mains ≤ half`) → **uma só unidade**: mains em `P1…P<half>` (pedidos manuais
+   `≥ half` passam a automáticos), e a backup da k-ésima main (por ordem de porta) fica **fixa na metade superior**,
+   em `P<half+k>` (MCTRL 4K: P1–P8 main, P9–P16 backup; R5: P1–P4 / P5–P8), ligada ao último tile da cadeia. As
+   portas livres da metade inferior continuam disponíveis para mais mains. Se as mains não cabem (`mains > half`)
+   → mains distribuídas pelo **mínimo de unidades (`ceil(mains/ports)`), equilibradas como na 1.6.0**; por unidade,
+   `m ≤ half` → backups em-unidade em `P<half+k>`; `m > half` → **controladora backup 1:1** (`backupUnits++`) e a
+   picking list leva `ctrl:splitter` (`Splitter HDMI/DP`, qty = backupUnits, regra `1 por par main + backup — sinal
+   do media server / presentation switcher`). Ex.: 8 cadeias → 1 unidade (P1–8 + P9–16); 9 ou 12 cadeias → Ctrl 1
+   com as mains + Ctrl 2 backup + splitter; 17 → [9,8]: Ctrl 1 backup unit, Ctrl 2 com backups P9–P16. Na UI, com a
+   metade inferior cheia (`m = half`) as chips superiores passam a escolhíveis para a cadeia seguinte, com aviso
+   `A partir da 9.ª cadeia a controladora passa a precisar de uma unidade backup + splitter`. Redundância "Unidade":
+   como hoje (`units = unitsMain × 2`, sem cabos de backup).
 
 ### Draw — ferramenta Cablagem
 - Ao escolher Cablagem (vista muda para Sinal se estava em Plano) abre o painel: `Controladora` (segmentado
@@ -106,8 +107,13 @@ redesenhando. Mais do que um circuito por porta. Alterar a Calculator.
 - Selecionar uma porta e tocar num tile livre começa (ou continua, se a porta já tem circuito e o tile é vizinho
   do último) o circuito dessa porta; arrastar acrescenta vizinhos; não vizinho → nada (toast
   `Tile não adjacente — continua a partir do último tile`); limite → `Porta Pn cheia (16 tiles)`.
-- Tocar num tile já ligado (qualquer porta) corta aí (como no Ligar). Tocar numa porta `is-auto` passa esse
-  circuito automático a manual nessa porta (fica editável).
+- Tocar num tile já ligado corta a cadeia **mantendo o tile tocado** como fim atual (o resto cai); arrastar a
+  seguir continua a partir dele. Se o tile tocado é o primeiro e está escolhida outra porta livre, a cabeça muda para
+  essa porta (ruling 20 dez). **Primeiro toque num circuito automático**: a mesa
+  inteira fica fixa nas portas atuais (todos os circuitos automáticos, de todos os ecrãs, passam a manuais com a sua
+  porta — a imagem não muda) e só
+  depois se aplica a regra ao tile tocado; assim "escolher P1, tocar no primeiro tile e arrastar" corta a cadeia
+  nesse tile e redesenha-a (ruling 19 dez, Task 2). Portas backup não são selecionáveis.
 - `Repor automático` (confirmação) limpa `manual`/`manualPorts`; `Novo circuito` deixa de existir (a porta é o
   circuito).
 - Sem porta selecionada, tocar num tile livre usa a primeira porta livre da unidade visível.
