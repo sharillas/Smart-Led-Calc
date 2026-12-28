@@ -20,7 +20,7 @@
 Ferramenta da Smartchoice para preparar ecrãs LED de eventos: tiles 500×500 mm (P2.6), controladoras
 NovaStar, circuitos, quadro elétrico por fases, estrutura e material de armazém.
 
-A 2.2 (`2.2.0`) está organizada em três modos:
+A 2.2 (`2.2.1`) está organizada em três modos:
 
 - **Calculator** (fase 1a) — um ecrã: medidas, tiles, resolução, proporção, peso, potência,
   ficha, controladora, stock por marca; partilhar resumo e PDF do plano; "Guardar projeto" passa-o para o Setup.
@@ -36,8 +36,10 @@ Canais:
   não responde a navegações para `/beta/` (vão sempre ao servidor).
 - **Desktop:** [Releases](https://github.com/sharillas/Smart-Led-Calc/releases) (Tauri 2; Windows e macOS,
   com atualização automática).
-- **Android:** o APK só é anexado às **pré-releases** (`x.y.z-beta.N`) e é uma pré-visualização sem assinatura:
-  o Android não o instala tal como está. As releases finais saem sem APK.
+- **Android:** APK universal **assinado** anexado a cada release (`Smart-Led-Calc_x.y.z_android.apk`), desde a 2.2.1.
+  Instala-se fora da Play Store (o Android pede para permitir a origem); não há atualização automática no APK —
+  a alternativa é instalar a PWA a partir do Chrome. Guia de instalação (iOS, Android, desktop) na ficha da app em
+  https://smartvideo.tech/projetos/smart-led-calc.
 
 ## Screenshots
 
@@ -235,10 +237,11 @@ Sem JS/CSS inline em lado nenhum. A política é
 2. `git tag vX.Y.Z` e `git push origin vX.Y.Z` — a tag tem de ser igual à versão do `package.json`.
 3. O workflow `release` corre primeiro testes + build (job `check`) e só depois gera os instaladores
    (Windows NSIS, macOS ARM/Intel), assina os artefactos do updater e publica a release. O job `android`
-   corre depois do desktop e, **só nas pré-releases**, anexa o APK universal à mesma release; se falhar,
-   não bloqueia a release. As releases finais saem sem APK.
-   **Atenção:** o APK ainda não é assinado — é uma pré-visualização que o Android não instala tal como está.
-   Requer os secrets `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+   corre depois do desktop e anexa o APK universal **assinado** à mesma release (finais e pré-releases); se
+   falhar, não bloqueia a release. A assinatura vem dos secrets `ANDROID_KEYSTORE_BASE64` (keystore em base64),
+   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_PASSWORD` e `ANDROID_KEY_ALIAS`; `scripts/android-signing.mjs`
+   escreve o `keystore.properties` e injeta o `signingConfig` no `build.gradle.kts` que o `tauri android init` gera.
+   O updater desktop requer `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 4. Tags com `-` (ex.: `v2.0.0-beta.1`) saem como **pré-release**: o updater de produção lê
    `releases/latest/download/latest.json`, que aponta só para a última release final, por isso não as vê.
    O `latest.json` que conta é o da release final.
@@ -255,6 +258,10 @@ As chaves (keystore Android e chave privada do updater) **não** estão no repos
   Só serve enquanto há uma beta pública; desde a 2.1.0 o nginx voltou a redirecionar `/beta/` para `/`.
 
 ## Rollback
+
+A 2.2.1 só acrescenta o APK assinado ao CI (a app é igual à 2.2.0): para recuar basta
+`gh release edit v2.2.1 --prerelease` (o `releases/latest` volta à `v2.2.0`) e, na web, o mesmo procedimento
+abaixo com os backups `led-calculator-2.2.0-*.tgz`.
 
 Se a 2.2.0 em produção tiver de voltar à 2.1.2 (no VPS, como root):
 
